@@ -22,6 +22,11 @@ if grep -q 'Overfull \\vbox' main.log; then
   echo "main.log reports an overfull page: content runs past the bottom of a page" >&2
   exit 1
 fi
+# In two columns an overfull line runs into the neighbouring column.
+if grep -q 'Overfull \\hbox' main.log; then
+  echo "main.log reports an overfull line: content runs past the edge of its column" >&2
+  exit 1
+fi
 
 if [[ "${1:-}" == "bundle" ]]; then
   # Ancillary files: a redacted, scanned copy of experiments/ where the builder exists (the platform

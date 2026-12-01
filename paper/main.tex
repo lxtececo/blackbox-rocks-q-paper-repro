@@ -1,36 +1,66 @@
-\documentclass[11pt,a4paper]{article}
+\documentclass[10pt,a4paper,twocolumn]{article}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
-\usepackage[margin=2.5cm]{geometry}
+\usepackage[left=1.8cm,right=1.8cm,top=2.2cm,bottom=2.4cm,columnsep=0.7cm]{geometry}
+\usepackage{microtype}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage{xcolor}
+\usepackage{etoolbox}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta,fit}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\raggedbottom
+\setlength{\emergencystretch}{1em}
+
+% Text inside a supplement environment is typeset in the Supplementary Information, by \supplementtext.
+\makeatletter
+\newcounter{supplement@open}
+\NewDocumentEnvironment{supplement}{m +b}{%
+  \expandafter\gdef\csname supplement@#1\endcsname{#2}\stepcounter{supplement@open}}{}
+\newcommand{\supplementtext}[1]{%
+  \ifcsname supplement@#1\endcsname
+    \csname supplement@#1\endcsname
+    \expandafter\global\expandafter\let\csname supplement@#1\endcsname\@undefined
+    \addtocounter{supplement@open}{-1}%
+  \else
+    \errmessage{There is no supplement text #1, or it was typeset before}%
+  \fi}
+\AtEndDocument{\ifnum\value{supplement@open}=0 \else
+  \errmessage{A supplement text was not typeset}\fi}
+\makeatother
+
+% Contents of the Supplementary Information: room for numbers such as S10 and S9.10.
+\makeatletter
+\patchcmd{\l@section}{1.5em}{2.4em}{}{\errmessage{The contents entry of a section could not be widened}}
+\renewcommand*\l@subsection{\@dottedtocline{2}{2.4em}{3.2em}}
+\makeatother
 
 \newcommand{\mHa}{\,\mathrm{mHa}}
 \newcommand{\sysname}{BLACKBOX.ROCKS~$|\psi\rangle$~Q}
 \newcommand{\finding}[1]{\par\smallskip\noindent\textbf{Finding.} \emph{#1}\par\smallskip}
 \newcommand{\inbrief}[1]{\par\smallskip\noindent\textbf{In brief.} \emph{#1}\par\medskip}
 
-\title{Every Quantum Run Needs a Referee:\\
+\newcommand{\papertitle}{Every Quantum Run Needs a Referee:\\
 Design and Empirical Lessons from a Vendor-Neutral\\ Hybrid Quantum--Classical Platform}
+\title{\papertitle}
 
 \author{Alexander Nachtigall\\
 \small BLACKBOX.ROCKS, Cologne, Germany\\
 \small \texttt{contact@blackbox.rocks}}
 
-\date{November 2026}
+\date{December 2026}
 
 \begin{document}
+\makeatletter
+\twocolumn[\begin{@twocolumnfalse}
 \maketitle
-
 \begin{abstract}
 Several vendors offer quantum computers, and their results are hard to judge,
 because each is measured against a different yardstick. We describe
@@ -59,12 +89,12 @@ samples. We claim no quantum advantage: none of the results shows one. What
 the paper offers is the method: referees, controls and analyses fixed before
 the run.
 \end{abstract}
-
-\clearpage
-\tableofcontents
+\bigskip
+\end{@twocolumnfalse}]
+\makeatother
+\addtocontents{toc}{\protect\setcounter{tocdepth}{0}}
 
 %======================================================================
-\clearpage
 \section{Introduction}
 \label{sec:intro}
 
@@ -226,19 +256,23 @@ of this paper, are listed in the release notes of the public archive.
 
 \paragraph{How to read this paper.} Sections~\ref{sec:related}
 to~\ref{sec:agenda} each open with a summary of what they contain, marked
-\emph{In brief}, as does every subsection of Section~\ref{sec:results}; each
-of those subsections closes with its finding.
+\emph{In brief}.
 Sections~\ref{sec:related} to~\ref{sec:architecture} give the context, the
 design principles and the architecture. Section~\ref{sec:correctness}
 describes how the encodings are tested and which further checks guard the
 experiments. Sections~\ref{sec:workloads}
 and~\ref{sec:method} define the workloads and the experimental method.
 Section~\ref{sec:results} reports the experiments by workload, followed by
-the hardware rounds.
+the hardware rounds: for each it states what was run and what came out, and
+closes with its finding. The protocols, the result tables and the further
+analyses are in the Supplementary Information that follows the references,
+where Sections~\ref{sec:supp-mc} to~\ref{sec:supp-hw} belong to
+Sections~\ref{sec:res-mc} to~\ref{sec:res-hw} in the same order and
+Section~\ref{sec:supp-index} lists the experiment scripts. Sections,
+tables, figures and equations whose number begins with S are found there.
 Sections~\ref{sec:discussion} to~\ref{sec:agenda} discuss the lessons, the
 limitations and the open questions. A reader who wants the results alone can
-read the summary of findings above, the summaries that open the subsections
-of Section~\ref{sec:results} and the findings that close them.
+read the summary of findings above and Section~\ref{sec:results}.
 
 \section{Background and related work}
 \label{sec:related}
@@ -361,7 +395,7 @@ components written in different languages can drop a field of a request
 without an error; and a language model that explains the workloads needs a
 filter for its claims, not only a prompt.}
 
-\begin{figure}[H]
+\begin{figure*}[t]
 \centering
 \begin{tikzpicture}[
   base/.style={draw, rounded corners=2pt, align=center, inner sep=3pt},
@@ -388,7 +422,7 @@ filter for its claims, not only a prompt.}
 same instance it sends to the router; results are stored and displayed as a
 pair. $^\ast$Local analog simulator; hardware submission in progress.}
 \label{fig:architecture}
-\end{figure}
+\end{figure*}
 
 \subsection{Layers}
 
@@ -405,7 +439,7 @@ long runs to asynchronous workers through a message queue. Results, traces and
 audit records live in a relational database. Table~\ref{tab:codebase} gives the
 size of the implementation.
 
-\begin{table}[H]
+\begin{table*}[t]
 \centering\small
 \begin{tabular}{lp{7.0cm}}
 \toprule
@@ -422,7 +456,7 @@ Version history & more than 2\,000 commits since September 2025 \\
 \end{tabular}
 \caption{Implementation size at the time of writing.}
 \label{tab:codebase}
-\end{table}
+\end{table*}
 
 \subsection{Request lifecycle}
 \label{sec:lifecycle}
@@ -505,6 +539,26 @@ separate clusters.
 \section{Correctness methodology}
 \label{sec:correctness}
 
+\begin{table*}[t]
+\centering\small
+\begin{tabular}{p{4.6cm}p{6.2cm}p{5.2cm}}
+\toprule
+Error & Visible symptom & Detected by \\
+\midrule
+Sign flip of the linear field & Returns the complement of the intended selection ($n-K$ assets instead of $K$) & Exhaustive $f(x)=H(z)$ check \\
+Pair coefficients at half weight & Plausible selections, wrong ranking of near-optimal solutions & Exhaustive check \\
+QUBO coefficients on Pauli terms without conversion & Optimises a different problem; selections look reasonable & Exhaustive check \\
+Big-endian strings decoded as little-endian & Correct objective value, wrong assets reported & Cross-path agreement on identical instances \\
+Variance diagonal dropped & Risk term ignored for single assets & Exhaustive check \\
+Equality where inequality intended (cardinality) & Opens a superfluous facility at extra cost & Brute-force optimum comparison \\
+Oversized penalty weights & Feasible but mediocre solutions; annealer temperature scale dominated by penalties & Gap to referee \\
+\bottomrule
+\end{tabular}
+\caption{Classes of error caught by the exhaustive lock and the checks
+around it. Each produces a valid-looking answer.}
+\label{tab:defects}
+\end{table*}
+
 \inbrief{The optimisation paths take their Ising Hamiltonian from one
 module, and tests compare it with the QUBO on every bitstring of reference
 instances. Such a lock catches errors of sign, scale and bit order, which
@@ -523,9 +577,11 @@ quadratic unconstrained binary objective
 $f(x) = \sum_i q_i x_i + \sum_{i<j} Q_{ij} x_i x_j + c$ to an Ising
 Hamiltonian via $x_i = (1 - z_i)/2$:
 \begin{equation}
-H(z) = \sum_i h_i z_i + \sum_{i<j} J_{ij} z_i z_j + c', \qquad
-h_i = -\tfrac{q_i}{2} - \tfrac{1}{4}\sum_{j\neq i} Q_{ij}, \qquad
+\begin{aligned}
+H(z) &= \sum_i h_i z_i + \sum_{i<j} J_{ij} z_i z_j + c',\\
+h_i &= -\tfrac{q_i}{2} - \tfrac{1}{4}\sum_{j\neq i} Q_{ij}, \qquad
 J_{ij} = \tfrac{Q_{ij}}{4},
+\end{aligned}
 \end{equation}
 with $c' = c + \tfrac{1}{2}\sum_i q_i + \tfrac{1}{4}\sum_{i<j} Q_{ij}$.
 One path, CVaR-VQE, keeps the implementation that this module was modelled
@@ -545,26 +601,6 @@ Table~\ref{tab:defects} lists the classes of error that the lock and the
 checks around it catch in independently written conversions. None of them
 crashes.
 
-\begin{table}[H]
-\centering\small
-\begin{tabular}{p{4.2cm}p{5.0cm}p{4.6cm}}
-\toprule
-Error & Visible symptom & Detected by \\
-\midrule
-Sign flip of the linear field & Returns the complement of the intended selection ($n-K$ assets instead of $K$) & Exhaustive $f(x)=H(z)$ check \\
-Pair coefficients at half weight & Plausible selections, wrong ranking of near-optimal solutions & Exhaustive check \\
-QUBO coefficients on Pauli terms without conversion & Optimises a different problem; selections look reasonable & Exhaustive check \\
-Big-endian strings decoded as little-endian & Correct objective value, wrong assets reported & Cross-path agreement on identical instances \\
-Variance diagonal dropped & Risk term ignored for single assets & Exhaustive check \\
-Equality where inequality intended (cardinality) & Opens a superfluous facility at extra cost & Brute-force optimum comparison \\
-Oversized penalty weights & Feasible but mediocre solutions; annealer temperature scale dominated by penalties & Gap to referee \\
-\bottomrule
-\end{tabular}
-\caption{Classes of error caught by the exhaustive lock and the checks
-around it. Each produces a valid-looking answer.}
-\label{tab:defects}
-\end{table}
-
 The same discipline extends beyond Hamiltonians. Option pricing reports the
 discretisation bias separately from the statistical error and warns when the
 bias dominates. Chemistry reports the error above FCI, not an absolute energy.
@@ -576,9 +612,9 @@ An encoding test cannot detect an error that leaves the Hamiltonian correct.
 Four checks on the experiments cover such cases (Table~\ref{tab:audit});
 each is a referee for the experiment, not for the code (principle P8).
 
-\begin{table}[H]
+\begin{table*}[t]
 \centering\small
-\begin{tabular}{p{3.3cm}p{5.2cm}p{5.3cm}}
+\begin{tabular}{p{4.0cm}p{5.9cm}p{6.1cm}}
 \toprule
 Error & What it produces & Check \\
 \midrule
@@ -591,7 +627,7 @@ Classical referee named but not run & A sampler that ``beats classical selection
 \caption{Errors that pass an exhaustive encoding test, and the checks on the
 experiments that catch them.}
 \label{tab:audit}
-\end{table}
+\end{table*}
 
 \paragraph{Independent shot noise.} MLAE submits all Grover powers as one
 batch, and its likelihood multiplies their probabilities as independent.
@@ -648,9 +684,9 @@ radius as its control.}
 
 Table~\ref{tab:workloads} summarises the workloads.
 
-\begin{table}[H]
+\begin{table*}[t]
 \centering\small
-\begin{tabular}{p{2.4cm}p{3.1cm}p{3.6cm}p{3.6cm}}
+\begin{tabular}{p{3.2cm}p{3.7cm}p{4.2cm}p{4.5cm}}
 \toprule
 Workload & Quantum formulation & Quantum methods & Referee \\
 \midrule
@@ -665,7 +701,7 @@ Mission resource allocation & QUBO, one variable per allowed asset--task pair & 
 \end{tabular}
 \caption{Workloads, formulations and referees.}
 \label{tab:workloads}
-\end{table}
+\end{table*}
 
 \paragraph{Portfolio selection.} Mean--variance~\cite{markowitz1952} over
 binary selection with a cardinality penalty,
@@ -893,15 +929,17 @@ location and the QAOA on its QUBO (\ref{sec:res-cflp},
 (\ref{sec:res-portfolio2}), vehicle routing
 (\ref{sec:res-fleet}), site selection on Rydberg arrays
 (\ref{sec:res-mis}), mission resource allocation (\ref{sec:res-mission})
-and eight rounds on hardware (\ref{sec:res-hw}). Each subsection opens with
-what was run and what came out, and closes with its finding. Apart from the
+and eight rounds on hardware (\ref{sec:res-hw}). Each subsection states
+what was run and what came out, and closes with its finding; its protocol,
+tables and further analyses are in the section of the Supplementary
+Information that it names. Apart from the
 hardware rounds, the quantum results come from noiseless simulators and the
 annealing results from simulated annealing.}
 
 \subsection{Option pricing: a measured gain, on its information bound}
 \label{sec:res-mc}
 
-\inbrief{Does maximum-likelihood amplitude estimation (MLAE) deliver its
+Does maximum-likelihood amplitude estimation (MLAE) deliver its
 proven query advantage, and at what circuit depth? One at-the-money European
 call on five price qubits, 50 replicates per point, against classical
 sampling of the same 32-bin grid and against antithetic sampling of the
@@ -911,8 +949,24 @@ $1.16$ times its Cram\'er--Rao bound. At a root-mean-square error of $0.01$
 MLAE needs $38\times$ fewer queries than sampling of the same grid and
 $17\times$ fewer than antithetic sampling of the continuous distribution.
 The circuits that deliver this have thousands of two-qubit gates:
-$13\,374$ at Grover power 64.}
+$13\,374$ at Grover power 64.
+Figure~\ref{fig:mlae} shows the convergence;
+Section~\ref{sec:supp-mc} gives the details.
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/mlae_convergence.pdf}
+\caption{Left: RMSE over 50 replicates against oracle queries (MLAE) or payoff
+evaluations (classical), with bootstrap 95\% bands. MLAE is scored against its
+discretised target and shown with its Cram\'er--Rao bound; classical sampling
+is shown on the same 32-bin grid and, with antithetic variates, on the
+continuous distribution against Black--Scholes; the dotted line is the
+discretisation bias at $n=5$. Right: MLAE RMSE divided by the Cram\'er--Rao
+bound at the true amplitude, per schedule.}
+\label{fig:mlae}
+\end{figure*}
+
+\begin{supplement}{mc}
 Instance: at-the-money European call, $S_0 = K = 100$, $r = 0.05$,
 $\sigma = 0.2$, $T = 1$; Black--Scholes~\cite{blackscholes1973} price
 $10.4506$; $n = 5$ price qubits (discretised target $10.4376$, amplitude
@@ -922,19 +976,6 @@ continuous log-normal, $10^2$--$10^7$ evaluations, scored against
 Black--Scholes; and, as a like-for-like control, plain classical sampling of
 the same 32-bin distribution that MLAE encodes, scored against the same
 discretised target. Every point has 50 independent replicates.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{figures/mlae_convergence.pdf}
-\caption{Left: RMSE over 50 replicates against oracle queries (MLAE) or payoff
-evaluations (classical), with bootstrap 95\% bands. MLAE is scored against its
-discretised target and shown with its Cram\'er--Rao bound; classical sampling
-is shown on the same 32-bin grid and, with antithetic variates, on the
-continuous distribution against Black--Scholes; the dotted line is the
-discretisation bias at $n=5$. Right: MLAE RMSE divided by the Cram\'er--Rao
-bound at the true amplitude, per schedule.}
-\label{fig:mlae}
-\end{figure}
 
 \begin{table}[H]
 \centering\footnotesize\setlength{\tabcolsep}{4pt}
@@ -1003,7 +1044,7 @@ Three further observations matter for practice.
         a two-qubit error with probability $0.18$ and at $k = 64$ with
         $1.6\times10^{-6}$. Schedules that fit ($m \lesssim 4$--$8$) reach
         RMSE $0.2$--$0.3$, which antithetic classical sampling matches with
-        $1$--$3\times10^{3}$ evaluations. Section~\ref{sec:res-hw} measures the
+        $1$--$3\times10^{3}$ evaluations. Section~\ref{sec:supp-hw} measures the
         limit on a device and finds it lower than $P_{\mathrm{ok}}$ suggests.
   \item \emph{Queries are not costs.} One query here is hundreds of
         two-qubit gates; one classical evaluation is a few nanoseconds. The
@@ -1013,6 +1054,7 @@ Three further observations matter for practice.
         error correction~\cite{beverland2022} are prerequisites for the
         asymptotic gain to matter.
 \end{enumerate}
+\end{supplement}
 
 \finding{The one proven asymptotic advantage on the platform is reproducible
 on a simulator, where the estimator sits on its information bound. The
@@ -1022,15 +1064,29 @@ count.}
 \subsection{Molecular energy: exactness tracks coverage, and selected CI wins}
 \label{sec:res-chem}
 
-\inbrief{When sample-based diagonalization returns an exact energy, is that
+When sample-based diagonalization returns an exact energy, is that
 the sampler's doing? SqDRIFT with SQD on H$_2$, LiH, H$_2$O and N$_2$,
 noiseless, five seeds per setting, against FCI. H$_2$ and LiH are exact
 because the subspace spans almost the whole configuration space. For N$_2$
 the same solver was run on subspaces of the same dimension chosen
 classically: the pipeline is 14--80$\times$ more accurate than random
 strings and, in all 25 runs, less accurate than a classical selected CI, by
-a mean factor of 6--41 per setting.}
+a mean factor of 6--41 per setting.
+Figure~\ref{fig:sci} shows the comparison at matched dimension;
+Section~\ref{sec:supp-chem} gives the details.
 
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.83\linewidth]{figures/sqd_selected_ci.pdf}
+\caption{Error above FCI against subspace dimension for N$_2$. Line: PySCF
+selected CI over a sweep of selection thresholds. Points: one per SqDRIFT
+run for the pipeline, for random strings and for the FCI-weight oracle at
+the same dimension; the square is the singles-and-doubles string set. The
+dotted line is chemical accuracy.}
+\label{fig:sci}
+\end{figure*}
+
+\begin{supplement}{chem}
 SqDRIFT with 25, 100 or 200 circuits per evolution time, 100 shots each,
 noiseless simulation, five seeds per setting. All molecules use STO-3G
 without a frozen core; N$_2$ has 10 spatial orbitals and (7,7) electrons, so
@@ -1123,17 +1179,6 @@ equilibrium and 15.4\,mHa at 1.8\,\AA.}
 \label{tab:chemctl}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.9\linewidth]{figures/sqd_selected_ci.pdf}
-\caption{Error above FCI against subspace dimension for N$_2$. Line: PySCF
-selected CI over a sweep of selection thresholds. Points: one per SqDRIFT
-run for the pipeline, for random strings and for the FCI-weight oracle at
-the same dimension; the square is the singles-and-doubles string set. The
-dotted line is chemical accuracy.}
-\label{fig:sci}
-\end{figure}
-
 The pipeline is 14--80$\times$ more accurate than random strings at the same
 dimension (ratio of the mean errors), so the sampler is not merely filling
 the space. It is also less accurate than selected CI at the same dimension
@@ -1156,6 +1201,7 @@ larger dimension is more accurate again, by a mean factor of 5--140 in the
 referee is itself conservative: a determinant-based selected CI is not
 confined to product spaces and would be more compact still. All of this is
 noiseless.
+\end{supplement}
 
 \finding{Exact results at small sizes say nothing about the quantum sampler.
 At matched subspace dimension the noiseless SqDRIFT pipeline lies between
@@ -1165,7 +1211,7 @@ which is 6--41$\times$ better. A referee that is named must also be run.}
 \subsection{Facility location: a weak referee, and a QUBO for another problem}
 \label{sec:res-cflp}
 
-\inbrief{Four seeded instances from 18 to 2\,444 QUBO variables, each with
+Four seeded instances from 18 to 2\,444 QUBO variables, each with
 an optimum proven by a MILP solver, both for the capacitated problem and for
 the uncapacitated problem that the QUBO encodes; two simulated annealers
 with 10 seeds. The platform's heuristic baseline is $2.2$--$3.4\%$ above the
@@ -1173,8 +1219,10 @@ optimum on the two larger instances. The optimum of the QUBO violates
 capacity on every instance, so the feasibility of the pipeline comes from
 its classical repair. After repair and local search, annealing is on average
 no better than the heuristic that shares the local search, and worse on the
-largest instance.}
+largest instance.
+Section~\ref{sec:supp-cflp} gives the details.
 
+\begin{supplement}{cflp}
 Four seeded instances from 18 to 2\,444 QUBO variables. The exact optimum was
 computed with HiGHS, both for the capacitated problem and for the
 uncapacitated problem that the QUBO encodes; samplers ran over 10 seeds.
@@ -1234,6 +1282,7 @@ gate-based device. The annealers took 0.1--12\,s per run at the default
 budget;
 time-to-target comparisons~\cite{ronnow2014} at matched quality are the fair
 next step, and need a QUBO that encodes the constraint.
+\end{supplement}
 
 \finding{Matching a heuristic baseline is not evidence of quality, and an
 encoding that leaves a constraint to repair cannot be judged by its raw
@@ -1243,7 +1292,7 @@ the honest referee is the MILP solver.}
 \subsection{QAOA, evaluated exactly}
 \label{sec:res-qaoa}
 
-\inbrief{How good is the platform's QAOA, and what limits it? On
+How good is the platform's QAOA, and what limits it? On
 one 18-variable facility-location QUBO every final state can be evaluated
 exactly from its $2^{18}$ amplitudes and compared with closed-form values
 for uniform sampling. With the cost Hamiltonian in problem units
@@ -1251,8 +1300,10 @@ the landscape at an optimiser's step size is noise, and training
 is a random search, which is why the platform normalises it. With the
 Hamiltonian normalised, training on the exact
 expectation reaches approximation ratios of $0.66$, $0.77$ and $0.83$ at
-depth 1, 2 and 3; the platform's training budget reaches $0.17$--$0.31$.}
+depth 1, 2 and 3; the platform's training budget reaches $0.17$--$0.31$.
+Section~\ref{sec:supp-qaoa} gives the details.
 
+\begin{supplement}{qaoa}
 The platform's QAOA sampler trains parameters with COBYLA on a simulator (60
 evaluations of a 1\,024-shot objective from a uniformly random start), then
 returns the lowest-energy bitstring among 1\,024 final shots. We study it on
@@ -1368,6 +1419,7 @@ result is narrow: one instance, noiseless, with parameters found by a
 classical simulation of the full state. A penalised one-hot landscape
 remains a hard case for transverse-field mixers, and constraint-preserving
 mixers~\cite{hadfield2019} are the natural next test.
+\end{supplement}
 
 \finding{A variational method that looks no better than random may be badly
 scaled or badly trained. Before reporting a negative result, evaluate the
@@ -1377,7 +1429,7 @@ from what the training procedure finds.}
 \subsection{Portfolio selection: a selection is not yet a portfolio}
 \label{sec:res-portfolio2}
 
-\inbrief{Four gate-model methods select assets by minimising a QUBO. Each
+Four gate-model methods select assets by minimising a QUBO. Each
 is measured against the exact minimum of the QUBO it builds and against a
 null that pushes uniform bits through the same code. On 30 instances that no earlier run had
 touched, QAOA returns an exact optimum in 50, 43 and 39 of 50 runs at 8, 12
@@ -1387,8 +1439,10 @@ number of assets. BF-DCQO and PCE with a cap return the optimum in every
 run, and so do their nulls: the classical search that follows the sampling
 finds it from any start at these sizes. Followed to the screen, the
 portfolio displayed is the one the classical weighting computes without any
-selection in 138 of 150 QAOA runs.}
+selection in 138 of 150 QAOA runs.
+Section~\ref{sec:supp-portfolio2} gives the details.
 
+\begin{supplement}{portfolio2}
 Portfolio selection is the workload the platform was built around. Its
 classical baseline returns continuous maximum-Sharpe weights, while every
 quantum method selects a subset of assets by minimising a QUBO, so the
@@ -1826,6 +1880,7 @@ compares with it option by option, and its panels offer only options the
 back-end reads. Presets for
 hardware runs are cost caps and were not measured, and neither were the
 caps that the assistant sends per run-quality tier.
+\end{supplement}
 
 \finding{Measured against the exact optimum and
 against uniform bits through the same code, one of four methods returns better selections
@@ -1840,13 +1895,15 @@ selection and without it.}
 \subsection{Vehicle routing}
 \label{sec:res-fleet}
 
-\inbrief{Two presets of 90 and 120 stops, ten generated instances each and
+Two presets of 90 and 120 stops, ten generated instances each and
 five sampler seeds per instance: two simulated annealers on the assignment
 QUBO against the platform's classical construction. The annealing pipelines
 are 13--60\% longer on average. Every run with a shorter distance left more
 stops unserved, and three of 200 runs won on the full objective, where the
-heuristic referee itself had dropped stops.}
+heuristic referee itself had dropped stops.
+Section~\ref{sec:supp-fleet} gives the details.
 
+\begin{supplement}{fleet}
 Two presets (90 stops, 12 vehicles; 120 stops, 18 vehicles), ten
 independently generated instances each, five sampler seeds per instance.
 Simulated annealing on the assignment QUBO (\texttt{neal}) and a NumPy
@@ -1883,6 +1940,7 @@ Three of 200 runs won on the full objective, all on the 90-stop preset: each
 served one to four more stops than the classical construction, at 5--31\%
 more distance. The heuristic referee, in other words, itself dropped stops
 on two instances.
+\end{supplement}
 
 \finding{At both sizes the classical construction gives the shorter plan on
 average. A comparison on distance alone rewards infeasibility, and a
@@ -1891,7 +1949,7 @@ heuristic referee can lose on its own instance.}
 \subsection{Spaced site selection on Rydberg arrays}
 \label{sec:res-mis}
 
-\inbrief{Does the static-radius mapping beat a mapping by the dynamic
+Does the static-radius mapping beat a mapping by the dynamic
 radius? Local analog simulator of the ideal Rydberg Hamiltonian,
 24 random 8-site instances per comparison. Against the dynamic-radius
 mapping with an untuned sweep, the static mapping yields independent sets in $97\%$ of raw shots
@@ -1902,8 +1960,10 @@ against $92.6\%$). After greedy repair both reach the optimum on every
 instance, and so does a greedy heuristic alone. Embeddability follows the
 bound on the spacing ratio derived in Section~\ref{sec:workloads}: 93--100\%
 of random instances embed below a ratio of $2.75$ and under 1\% above
-$3.25$.}
+$3.25$.
+Section~\ref{sec:supp-mis} gives the details.
 
+\begin{supplement}{mis}
 Local Braket analog simulator, 4\,$\mu$s sweep, 200 shots per instance, every
 simulation seeded. (a) 24 random 8-site instances with spacing ratios
 $1.4$--$2.4$ relative to the closest pair, each run with the static-radius
@@ -2000,6 +2060,7 @@ size the protocol adds nothing over a classical one-liner. All of this is
 for the ideal Hamiltonian: decoherence, atom loss, position disorder,
 Rabi-frequency inhomogeneity and readout error are absent from the simulator
 and will lower every fraction on hardware.
+\end{supplement}
 
 \finding{A control is an experiment with free parameters. Tuned on held-out
 instances, the control matched our mapping in optimal readouts; the mapping's
@@ -2010,7 +2071,7 @@ run.}
 \subsection{Mission resource allocation: a null that is a heuristic}
 \label{sec:res-mission}
 
-\inbrief{What do the annealed reads add to the product's own null, and would
+What do the annealed reads add to the product's own null, and would
 a gate-based sampler add more? Part~A: on 60 generated instances of 13 to
 124 variables, all with proven optima, the best of 64 annealed reads ends
 after repair and fill on average $0.10\%$ from the optimum and the best of
@@ -2024,8 +2085,10 @@ run, no gate-based method was built. A second experiment on 60 further
 instances gives the null the time the annealed reads take. Its planned test
 does not show the annealed reads closer to the optimum: the null is closer
 on 24 instances and the annealed reads on 16. The exact solver proved every
-optimum in less time than the annealed arm took.}
+optimum in less time than the annealed arm took.
+Section~\ref{sec:supp-mission} gives the details.
 
+\begin{supplement}{mission}
 The seventh workload was added last, and its experiment (E31)
 was planned before any evaluation run. The product returns the best of 64
 annealed reads after the classical repair and fill, and shows next to it the
@@ -2256,6 +2319,7 @@ annealed reads are closer than the null at equal time on 5 of 5, 4 of 5 and
 3 of 4 instances with a proven optimum. The times are those of this
 implementation on one workstation: the annealer is compiled code and the
 repair and fill are Python, so equal time is not equal work.
+\end{supplement}
 
 \finding{A null that passes through the production code is itself a
 classical method, here a greedy fill restarted from random plans, and on
@@ -2270,7 +2334,7 @@ that is better on the QUBO is not thereby better on the problem.}
 \subsection{Hardware: IBM Heron}
 \label{sec:res-hw}
 
-\inbrief{Eight rounds on three 156-qubit IBM Heron processors, $1\,153$\,s
+Eight rounds on three 156-qubit IBM Heron processors, $1\,153$\,s
 of QPU time. Round~1 ran three workloads end to end through the production
 path. Rounds~2 to~8 put five questions to the devices, with the analysis
 fixed before the first job of each round. Does a QAOA state separate from
@@ -2288,9 +2352,27 @@ approximation ratio of transferred angles at 8 assets. What does it cost to
 choose the qubits from old calibration data (round~8)? In one job, 23\% of
 the constraint-satisfying samples with data five hours old and 35\% with
 data five days old. One probe of
-round~2B was designed after a result and is labelled post hoc.}
+round~2B was designed after a result and is labelled post hoc.
+Figure~\ref{fig:hw-depth} shows the depth probe of round~2B;
+Section~\ref{sec:supp-hw} reports the rounds one by one.
 
-\subsubsection{Round 1: the production path}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{figures/hardware_depth.pdf}
+\caption{Left: signal fraction against the number of two-qubit gates in the
+transpiled circuit, for every register and placement; solid lines are
+screened qubits, dotted lines the placement by published calibration; the
+dashed line is $(1-\varepsilon)^{N}$ at the published median error
+$\varepsilon = 2.7\times10^{-3}$. Right: the bound
+$\Gamma_k = (2k+1)\,w_k^2$ on the information per oracle query, in units of
+an ideal unamplified shot; the dashed line is the noiseless value $2k+1$,
+the horizontal line marks break-even, and values below $10^{-3}$ are drawn
+at $10^{-3}$.}
+\label{fig:hw-depth}
+\end{figure*}
+
+\begin{supplement}{hw}
+\subsection{Round 1: the production path}
 
 On 15~November 2026 we ran three workloads end to end through the platform's
 hardware path: MLAE on the 6-qubit pricing circuit (200 shots per Grover
@@ -2315,15 +2397,15 @@ at the same settings. Round~2 shows why this is not evidence of sampler
 quality.
 
 \emph{QAOA.} The depth-1 circuit of this round had its Hamiltonian in
-problem units (Section~\ref{sec:res-qaoa}) and no control. The run is
+problem units (Section~\ref{sec:supp-qaoa}) and no control. The run is
 uninformative; round~2A replaces it.
 
-\subsubsection{Round 2A: QAOA against depth-matched nulls}
+\subsection{Round 2A: QAOA against depth-matched nulls}
 
 One parameterised depth-1 circuit for the 18-qubit instance was transpiled
 once (214 CZ gates, depth 234) and bound three ways, so that all three
 executions use the same physical gates on the same qubits: the exact-optimal
-angles $(\gamma^\ast, \beta^\ast)$ of Section~\ref{sec:res-qaoa}; the same
+angles $(\gamma^\ast, \beta^\ast)$ of Section~\ref{sec:supp-qaoa}; the same
 $\gamma^\ast$ with $\beta = 0$; and the same $\beta^\ast$ with $\gamma = 0$.
 The last two have an exactly uniform ideal output. The pre-stated hypothesis
 was that the first yields more constraint-satisfying samples than the nulls
@@ -2363,7 +2445,7 @@ correctly is $0.72$. The angles came from an exact classical simulation, so
 the run shows that the device can reproduce an optimised 18-qubit QAOA state
 well enough to be told from noise, not that it can find one.
 
-\subsubsection{Round 2B: how deep can amplitude estimation go?}
+\subsection{Round 2B: how deep can amplitude estimation go?}
 
 To locate where the Grover signal is lost, we ran the state preparation
 $\mathcal A$ followed by $k$ Grover iterates on price registers of $n = 2$,
@@ -2426,24 +2508,9 @@ in units of an ideal unamplified shot (noiseless: $2k+1$; see text), with
 the power at which it is largest. ``Published'': placed by the transpiler from the
 published calibration (the pre-registered run); ``screened'': the follow-up.
 The 6-qubit register is the pricing
-circuit of Section~\ref{sec:res-mc}, measured at $k \le 2$.}
+circuit of Section~\ref{sec:supp-mc}, measured at $k \le 2$.}
 \label{tab:hw-mlae}
 \end{table}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\linewidth]{figures/hardware_depth.pdf}
-\caption{Left: signal fraction against the number of two-qubit gates in the
-transpiled circuit, for every register and placement; solid lines are
-screened qubits, dotted lines the placement by published calibration; the
-dashed line is $(1-\varepsilon)^{N}$ at the published median error
-$\varepsilon = 2.7\times10^{-3}$. Right: the bound
-$\Gamma_k = (2k+1)\,w_k^2$ on the information per oracle query, in units of
-an ideal unamplified shot; the dashed line is the noiseless value $2k+1$,
-the horizontal line marks break-even, and values below $10^{-3}$ are drawn
-at $10^{-3}$.}
-\label{fig:hw-depth}
-\end{figure}
 
 On screened qubits the picture changes
 (Table~\ref{tab:hw-mlae}, Figure~\ref{fig:hw-depth}). The 3-qubit Grover
@@ -2483,7 +2550,7 @@ placed by the published calibration it never exceeds $0.56$. $\Gamma$ was
 defined after the data were seen; it is a description, not a pre-registered
 test. Round~5 (Section~\ref{sec:res-hw5}) is that test. This is the
 measured form of the resource argument of
-Section~\ref{sec:res-mc}.
+Section~\ref{sec:supp-mc}.
 
 Three further results.
 \begin{enumerate}
@@ -2519,7 +2586,7 @@ Three further results.
         qubits were more than three times worse than published.
 \end{enumerate}
 
-\subsubsection{Round 2C: can sample-based diagonalization tell device from noise?}
+\subsection{Round 2C: can sample-based diagonalization tell device from noise?}
 
 We retrieved the raw counts of the three round-1 SqDRIFT jobs and ran three
 analyses on each: SQD on the device counts with five SQD seeds; SQD on the
@@ -2569,10 +2636,10 @@ counts the experiment cannot detect sampler quality on hardware; it needs
 active spaces where the shot budget is far below the FCI dimension
 (round~7, Section~\ref{sec:res-hw7}).
 
-\subsubsection{Round 3: portfolio QAOA with transferred angles}
+\subsection{Round 3: portfolio QAOA with transferred angles}
 \label{sec:res-hw3}
 
-Section~\ref{sec:res-portfolio2} left one portfolio method that returns
+Section~\ref{sec:supp-portfolio2} left one portfolio method that returns
 better selections than chance on a simulator. On 17~November 2026 we sampled
 its trained circuits on the device (E22). For each of the 30 instances of
 E21 the product's circuit, its QAOA ansatz of depth 2 with measurements, was
@@ -2599,7 +2666,8 @@ the product makes one pass. And the primary outcome applies the product's
 rule to batches of 200 shots, the sample size of the simulator path, cut
 from one run of a binding after a seeded permutation, which assumes that the
 device's distribution is stable over a job. This round carries the first of
-the three controls named at the end of this section, in the form of the two
+the three controls named in the finding of Section~\ref{sec:res-hw}, in the
+form of the two
 null bindings, and not the second: no readout calibration was taken in the
 session, and the published calibration data were four days old.
 
@@ -2674,7 +2742,7 @@ irrelevant to the result. The exact
 reference the product attaches agreed with the scoring here for all 210
 bindings.
 
-\subsubsection{Round 4: round 2A on a second device}
+\subsection{Round 4: round 2A on a second device}
 \label{sec:res-hw4}
 
 Round~2A is one job on one device. On 20~November 2026 we ran its three
@@ -2735,7 +2803,7 @@ run replicates the result of round~2A on a second device of the same type,
 for the same instance and angles. It says nothing about other instances,
 other processor types or training on the device.
 
-\subsubsection{Round 5: amplitude estimation against ideal sampling at equal queries}
+\subsection{Round 5: amplitude estimation against ideal sampling at equal queries}
 \label{sec:res-hw5}
 
 Round~2B left a bound and not a test: on three screened 3-qubit sets a
@@ -2824,7 +2892,7 @@ currency is queries, not cost: an estimate took 350 shots of circuits with
 7 to 127 CZ gates, and the sampler it is compared with is a computed
 reference, not a device.
 
-\subsubsection{Round 6: portfolio QAOA trained on the device}
+\subsection{Round 6: portfolio QAOA trained on the device}
 \label{sec:res-hw6}
 
 Round~3 transferred its angles from the simulator. The product's hardware
@@ -2915,7 +2983,7 @@ values, one session and one device; the arms are compared at equal
 evaluation shots, and the device-trained arm used the shots of twelve
 Estimator values per instance before them.
 
-\subsubsection{Round 7: sample-based diagonalization on a 24-qubit active space}
+\subsection{Round 7: sample-based diagonalization on a 24-qubit active space}
 \label{sec:res-hw7}
 
 Round~2C ended with what the experiment needs: an active space far larger
@@ -3018,7 +3086,7 @@ energy rewards the number of distinct configurations a sampler delivers,
 and noise delivers them. The round covers one molecule, one active space,
 one geometry, one device and the product's default settings.
 
-\subsubsection{Round 8: a placement chosen from old calibration data}
+\subsection{Round 8: a placement chosen from old calibration data}
 \label{sec:res-hw8}
 
 Rounds~2 to~4 were placed with calibration data that were days old, and
@@ -3115,6 +3183,7 @@ For scale, and descriptively: round~2A, placed by the transpiler with
 readout data $3.9$~days old, had returned 244 such samples on this device,
 and round~4, with a record 44~hours old, 447 on the second one. Those runs
 differ from this one in day and in how the placement was chosen.
+\end{supplement}
 
 \finding{On current hardware, the metrics a pipeline reports can improve
 while the quantum signal disappears, and a circuit's fate can depend more on
@@ -3650,10 +3719,11 @@ code and are not reported in this paper (E6, E7 and E19). E19 cannot be
 re-run, because the archive holds the current modules. E24
 calls the product's result assembly, which is not published; its script,
 inputs and raw results are included.
-Earlier versions of the archive (1.0.0, 2.0.0, 2.0.1 and 2.1.0) remain
-available for the record. Version 2.1.0 holds the code and results of the
-one cited here, without the summary deck. Some results of the versions
-before it were
+Earlier versions of the archive (1.0.0, 2.0.0, 2.0.1, 2.1.0 and 2.1.1)
+remain available for the record. Versions 2.1.0 and 2.1.1 hold the code and
+results of the one cited here, with this paper in an earlier arrangement
+that has no Supplementary Information; version 2.1.0 also has no summary
+deck. Some results of the versions before them were
 invalidated by later checks: the
 release notes of the archive list every correction, and the results
 reported here supersede them.
@@ -3670,9 +3740,79 @@ and takes full responsibility for it.
 \bibliographystyle{unsrtnat}
 \bibliography{references}
 
-\appendix
+%======================================================================
+\clearpage
+\onecolumn
+\newgeometry{margin=2.5cm,onecolumn}
+\setcounter{section}{0}
+\setcounter{figure}{0}
+\setcounter{table}{0}
+\setcounter{equation}{0}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+\renewcommand{\theHsection}{S\arabic{section}}
+\renewcommand{\theHfigure}{S\arabic{figure}}
+\renewcommand{\theHtable}{S\arabic{table}}
+\renewcommand{\theHequation}{S\arabic{equation}}
+\pdfbookmark[0]{Supplementary Information}{supplement}
+\begin{center}
+{\Large\bfseries Supplementary Information:\\[0.4em] \papertitle\par}
+\medskip
+{\large Alexander Nachtigall\par}
+\smallskip
+{\small BLACKBOX.ROCKS, Cologne, Germany\par}
+\end{center}
+\bigskip
+\noindent Sections~\ref{sec:supp-mc} to~\ref{sec:supp-hw} give the full
+account of the results that Sections~\ref{sec:res-mc} to~\ref{sec:res-hw} of
+the main text summarise, in the same order: protocols, result tables and
+further analyses. Section~\ref{sec:supp-index} lists the experiment scripts.
+Sections, tables, figures and equations cited without an S are those of the
+main text, and citations refer to its reference list.
+\addtocontents{toc}{\protect\setcounter{tocdepth}{2}}
+\tableofcontents
+\bigskip
+
+\section{Option pricing: a measured gain, on its information bound}
+\label{sec:supp-mc}
+\supplementtext{mc}
+
+\section{Molecular energy: exactness tracks coverage, and selected CI wins}
+\label{sec:supp-chem}
+\supplementtext{chem}
+
+\section{Facility location: a weak referee, and a QUBO for another problem}
+\label{sec:supp-cflp}
+\supplementtext{cflp}
+
+\section{QAOA, evaluated exactly}
+\label{sec:supp-qaoa}
+\supplementtext{qaoa}
+
+\section{Portfolio selection: a selection is not yet a portfolio}
+\label{sec:supp-portfolio2}
+\supplementtext{portfolio2}
+
+\section{Vehicle routing}
+\label{sec:supp-fleet}
+\supplementtext{fleet}
+
+\section{Spaced site selection on Rydberg arrays}
+\label{sec:supp-mis}
+\supplementtext{mis}
+
+\section{Mission resource allocation: a null that is a heuristic}
+\label{sec:supp-mission}
+\supplementtext{mission}
+
+\section{Hardware: IBM Heron}
+\label{sec:supp-hw}
+\supplementtext{hw}
+
 \section{Experiment index}
-\label{app:experiments}
+\label{sec:supp-index}
 
 \begin{center}\small
 \begin{tabular}{lp{9.6cm}}

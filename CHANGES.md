@@ -6,6 +6,45 @@ on that code. Where an earlier version of the paper or of this archive
 reported a result that a later check invalidated, the correction is listed
 here, under [Corrections](#corrections). Every version stays on Zenodo.
 
+## Version 2.1.2 (1 December 2026)
+
+A new arrangement of the paper. Code and results are those of versions
+2.1.0 and 2.1.1, and no number that the paper reports changed.
+
+- The paper has a main text in two columns (21 pages with its references)
+  and, after the references, a Supplementary Information in one column (27
+  pages) with its own table of contents. Before, it was one text of 63
+  pages in one column.
+- Sections 1 to 12 keep their numbers. Each of Sections 8.1 to 8.9 now
+  holds the summary and the finding of its result. The full account
+  (protocol, tables, further analyses) is in Sections S1 to S9 of the
+  Supplementary Information, in the same order and in the wording of
+  version 2.1.1. The hardware rounds, Sections 8.9.1 to 8.9.10 before, are
+  Sections S9.1 to S9.10. The experiment index, Appendix A before, is
+  Section S10.
+- Numbers of tables, figures and equations. Tables 1 to 4 and Figure 1 keep
+  theirs. Tables 5 to 28 are Tables S1 to S24, in the same order. Figures
+  2, 4 and 9 stay in the main text as Figures 2, 3 and 4; Figures 3, 5, 6,
+  7 and 8 are Figures S1 to S5. Equations 5 and 6 are S1 and S2.
+- References. The list holds the same 60 entries. It follows the order of
+  first citation, so its last four changed places: numbers 57, 58, 59 and
+  60 before are 59, 57, 60 and 58 now.
+- Wording. Only sentences that describe the arrangement changed: the guide
+  to the paper at the end of the introduction; the opening of Section 8;
+  one closing sentence per summary of Sections 8.1 to 8.9, which points to
+  the Supplementary Information; the note that opens the Supplementary
+  Information; six cross-references inside the full accounts, which now
+  name the S sections; one sentence of round 3, which named "the end of
+  this section" and now names the finding of Section 8.9; and the list of
+  earlier versions in the availability paragraph. The summaries of Sections
+  8.1 to 8.9 are set as ordinary text without the label "In brief".
+  Equation 1 is set on two lines. The date of the paper is December 2026.
+- `paper/build.sh` also stops when a line is too wide for its column.
+- `paper/summary-deck.pdf` was built again. It states the new number of
+  pages and lists the Supplementary Information in its map of the paper.
+  One source line of the deck of version 2.1.1 named the table of workloads
+  "table 3"; it was Table 4 of the paper then and is Table 4 now.
+
 ## Version 2.1.1 (26 November 2026)
 
 Adds `paper/summary-deck.pdf`, a summary of the paper in plain words: an
