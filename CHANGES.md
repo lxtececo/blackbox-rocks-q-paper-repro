@@ -6,6 +6,17 @@ on that code. Where an earlier version of the paper or of this archive
 reported a result that a later check invalidated, the correction is listed
 here, under [Corrections](#corrections). Every version stays on Zenodo.
 
+## Version 2.1.3 (4 December 2026)
+
+The paper states the author's competing interests, in a paragraph of that
+name after the acknowledgements: the author operates the platform that the
+paper describes and offers it commercially. The list of earlier versions in
+the availability paragraph includes version 2.1.2. Nothing else in the
+paper changed: it still has 48 pages, and the numbers of its sections,
+tables, figures and references are those of version 2.1.2. Code, results
+and figures are those of version 2.1.2. `paper/summary-deck.pdf` was built
+again and differs only in the version of the package that it names.
+
 ## Version 2.1.2 (1 December 2026)
 
 A new arrangement of the paper. Code and results are those of versions

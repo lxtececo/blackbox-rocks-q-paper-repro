@@ -7,18 +7,17 @@ Code, raw results and paper source for
 > A. Nachtigall, *Every Quantum Run Needs a Referee: Design and Empirical
 > Lessons from a Vendor-Neutral Hybrid Quantum–Classical Platform*, 2026.
 
-**Version 2.1.2** (1 December 2026): experiments E1 to E32 and eight
+**Version 2.1.3** (4 December 2026): experiments E1 to E32 and eight
 hardware rounds on three IBM Heron devices (`ibm_marrakesh`, `ibm_kingston`
 and `ibm_fez`). For a quick way in, start with
 [`paper/summary-deck.pdf`](paper/summary-deck.pdf): the paper in plain
-words, section by section, on 35 slides. This version changes the
-arrangement of the paper: a main text in two columns and, after its
-references, a Supplementary Information with the full account of every
-result. Code and results are those of versions 2.1.0 and 2.1.1. New since
+words, section by section, on 35 slides. This version adds a statement of
+competing interests to the paper. Code and results are those of versions
+2.1.0 to 2.1.2. New since
 version 2.0.1: hardware rounds 4 to 8, the seventh
 workload (mission resource allocation) with its solver modules and two
-experiments, a paper that reports the platform as it stands, and the
-summary deck.
+experiments, a paper that reports the platform as it stands and has a main
+text and a Supplementary Information, and the summary deck.
 [`CHANGES.md`](CHANGES.md) says what changed from version to version and
 keeps the record of corrections to earlier versions. Version 1.0.0 held E1
 to E9 of the first version of the paper and is kept on Zenodo for the
@@ -166,8 +165,9 @@ the cover of the deck are not part of the licensed material. Cite via
 [10.5281/zenodo.24247106](https://doi.org/10.5281/zenodo.24247106) (all
 versions; it resolves to the latest, and its page lists the DOI of each
 version). Version 2.1.2,
-[10.5281/zenodo.24729597](https://doi.org/10.5281/zenodo.24729597), is the
-version the paper cites. Version 2.1.1,
+[10.5281/zenodo.24729597](https://doi.org/10.5281/zenodo.24729597), holds
+the same code and results; its copy of the paper lacks the statement of
+competing interests. Version 2.1.1,
 [10.5281/zenodo.24569405](https://doi.org/10.5281/zenodo.24569405), holds
 the same code and results, with the paper in its earlier arrangement, which
 has no Supplementary Information. Version 2.1.0,

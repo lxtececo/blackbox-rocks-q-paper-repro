@@ -15,7 +15,7 @@ identifiers:
     description: "Concept DOI (all versions)"
   - type: doi
     value: "10.5281/zenodo.24729597"
-    description: "Version 2.1.2, as cited in the paper"
+    description: "Version 2.1.2: same code and results; its copy of the paper lacks the statement of competing interests"
   - type: doi
     value: "10.5281/zenodo.24569405"
     description: "Version 2.1.1: same code and results; the paper in its earlier arrangement, without a Supplementary Information"
@@ -31,8 +31,8 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.24247107"
     description: "Version 1.0.0: results of the first version of the paper"
-version: "2.1.2"
-date-released: "2026-12-01"
+version: "2.1.3"
+date-released: "2026-12-04"
 keywords: [quantum computing, benchmarking, amplitude estimation, QAOA, sample-based quantum diagonalization, Rydberg arrays, resource allocation, reproducibility]
 preferred-citation:
   type: article
