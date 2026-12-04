@@ -164,7 +164,9 @@ the cover of the deck are not part of the licensed material. Cite via
 `CITATION.cff` or the Zenodo DOI:
 [10.5281/zenodo.24247106](https://doi.org/10.5281/zenodo.24247106) (all
 versions; it resolves to the latest, and its page lists the DOI of each
-version). Version 2.1.2,
+version). Version 2.1.3,
+[10.5281/zenodo.24837098](https://doi.org/10.5281/zenodo.24837098), is the
+version the paper cites. Version 2.1.2,
 [10.5281/zenodo.24729597](https://doi.org/10.5281/zenodo.24729597), holds
 the same code and results; its copy of the paper lacks the statement of
 competing interests. Version 2.1.1,

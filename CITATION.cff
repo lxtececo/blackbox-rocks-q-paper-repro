@@ -14,6 +14,9 @@ identifiers:
     value: "10.5281/zenodo.24247106"
     description: "Concept DOI (all versions)"
   - type: doi
+    value: "10.5281/zenodo.24837098"
+    description: "Version 2.1.3, as cited in the paper"
+  - type: doi
     value: "10.5281/zenodo.24729597"
     description: "Version 2.1.2: same code and results; its copy of the paper lacks the statement of competing interests"
   - type: doi
