@@ -285,7 +285,8 @@ the cover of the deck are not part of the licensed material. Cite via
 `CITATION.cff` or the Zenodo DOI:
 [10.5281/zenodo.24247106](https://doi.org/10.5281/zenodo.24247106) (all
 versions; it resolves to the latest, and its page lists the DOI of each
-version). Version 2.1.3,
+version). This is version 2.2.0,
+[10.5281/zenodo.25871398](https://doi.org/10.5281/zenodo.25871398). Version 2.1.3,
 [10.5281/zenodo.24837098](https://doi.org/10.5281/zenodo.24837098), holds
 experiments E1 to E32 and eight hardware rounds, with the paper under its
 earlier title. Version 2.1.2,

@@ -14,6 +14,9 @@ identifiers:
     value: "10.5281/zenodo.24247106"
     description: "Concept DOI (all versions)"
   - type: doi
+    value: "10.5281/zenodo.25871398"
+    description: "Version 2.2.0: experiments E1 to E47 and fifteen hardware rounds on eight devices"
+  - type: doi
     value: "10.5281/zenodo.24837098"
     description: "Version 2.1.3: experiments E1 to E32 and eight hardware rounds, under the earlier title of the paper"
   - type: doi
