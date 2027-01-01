@@ -1,0 +1,1322 @@
+{
+  "provenance": {
+    "commit": "edd96efd",
+    "uncommitted_changes": [
+      "reports/paper/quantumfpo-arxiv/experiments/e39_braket_matched_null.py",
+      "reports/paper/quantumfpo-arxiv/experiments/results/e39_braket_matched_null_quick_dryrun.json"
+    ],
+    "python": "3.12.3",
+    "machine": "x86_64"
+  },
+  "design": "E39 - the matched-null test of hardware rounds 2A and 4 on superconducting devices of two further vendors.\n\nAnalysis plan fixed before any task of this script was sent.\nState when this text was last changed: amendment 2. The job on IQM Garnet is analysed and its result is stored.\nThe job on Rigetti Cepheus-1-108Q ended at its check and is reported; it has no main task. No task of a\nscreen or of a further job exists.\n\nQuestion\n    Rounds 2A and 4 ran one 18-qubit QAOA circuit, bound three ways, on two IBM devices; round 12 ran it in\n    native gates on a trapped-ion device. Does the test of round 2A reject on gate-model devices of further\n    vendors, and what share of the ideal excess of constraint-satisfying samples do they keep?\n\nDevices\n    The gate-model devices that the account reaches through Amazon Braket, whose vendor is not yet in the\n    paper, that have at least 18 qubits and that were online when this plan was committed (29 December\n    2026): IQM Garnet (20 qubits) and Rigetti Cepheus-1-108Q (107 qubits listed). IQM Emerald is a second\n    device of a vendor in this list and is left out. AQT Ibex-Q1 has 12 qubits and cannot hold the circuit.\n    The founder's word of 29 December 2026: with the device of P3 offline, another device is tried. The\n    limit of 200 dollars a device stays.\n\nWhat is run. The design of rounds 2A and 4, with what another service makes necessary.\n  - Instance, circuit and bindings are e14.qaoa_problem(): the 18-qubit instance, QAOA at depth 1 on the\n    normalised Hamiltonian, one parameterised circuit bound three ways:\n      qaoa        (gamma*, beta*)   the exact-optimal angles of E10\n      null_beta   (gamma*, 0)       ideal output exactly uniform\n      null_gamma  (0, beta*)        ideal output exactly uniform\n  - Placement and routing: the procedure of E14. Qiskit, optimisation level 3 with the device's error\n    data, once per transpiler seed 0 to 7; the circuit with the fewest two-qubit gates is kept, the lowest\n    seed among equals. The error data are the figures the service lists for the device when the job is\n    planned: the fidelity of the CZ gate of every connection, and of the readout and the single-qubit gates\n    of every qubit. They are stored with the job. Two rules bound the search. A connection with no listed\n    CZ fidelity, or one below 0.90, is not used. And the circuit is placed within a region of at most 22\n    qubits: it starts with the connection of the highest listed fidelity and grows by one qubit at a time,\n    the qubit with the most connections into the region (among equals the one whose best connection into\n    the region has the highest fidelity, then the lower number). The second rule keeps the exact check\n    below feasible.\n  - Native gates, run as written. The transpiled circuit (CZ, SX, X, RZ) is written in the native gates of\n    the device and sent as a verbatim program: the provider's compiler is otherwise free to remove gates,\n    and the gates of a null cancel. Rigetti: RX(pi/2), RX(pi), RZ and CZ. IQM: CZ and the pulse\n    PRX(theta, phi); an RZ needs no pulse and is carried in the phase of the later pulses of its qubit.\n    The three bindings have the same two-qubit gates and the same pulses at the same places. They differ\n    in RZ angles (Rigetti) or in pulse phases (IQM) only.\n  - Exact check. For each binding the exact output of the native program on the measured qubits must agree\n    with the ideal distribution of the logical circuit to 1e-10 (the provider's local simulator). A\n    program that fails is not sent.\n  - Two calibration tasks of 1,000 shots, sent first. One prepares the logical qubits 0, 3, 4, 9, 13 and\n    16 in 1 and the others in 0; the other prepares the complement. Each measured qubit is prepared once in\n    0 and once in 1. They give the readout error of each measured qubit, as the two calibration circuits\n    of rounds 2A and 4 did, and they check the order of the bits. They are reported, not used to correct\n    counts. On the IQM device a qubit prepared in 0 gets two pi pulses, because a program must hold a gate\n    on every qubit it measures; its error of reading 0 includes them.\n  - Main tasks: 15 tasks of 2,000 shots, five for each binding, sent in the order qaoa, null_beta,\n    null_gamma, five times. That is 10,000 shots for each binding.\n  - Check before the main tasks. The main tasks are sent only after both calibration tasks have completed\n    and each of the 18 bits has shown its prepared value in more than half of the shots of both tasks. No\n    outcome of the experiment is in these tasks. If the check fails, the job is closed and reported as it\n    is.\n  - No error mitigation, no dynamical decoupling and no twirling: the device runs the gates as written.\n    Rounds 2A and 4 used dynamical decoupling and twirling. This is a difference between the rounds.\n  - 32,000 shots and 17 tasks a device. --plan states the cost at the listed prices. A task that fails is\n    not sent again; the test uses the shots that exist.\n\nHypothesis and test, as in rounds 2A and 4, for each device on its own\n    P(constraint-satisfying | qaoa) is greater than P(constraint-satisfying | null): one-sided Fisher exact\n    test of the constraint-satisfying samples of the qaoa binding against those of the two nulls pooled,\n    alpha = 0.01. Two devices are two tests. No joint statement is made, and the chance of at least one\n    false rejection is at most 0.02. --plan states the chance to reject for several kept shares.\n    Reading. A rejection says that the trained circuit left a signal on that device. No rejection does not\n    say that it left none: the interval of the kept share says what the data allow.\n\nReported descriptively only, whatever the outcome\n  - what E14 part A reports for each binding (constraint-satisfying samples, QUBO ground level, true\n    optimum and lowest 0.1% of states with exact 95% intervals, the approximation ratio, the noiseless\n    values), whether the two nulls differ from each other and from the uniform rate, the kept share of the\n    ideal excess with a bootstrap interval, and the counts of every task;\n  - the circuit: transpiler seed, two-qubit gates, depth, pulses, the qubits, the listed fidelities of its\n    gates and of the readout of its qubits with their products, the date of those figures, and the\n    measured readout errors;\n  - the figures of rounds 2A, 4 and 12 next to these. No test is made between devices: the rounds differ\n    in device, vendor, day, routing, shots and the suppression of errors.\n\nNo run is excluded. Every job is listed in results/e39_submission.json and in every result. Raw counts are\narchived before any analysis, and a device result is never replaced. A device that has a job of this\nexperiment gets a further one only with --again.\n\nAmendment 1 (29 December 2026)\n    Written after the calibration tasks of the job on Rigetti Cepheus-1-108Q had failed the check before the\n    main tasks, and after the result of the job on IQM Garnet was stored. No main task of the Rigetti job\n    exists, so no outcome of the experiment on that device has been seen. The plan says that such a job is\n    closed and reported as it is. The analysis had no report for it: it stopped. From here on the analysis\n    of a job whose calibration tasks fail the check writes a result with the circuit, the readout figures\n    of every bit from the two calibration tasks next to the listed readout fidelity of its qubit, and the\n    statement that the main tasks were not sent and no test was made. Nothing else changes. The result of\n    the job on IQM Garnet was made by the script as it was before this amendment.\n\nAmendment 2 (29 December 2026)\n    Written before any further task was sent. The job on Rigetti Cepheus-1-108Q ended at its check. Of the\n    twelve qubits that cal_pattern prepared in 0, five read 1 in more than a quarter of the shots and two of\n    them in more than half. The circuit had been placed with readout figures that the service listed two\n    minutes before (0.94 to 0.99 for these 18 qubits). The listed figures did not describe what the tasks\n    measured. A further job on a device (--again) is therefore placed from figures that are measured.\n  - The screen: four tasks of 1,000 shots, sent as a job of their own (--screen) before the further job is\n    planned. They prepare and measure every qubit that has a connection the plan allows (a listed CZ\n    fidelity of 0.90 or more): all in 0, all in 1, and the two colourings of the device's graph of\n    connections, in which every screened neighbour of a qubit is prepared in the other value. Each screened\n    qubit is prepared twice in 0 and twice in 1, once with its neighbours alike and once unlike. The\n    programs are native and verbatim and hold one preparation for each qubit, as the calibration tasks do.\n    No gate of the experiment's circuit and no outcome of the experiment is in them.\n  - The floor. The score of a qubit is the lowest share of its prepared value over the four tasks. A qubit\n    with a score below the floor is not used: its connections count as connections without a listed\n    fidelity. The floor is the highest of 0.95, 0.90, 0.85, 0.80, 0.75 and 0.70 at which the region of the\n    plan reaches its 22 qubits. If it does at none of them, no job is planned and the screen is reported.\n  - In the error data of the placement the readout figure of a qubit is the mean share of its prepared\n    value over the four tasks, in place of the listed figure. The CZ and single-qubit figures stay those\n    the service lists when the job is planned. Listed and measured figures are stored with the job.\n  - The job is planned within 30 minutes of the creation of the last screen task; later, a new screen is\n    needed. A screen has four tasks with counts or it is not used.\n  - Nothing else changes: the instance, the circuit and its bindings, the routing, the exact check, the two\n    calibration tasks and their check, the 15 main tasks, the test, alpha and what is reported. If the\n    calibration tasks of the further job fail the check, the job is closed and reported (amendment 1). A\n    device gets no third job in this experiment.\n  - Reported in addition: for every screened qubit its four shares next to its listed readout figure; for\n    the qubits of the circuit the shares of the screen next to those of the job's own calibration tasks.\n    The screen is a job of the manifest and is listed in every result. --plan states its cost.\n    The result of the job on IQM Garnet and the report of the first job on Rigetti Cepheus-1-108Q were made\n    by the script as it was before this amendment. A first job on a device is planned as before.",
+  "execution": "three local stand-ins, one for each family of native gates and one placed from a screen; the exact output of each native program sampled with a seed",
+  "note": "dry run: it validates the pipeline and the analysis and carries no information about a device",
+  "verdict": "dry run, no verdict",
+  "rounds": 5,
+  "shots_per_task": 2000,
+  "calibration_shots": 1000,
+  "by_family": {
+    "prx": {
+      "circuit": {
+        "family": "prx",
+        "transpiler_seed": 1,
+        "region": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24
+        ],
+        "physical": [
+          23,
+          17,
+          11,
+          12,
+          15,
+          19,
+          14,
+          20,
+          2,
+          13,
+          8,
+          7,
+          16,
+          10,
+          4,
+          3,
+          6,
+          5
+        ],
+        "qubits_used": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          19,
+          20,
+          23
+        ],
+        "two_qubit_gates": 205,
+        "pulses": 417,
+        "depth": 247,
+        "listed": {
+          "cz_fidelity_median_of_the_circuit": 0.96,
+          "cz_fidelity_lowest_of_the_circuit": 0.9086,
+          "p_no_two_qubit_error": 4.944997151043648e-05,
+          "readout_fidelity": [
+            0.9731,
+            0.9502,
+            0.9724,
+            0.9697,
+            0.974,
+            0.9582,
+            0.9554,
+            0.9715,
+            0.9623,
+            0.9581,
+            0.9868,
+            0.9855,
+            0.9709,
+            0.9562,
+            0.9669,
+            0.9624,
+            0.9517,
+            0.9782
+          ],
+          "p_all_bits_read_correctly": 0.5446195762335282
+        },
+        "exact_check_largest_difference": {
+          "qaoa": 4.30970363562988e-18,
+          "null_beta": 1.2112571145736495e-19,
+          "null_gamma": 1.4314856808597676e-19,
+          "cal_pattern": 1.4997597826618576e-32,
+          "cal_complement": 1.4997597826618576e-32
+        }
+      },
+      "test": {
+        "hypothesis": "P(constraint-satisfying | qaoa) > P(constraint-satisfying | pooled nulls)",
+        "method": "one-sided Fisher exact test",
+        "p": 9.790833847432678e-111,
+        "alpha": 0.01,
+        "rejects": true
+      },
+      "arms": {
+        "qaoa": {
+          "shots": 10000,
+          "approx_ratio": 0.6555223192877438,
+          "approx_ratio_ci95": 0.0039652049066934755,
+          "ideal_approx_ratio": 0.656790781384745,
+          "feasible": {
+            "count": 262,
+            "rate": 0.0262,
+            "ci95": [
+              0.02315795510547663,
+              0.029522028597405298
+            ],
+            "ideal_rate": 0.02700491672029543
+          },
+          "ground": {
+            "count": 10,
+            "rate": 0.001,
+            "ci95": [
+              0.00047963972376422837,
+              0.0018382641342490629
+            ],
+            "ideal_rate": 0.0006103082975804433
+          },
+          "optimum": {
+            "count": 5,
+            "rate": 0.0005,
+            "ci95": [
+              0.0001623679341989253,
+              0.001166444209071642
+            ],
+            "ideal_rate": 0.0005942318151439921
+          },
+          "top": {
+            "count": 528,
+            "rate": 0.0528,
+            "ci95": [
+              0.048497623646848106,
+              0.05736509909583895
+            ],
+            "ideal_rate": 0.05182757568619212
+          }
+        },
+        "null_beta": {
+          "shots": 10000,
+          "approx_ratio": 0.007505325940529194,
+          "approx_ratio_ci95": 0.008961834244067513,
+          "ideal_approx_ratio": 1.2345542219889863e-15,
+          "feasible": {
+            "count": 4,
+            "rate": 0.0004,
+            "ci95": [
+              0.00010899694802059715,
+              0.0010238392865654718
+            ],
+            "ideal_rate": 0.0007934570312499967
+          },
+          "ground": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.629394531249968e-06
+          },
+          "optimum": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.6293945312499805e-06
+          },
+          "top": {
+            "count": 5,
+            "rate": 0.0005,
+            "ci95": [
+              0.0001623679341989253,
+              0.001166444209071642
+            ],
+            "ideal_rate": 0.0009994506835937463
+          }
+        },
+        "null_gamma": {
+          "shots": 10000,
+          "approx_ratio": -0.00825610663308667,
+          "approx_ratio_ci95": 0.009044962045800005,
+          "ideal_approx_ratio": 1.9204176786495342e-15,
+          "feasible": {
+            "count": 6,
+            "rate": 0.0006,
+            "ci95": [
+              0.0002202202386553933,
+              0.0013054864830112224
+            ],
+            "ideal_rate": 0.0007934570312499967
+          },
+          "ground": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.629394531249966e-06
+          },
+          "optimum": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.629394531249966e-06
+          },
+          "top": {
+            "count": 8,
+            "rate": 0.0008,
+            "ci95": [
+              0.0003454444769961986,
+              0.0015757071053788358
+            ],
+            "ideal_rate": 0.0009994506835937459
+          }
+        }
+      },
+      "tests": {
+        "feasible_qaoa_vs_pooled_null_fisher_p": 9.790833847432678e-111,
+        "pooled_null_feasible": {
+          "count": 10,
+          "shots": 20000,
+          "rate": 0.0005,
+          "ci95": [
+            0.00023979464329665007,
+            0.0009193249293940755
+          ],
+          "p_vs_uniform": 0.16556725494689115
+        },
+        "nulls_differ_fisher_p": 0.753844705020834,
+        "retained_fraction_of_feasible_excess": {
+          "estimate": 0.9804871725911859,
+          "ci95": [
+            0.860310729258025,
+            1.0987560533317569
+          ]
+        },
+        "uniform_feasible_rate": 0.00079345703125
+      },
+      "tasks": [
+        {
+          "index": 2,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 62
+        },
+        {
+          "index": 3,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 2
+        },
+        {
+          "index": 4,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 2
+        },
+        {
+          "index": 5,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 39
+        },
+        {
+          "index": 6,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        },
+        {
+          "index": 7,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 2
+        },
+        {
+          "index": 8,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 47
+        },
+        {
+          "index": 9,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 0
+        },
+        {
+          "index": 10,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 0
+        },
+        {
+          "index": 11,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 57
+        },
+        {
+          "index": 12,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        },
+        {
+          "index": 13,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        },
+        {
+          "index": 14,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 57
+        },
+        {
+          "index": 15,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 0
+        },
+        {
+          "index": 16,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        }
+      ],
+      "measured_readout": {
+        "shots": {
+          "cal_pattern": 1000,
+          "cal_complement": 1000
+        },
+        "p_read1_given0": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "p_read0_given1": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_assignment_error": 0.0,
+        "p_all_bits_read_correctly": 1.0,
+        "lowest_share_of_the_prepared_value": 1.0,
+        "passes": true
+      }
+    },
+    "rx": {
+      "circuit": {
+        "family": "rx",
+        "transpiler_seed": 7,
+        "region": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          20,
+          21,
+          22,
+          23
+        ],
+        "physical": [
+          23,
+          21,
+          17,
+          5,
+          13,
+          2,
+          8,
+          14,
+          7,
+          6,
+          0,
+          1,
+          16,
+          15,
+          9,
+          10,
+          3,
+          4
+        ],
+        "qubits_used": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          13,
+          14,
+          15,
+          16,
+          17,
+          21,
+          23
+        ],
+        "two_qubit_gates": 170,
+        "pulses": 354,
+        "depth": 251,
+        "listed": {
+          "cz_fidelity_median_of_the_circuit": 0.9679,
+          "cz_fidelity_lowest_of_the_circuit": 0.9077,
+          "p_no_two_qubit_error": 0.0005235051453984583,
+          "readout_fidelity": [
+            0.9565,
+            0.9602,
+            0.9733,
+            0.956,
+            0.9804,
+            0.986,
+            0.9834,
+            0.9619,
+            0.9623,
+            0.9678,
+            0.984,
+            0.9662,
+            0.9802,
+            0.9828,
+            0.9821,
+            0.963,
+            0.9824,
+            0.9783
+          ],
+          "p_all_bits_read_correctly": 0.60585978232383
+        },
+        "exact_check_largest_difference": {
+          "qaoa": 1.734723475976807e-18,
+          "null_beta": 7.538593230563273e-20,
+          "null_gamma": 1.2197274440461925e-19,
+          "cal_pattern": 3.749399456654644e-33,
+          "cal_complement": 3.749399456654644e-33
+        }
+      },
+      "test": {
+        "hypothesis": "P(constraint-satisfying | qaoa) > P(constraint-satisfying | pooled nulls)",
+        "method": "one-sided Fisher exact test",
+        "p": 9.790833847432678e-111,
+        "alpha": 0.01,
+        "rejects": true
+      },
+      "arms": {
+        "qaoa": {
+          "shots": 10000,
+          "approx_ratio": 0.6555223192877438,
+          "approx_ratio_ci95": 0.0039652049066934755,
+          "ideal_approx_ratio": 0.656790781384745,
+          "feasible": {
+            "count": 262,
+            "rate": 0.0262,
+            "ci95": [
+              0.02315795510547663,
+              0.029522028597405298
+            ],
+            "ideal_rate": 0.02700491672029543
+          },
+          "ground": {
+            "count": 10,
+            "rate": 0.001,
+            "ci95": [
+              0.00047963972376422837,
+              0.0018382641342490629
+            ],
+            "ideal_rate": 0.0006103082975804433
+          },
+          "optimum": {
+            "count": 5,
+            "rate": 0.0005,
+            "ci95": [
+              0.0001623679341989253,
+              0.001166444209071642
+            ],
+            "ideal_rate": 0.0005942318151439921
+          },
+          "top": {
+            "count": 528,
+            "rate": 0.0528,
+            "ci95": [
+              0.048497623646848106,
+              0.05736509909583895
+            ],
+            "ideal_rate": 0.05182757568619212
+          }
+        },
+        "null_beta": {
+          "shots": 10000,
+          "approx_ratio": 0.007505325940529194,
+          "approx_ratio_ci95": 0.008961834244067513,
+          "ideal_approx_ratio": 1.2345542219889863e-15,
+          "feasible": {
+            "count": 4,
+            "rate": 0.0004,
+            "ci95": [
+              0.00010899694802059715,
+              0.0010238392865654718
+            ],
+            "ideal_rate": 0.0007934570312499967
+          },
+          "ground": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.629394531249968e-06
+          },
+          "optimum": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.6293945312499805e-06
+          },
+          "top": {
+            "count": 5,
+            "rate": 0.0005,
+            "ci95": [
+              0.0001623679341989253,
+              0.001166444209071642
+            ],
+            "ideal_rate": 0.0009994506835937463
+          }
+        },
+        "null_gamma": {
+          "shots": 10000,
+          "approx_ratio": -0.00825610663308667,
+          "approx_ratio_ci95": 0.009044962045800005,
+          "ideal_approx_ratio": 1.9204176786495342e-15,
+          "feasible": {
+            "count": 6,
+            "rate": 0.0006,
+            "ci95": [
+              0.0002202202386553933,
+              0.0013054864830112224
+            ],
+            "ideal_rate": 0.0007934570312499967
+          },
+          "ground": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.629394531249966e-06
+          },
+          "optimum": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.629394531249966e-06
+          },
+          "top": {
+            "count": 8,
+            "rate": 0.0008,
+            "ci95": [
+              0.0003454444769961986,
+              0.0015757071053788358
+            ],
+            "ideal_rate": 0.0009994506835937459
+          }
+        }
+      },
+      "tests": {
+        "feasible_qaoa_vs_pooled_null_fisher_p": 9.790833847432678e-111,
+        "pooled_null_feasible": {
+          "count": 10,
+          "shots": 20000,
+          "rate": 0.0005,
+          "ci95": [
+            0.00023979464329665007,
+            0.0009193249293940755
+          ],
+          "p_vs_uniform": 0.16556725494689115
+        },
+        "nulls_differ_fisher_p": 0.753844705020834,
+        "retained_fraction_of_feasible_excess": {
+          "estimate": 0.9804871725911859,
+          "ci95": [
+            0.8641258544432047,
+            1.1044787411095265
+          ]
+        },
+        "uniform_feasible_rate": 0.00079345703125
+      },
+      "tasks": [
+        {
+          "index": 2,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 62
+        },
+        {
+          "index": 3,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 2
+        },
+        {
+          "index": 4,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 2
+        },
+        {
+          "index": 5,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 39
+        },
+        {
+          "index": 6,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        },
+        {
+          "index": 7,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 2
+        },
+        {
+          "index": 8,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 47
+        },
+        {
+          "index": 9,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 0
+        },
+        {
+          "index": 10,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 0
+        },
+        {
+          "index": 11,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 57
+        },
+        {
+          "index": 12,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        },
+        {
+          "index": 13,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        },
+        {
+          "index": 14,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 57
+        },
+        {
+          "index": 15,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 0
+        },
+        {
+          "index": 16,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        }
+      ],
+      "measured_readout": {
+        "shots": {
+          "cal_pattern": 1000,
+          "cal_complement": 1000
+        },
+        "p_read1_given0": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "p_read0_given1": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_assignment_error": 0.0,
+        "p_all_bits_read_correctly": 1.0,
+        "lowest_share_of_the_prepared_value": 1.0,
+        "passes": true
+      }
+    },
+    "rx_screened": {
+      "circuit": {
+        "family": "rx",
+        "transpiler_seed": 6,
+        "region": [
+          0,
+          1,
+          5,
+          6,
+          7,
+          9,
+          10,
+          11,
+          12,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27
+        ],
+        "physical": [
+          11,
+          16,
+          10,
+          21,
+          6,
+          0,
+          7,
+          1,
+          12,
+          25,
+          24,
+          18,
+          19,
+          27,
+          20,
+          26,
+          9,
+          15
+        ],
+        "qubits_used": [
+          0,
+          1,
+          6,
+          7,
+          9,
+          10,
+          11,
+          12,
+          15,
+          16,
+          18,
+          19,
+          20,
+          21,
+          24,
+          25,
+          26,
+          27
+        ],
+        "two_qubit_gates": 204,
+        "pulses": 416,
+        "depth": 241,
+        "listed": {
+          "cz_fidelity_median_of_the_circuit": 0.9491,
+          "cz_fidelity_lowest_of_the_circuit": 0.9041,
+          "p_no_two_qubit_error": 2.796717602294183e-05,
+          "readout_fidelity": [
+            0.9527,
+            0.9802,
+            0.963,
+            0.9602,
+            0.9678,
+            0.984,
+            0.9623,
+            0.9662,
+            0.9758,
+            0.9725,
+            0.972,
+            0.9755,
+            0.97,
+            0.9774,
+            0.9562,
+            0.9526,
+            0.9821,
+            0.9828
+          ],
+          "p_all_bits_read_correctly": 0.5734364487173649
+        },
+        "exact_check_largest_difference": {
+          "qaoa": 2.222614453595284e-18,
+          "null_beta": 8.809142651444724e-20,
+          "null_gamma": 1.2705494208814505e-19,
+          "cal_pattern": 3.749399456654644e-33,
+          "cal_complement": 3.749399456654644e-33
+        },
+        "screen": {
+          "tag": "local-rx_screened_20261229T223243Z",
+          "floor": 0.9,
+          "region_size_by_floor": {
+            "0.95": 4,
+            "0.9": 22
+          },
+          "qubits_screened": 29,
+          "qubits_at_or_above_the_floor": 27,
+          "minutes_after_the_last_screen_task": 0.0,
+          "lowest_share_of_the_prepared_value": [
+            0.987,
+            0.9319999999999999,
+            0.988,
+            0.984,
+            0.937,
+            0.929,
+            0.984,
+            0.985,
+            0.937,
+            0.933,
+            0.988,
+            0.988,
+            0.935,
+            0.988,
+            0.986,
+            0.979,
+            0.929,
+            0.987
+          ],
+          "mean_share_of_the_prepared_value": [
+            0.9902500000000001,
+            0.9412499999999999,
+            0.99075,
+            0.98875,
+            0.9410000000000001,
+            0.94075,
+            0.989,
+            0.9905,
+            0.94075,
+            0.9392499999999999,
+            0.99025,
+            0.992,
+            0.94575,
+            0.99225,
+            0.99025,
+            0.9862500000000001,
+            0.9435,
+            0.989
+          ]
+        }
+      },
+      "test": {
+        "hypothesis": "P(constraint-satisfying | qaoa) > P(constraint-satisfying | pooled nulls)",
+        "method": "one-sided Fisher exact test",
+        "p": 9.790833847432678e-111,
+        "alpha": 0.01,
+        "rejects": true
+      },
+      "arms": {
+        "qaoa": {
+          "shots": 10000,
+          "approx_ratio": 0.6555223192877438,
+          "approx_ratio_ci95": 0.0039652049066934755,
+          "ideal_approx_ratio": 0.656790781384745,
+          "feasible": {
+            "count": 262,
+            "rate": 0.0262,
+            "ci95": [
+              0.02315795510547663,
+              0.029522028597405298
+            ],
+            "ideal_rate": 0.02700491672029543
+          },
+          "ground": {
+            "count": 10,
+            "rate": 0.001,
+            "ci95": [
+              0.00047963972376422837,
+              0.0018382641342490629
+            ],
+            "ideal_rate": 0.0006103082975804433
+          },
+          "optimum": {
+            "count": 5,
+            "rate": 0.0005,
+            "ci95": [
+              0.0001623679341989253,
+              0.001166444209071642
+            ],
+            "ideal_rate": 0.0005942318151439921
+          },
+          "top": {
+            "count": 528,
+            "rate": 0.0528,
+            "ci95": [
+              0.048497623646848106,
+              0.05736509909583895
+            ],
+            "ideal_rate": 0.05182757568619212
+          }
+        },
+        "null_beta": {
+          "shots": 10000,
+          "approx_ratio": 0.007505325940529194,
+          "approx_ratio_ci95": 0.008961834244067513,
+          "ideal_approx_ratio": 1.2345542219889863e-15,
+          "feasible": {
+            "count": 4,
+            "rate": 0.0004,
+            "ci95": [
+              0.00010899694802059715,
+              0.0010238392865654718
+            ],
+            "ideal_rate": 0.0007934570312499967
+          },
+          "ground": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.629394531249968e-06
+          },
+          "optimum": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.6293945312499805e-06
+          },
+          "top": {
+            "count": 5,
+            "rate": 0.0005,
+            "ci95": [
+              0.0001623679341989253,
+              0.001166444209071642
+            ],
+            "ideal_rate": 0.0009994506835937463
+          }
+        },
+        "null_gamma": {
+          "shots": 10000,
+          "approx_ratio": -0.00825610663308667,
+          "approx_ratio_ci95": 0.009044962045800005,
+          "ideal_approx_ratio": 1.9204176786495342e-15,
+          "feasible": {
+            "count": 6,
+            "rate": 0.0006,
+            "ci95": [
+              0.0002202202386553933,
+              0.0013054864830112224
+            ],
+            "ideal_rate": 0.0007934570312499967
+          },
+          "ground": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.629394531249966e-06
+          },
+          "optimum": {
+            "count": 0,
+            "rate": 0.0,
+            "ci95": [
+              0.0,
+              0.000368819914622022
+            ],
+            "ideal_rate": 7.629394531249966e-06
+          },
+          "top": {
+            "count": 8,
+            "rate": 0.0008,
+            "ci95": [
+              0.0003454444769961986,
+              0.0015757071053788358
+            ],
+            "ideal_rate": 0.0009994506835937459
+          }
+        }
+      },
+      "tests": {
+        "feasible_qaoa_vs_pooled_null_fisher_p": 9.790833847432678e-111,
+        "pooled_null_feasible": {
+          "count": 10,
+          "shots": 20000,
+          "rate": 0.0005,
+          "ci95": [
+            0.00023979464329665007,
+            0.0009193249293940755
+          ],
+          "p_vs_uniform": 0.16556725494689115
+        },
+        "nulls_differ_fisher_p": 0.753844705020834,
+        "retained_fraction_of_feasible_excess": {
+          "estimate": 0.9804871725911859,
+          "ci95": [
+            0.8602630401932101,
+            1.1044787411095265
+          ]
+        },
+        "uniform_feasible_rate": 0.00079345703125
+      },
+      "tasks": [
+        {
+          "index": 2,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 62
+        },
+        {
+          "index": 3,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 2
+        },
+        {
+          "index": 4,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 2
+        },
+        {
+          "index": 5,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 39
+        },
+        {
+          "index": 6,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        },
+        {
+          "index": 7,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 2
+        },
+        {
+          "index": 8,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 47
+        },
+        {
+          "index": 9,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 0
+        },
+        {
+          "index": 10,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 0
+        },
+        {
+          "index": 11,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 57
+        },
+        {
+          "index": 12,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        },
+        {
+          "index": 13,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        },
+        {
+          "index": 14,
+          "label": "qaoa",
+          "shots": 2000,
+          "constraint_satisfying": 57
+        },
+        {
+          "index": 15,
+          "label": "null_beta",
+          "shots": 2000,
+          "constraint_satisfying": 0
+        },
+        {
+          "index": 16,
+          "label": "null_gamma",
+          "shots": 2000,
+          "constraint_satisfying": 1
+        }
+      ],
+      "measured_readout": {
+        "shots": {
+          "cal_pattern": 1000,
+          "cal_complement": 1000
+        },
+        "p_read1_given0": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "p_read0_given1": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "mean_assignment_error": 0.0,
+        "p_all_bits_read_correctly": 1.0,
+        "lowest_share_of_the_prepared_value": 1.0,
+        "passes": true
+      }
+    }
+  },
+  "earlier_rounds": {
+    "round 2A": {
+      "device": "ibm_marrakesh",
+      "two_qubit_gates": 214,
+      "kept_share": {
+        "estimate": 0.19934029092563996,
+        "ci95": [
+          0.1707149297705884,
+          0.2303381830552251
+        ]
+      }
+    },
+    "round 4": {
+      "device": "ibm_kingston",
+      "two_qubit_gates": 214,
+      "kept_share": {
+        "estimate": 0.39915747249942735,
+        "ci95": [
+          0.35814487675874546,
+          0.44065888115446034
+        ]
+      }
+    },
+    "round 12": {
+      "device": "Forte Enterprise 1",
+      "two_qubit_gates": 45,
+      "kept_share": {
+        "estimate": 0.6994396172829471,
+        "ci95": [
+          0.41330522839446876,
+          1.0173667160479232
+        ]
+      }
+    }
+  },
+  "wall_s": 19.9
+}

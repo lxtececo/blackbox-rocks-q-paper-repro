@@ -1,0 +1,3235 @@
+{
+  "provenance": {
+    "commit": "8a57038e",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+  },
+  "design": "E38 (planned experiment P1): hardware rounds 7 and 11 at equal subspace dimension. No device time.\n\nRounds 7 (E29) and 11 (E36) put a device's samples of N2 on 24 qubits through the product's sample-based\ndiagonalization, next to strings that keep only each qubit's marginal, uniform bits, and exact or noiseless\nsamples. An input that builds a larger subspace gets a smaller error from the size alone, and the inputs built\nsubspaces of 0.002% to 35% of the space. Round 11 divided every error by that of a selected CI of the run's own\ndimension; that ratio rose with the dimension and did not take it out. E38 holds every input to one dimension\nand asks which input gives the smaller error there. It reads the stored samples. No job is sent.\n\nPlan, fixed and committed before the device samples of rounds 7 and 11 were read again\n=======================================================================================\nThe design phase read offline samples only: exact samples of the LUCJ circuit, noiseless samples of the SqDRIFT\ncircuits, strings drawn from their marginals, uniform bits, and the stand-in for a device of the dry runs of\nrounds 7 and 11 (offline samples of which nine in ten are replaced by uniform bitstrings).\n\n1. The rule that brings an input to a dimension\n   The limit that the vendor's add-on has for this purpose (qiskit-addon-sqd, argument max_dim), reached through\n   the product's diagonalize, which passes it on. With the limit d a batch holds at most d strings of each spin,\n   so a subspace has at most d * d determinants. Every other setting is the product's default, as in the rounds:\n   300 samples per batch, 3 batches, 5 iterations. The order in which strings enter a batch is the add-on's and\n   not ours: first the strings carried over from the best solution of the iteration before, by their weight in\n   it, then the strings of the batch by how often they occur in it. Among strings of equal count the add-on's\n   sort decides.\n\n2. Dimensions\n   d = 25, 50, 100, 150, 200, 250, 300: subspaces of 625 to 90,000 determinants, 0.1% to 14.3% of the 627,264.\n   A run is at the dimension if the subspace it returns has exactly d * d determinants. An input is at the\n   dimension d if every one of its runs with that limit is, in every group.\n\n3. Runs\n   Sample sets: round 11 with the LUCJ circuit, round 11 with the SqDRIFT circuits (both ibm_kingston, in the\n   orbitals the product fixes), and round 7 with the SqDRIFT circuits (ibm_marrakesh, in the orbitals of round 7).\n   Inputs, built as in the rounds and with their seeds: H the device's samples, HS strings drawn from their\n   marginals, N exact samples (LUCJ) or noiseless samples (SqDRIFT), NS strings drawn from the marginals of\n   those, U uniform bits (one set per group and round). Ten groups of 5,000 samples.\n   Every input of every group runs at every dimension with five seeds of the diagonalization: k, the seed of the\n   rounds for group k, and k + 1000 s for s = 1 to 4. The error of an input in a group at a dimension is the\n   mean of the five absolute errors against FCI, in mHa.\n   Read-outs next to it, with no test on them:\n   (a) every input once without a limit and with seed k. This is the run of the round;\n   (b) every input at every dimension with one iteration in place of five and with seed k. One iteration has\n       no carry-over;\n   (c) the error of a selected CI of d * d determinants, read from the curve of the problem as the rounds\n       computed it.\n\n4. Tests\n   For a pair of inputs the tested dimension is the largest d of the list at which both are at the dimension.\n   If there is none, there is no test. The test is the exact two-sided sign test on the ten differences of the\n   group errors; a difference of exactly zero is left out.\n   Primary, family-wise level 0.01 over three tests (0.0033 each): H against HS in each sample set.\n   Secondary, unadjusted, at 0.01 each: H against U and H against N in each sample set.\n   With ten groups the two-sided sign test gives p = 0.002 when one input is ahead in all ten groups and\n   p = 0.021 when it is ahead in nine. Every test of this plan therefore rejects at ten of ten and not below.\n   Control of the method, descriptive: N against NS in each sample set. These are offline samples.\n   Next to every comparison: the counts, the median difference, and the ratio of the geometric means of the two\n   errors with its 95% interval (Student t on the differences of the logarithms).\n\n5. How the result is to be read\n   - Rejected with the device's samples ahead: at this dimension the pipeline gets more from the device's\n     samples than from the other input.\n   - Rejected with the other input ahead: the reverse.\n   - Not rejected: ten groups do not decide. The ratio with its interval says how large a difference they leave\n     room for.\n   - What the design phase showed and no test removes: under a limit the add-on's loop selects. It keeps the\n     strings that had weight in its last solution and fills the batch up with new ones. An input that proposes\n     more distinct strings gives it more to choose from. E38 answers what the pipeline returns at a fixed\n     dimension. It does not isolate what one sampled determinant is worth; read-out (b) is the closest this plan\n     comes to that.\n\n6. The problem of round 7\n   Round 7 took the orbitals as the solver returned them. Nothing fixes the orientation of its three pairs of\n   orbitals of equal energy (E35). Built today, after updates of the libraries below it, the same code returns\n   another orientation of two of the pairs. The jobs of round 7 stored the one-body integrals and four\n   projections of the two-body integrals. Today's build is turned inside its pairs until all 150 stored numbers\n   agree to 1e-8, the tolerance of round 7 itself. If they do not, nothing is analysed.\n\n7. Checks before anything is compared; if one fails, nothing is compared\n   - the product's diagonalize has the defaults of the rounds and passes max_dim on;\n   - the offline files and the archived jobs are those of the two problems, by the checks of the rounds;\n   - the selected-CI curve of each problem, computed again, is the stored one of its round (to 1e-8 Ha);\n   - the runs without a limit return the stored energies of both rounds to 1e-8 Ha. For round 7 this also\n     checks the recovered problem: in the dry run it returned the energies stored on 21 November.\n\nWhat the design phase showed (--dry-run --quick: groups 0 and 1, two seeds; the numbers are in its result)\n   With five iterations the inputs that are close to noise (uniform bits, the stand-in, strings from its\n   marginals) are at every dimension of the list. Noiseless samples of the SqDRIFT circuits are at d = 25 and 50\n   in both groups of both rounds and at d = 100 in one group of round 11 only. Exact samples of the LUCJ circuit\n   hold fewer than 100 determinants and are at no dimension, so H against N has no test for the LUCJ circuit.\n   With one iteration the inputs close to noise are at the dimension up to d = 150 or 200 and not above. At\n   one dimension the error of one input differed between the two groups by a factor of up to 1.8, which is why\n   a group error is a mean over five seeds. The errors of the pipeline under a limit were 2.4 to 31 times those\n   of a selected CI of the same dimension, and the factor grew with the dimension: 2.4 to 4.7 at d = 25 and\n   18 to 31 at d = 300.\n\nLimits\n   One molecule, one active space, one geometry; two devices, one round each; ten groups. The rule is one\n   rule: another order of the strings can give another answer. A dimension is tested only if both inputs\n   reach it, so pairs are tested at different dimensions.\n\nAmendment 1 (29 December 2026), made before any comparison of this plan was seen\n================================================================================\nWhat happened. The analysis was started once, from the commit of this plan, on 28 December. It ran all 6,020\nruns and then stopped at check 7: \"the runs of round 11 without a limit do not return its stored energies\"\n(largest difference 0.047 Ha). As the plan demands, nothing was compared. The run printed no comparison and\nwrote no file, and its runs were not kept.\n\nThe cause. On 28 December, after the analysis of round 11 and before this plan, the environment of the\nexperiments was refreshed together with the product's: numpy 2.4.1 to 2.4.6, scipy 1.17.0 to 1.17.1 and pyscf\n2.14.0 to 2.15.1 (the package list saved before the refresh is data/e38_environment_before_refresh.txt). This\nplan, its dry run and its first run used the refreshed libraries. A diagnosis that repeats only the 140 runs\nwithout a limit, which are the runs of the rounds, and compares each with its stored run found:\n   - with the refreshed libraries 131 runs agree with the stored ones to 6.2e-10 Ha and nine do not: in round\n     11 the strings from the marginals of the device's LUCJ samples in three groups (0.2, 7.0 and 0.9 mHa),\n     those of the exact LUCJ samples in one group (47.1 mHa, a subspace of 14 determinants in place of 4) and\n     the device's SqDRIFT samples in one group (0.09 mHa); in round 7 the device's samples in one group\n     (0.5 mHa) and the strings from their marginals in three (5.5, 1.0 and 0.8 mHa). In all nine the subspace\n     differs: the loop took another path;\n   - with the libraries from before the refresh all 140 runs return the stored energies exactly (largest\n     difference 0.0 Ha), so the inputs and the problems are those of the rounds, and the code builds the\n     problem of round 7 as it was, with no turn (item 6): the other orientation seen in the design phase came\n     from the refreshed libraries.\nThe diagnosis made no run with a limit and compared no inputs with each other.\n\nThe change. The runs of this plan are made with the libraries from before the refresh, with which the runs of\nthe rounds are returned, and the script refuses to run with others (ROUNDS_SOFTWARE). Nothing else changes:\nthe rule, the dimensions, the seeds, the tests and their levels, the read-outs and the checks, with their\ntolerances, are as above. Check 7 is kept as it is.\n\nWhat this leaves. The dry run of the design phase was made with the refreshed libraries and stays as it is;\nit carries no information about hardware. The result of this plan describes the pipeline with the libraries\nnamed here. With other versions of these libraries single runs can come out differently, as the nine runs\nabove did; whether a comparison of this plan depends on that is not tested here.",
+  "execution": "the stored device samples of rounds 7 (ibm_marrakesh) and 11 (ibm_kingston); no job",
+  "seeds": 5,
+  "product": {
+    "width_given": true,
+    "defaults": {
+      "samples_per_batch": 300,
+      "num_batches": 3,
+      "max_iterations": 5
+    },
+    "limit_passed_on": true
+  },
+  "software": {
+    "qiskit-addon-sqd": "0.13.1",
+    "pyscf": "2.14.0",
+    "numpy": "2.4.1",
+    "scipy": "1.17.0",
+    "qiskit": "2.5.2"
+  },
+  "problems": {
+    "round 11": "E36: the orbitals the product fixes; built by e36.the_problem()",
+    "round 7": {
+      "note": "E29: the orbitals of round 7, recovered from the integrals its jobs stored",
+      "turned": false,
+      "numbers_compared": 150,
+      "largest_difference": 0.0
+    }
+  },
+  "runs": 6020,
+  "runs_archive": "e38_runs.json.gz",
+  "alpha": 0.01,
+  "groups": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "dimensions": [
+    25,
+    50,
+    100,
+    150,
+    200,
+    250,
+    300
+  ],
+  "comparisons": {
+    "primary": [
+      {
+        "sample_set": "round 11, LUCJ",
+        "first": "H",
+        "second": "HS",
+        "role": "primary",
+        "dimensions_reached_by_both": [
+          25,
+          50,
+          100,
+          150
+        ],
+        "tested_d": 150,
+        "tested_dimension": 22500,
+        "selected_ci_error_mha": 6.1609300386454855,
+        "first_error_mha": {
+          "mean": 24.112214891474082,
+          "min": 21.851617720571426,
+          "max": 26.272835667529648
+        },
+        "second_error_mha": {
+          "mean": 27.741372653499354,
+          "min": 23.03639155594226,
+          "max": 31.607820363299766
+        },
+        "groups": 10,
+        "first_smaller": 9,
+        "first_larger": 1,
+        "zero": 0,
+        "median_difference_mha": -3.372631514159252,
+        "p": 0.021484375,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "level": 0.0033333333333333335,
+        "rejects": false,
+        "ratio_of_geometric_means": 0.870272000117412,
+        "ratio_ci95": [
+          0.7964014709163827,
+          0.950994419079721
+        ],
+        "one_iteration": null,
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -33.723645147352954,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.7172611493926713,
+            "ratio_ci95": [
+              0.6894795565004885,
+              0.7461621618475518
+            ]
+          },
+          {
+            "d": 50,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -28.06167551821659,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.6890005734470129,
+            "ratio_ci95": [
+              0.645758117454358,
+              0.7351387111968684
+            ]
+          },
+          {
+            "d": 100,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -15.557329690402355,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.7196999493055366,
+            "ratio_ci95": [
+              0.6687442602872838,
+              0.7745382619177615
+            ]
+          },
+          {
+            "d": 150,
+            "groups": 10,
+            "first_smaller": 9,
+            "first_larger": 1,
+            "zero": 0,
+            "median_difference_mha": -3.372631514159252,
+            "p": 0.021484375,
+            "ratio_of_geometric_means": 0.870272000117412,
+            "ratio_ci95": [
+              0.7964014709163827,
+              0.950994419079721
+            ]
+          }
+        ]
+      },
+      {
+        "sample_set": "round 11, SqDRIFT",
+        "first": "H",
+        "second": "HS",
+        "role": "primary",
+        "dimensions_reached_by_both": [
+          25,
+          50,
+          100,
+          150,
+          200,
+          250,
+          300
+        ],
+        "tested_d": 300,
+        "tested_dimension": 90000,
+        "selected_ci_error_mha": 1.2879225293970697,
+        "first_error_mha": {
+          "mean": 20.629592754242196,
+          "min": 15.561048532686073,
+          "max": 28.14808121558201
+        },
+        "second_error_mha": {
+          "mean": 20.682806846050994,
+          "min": 16.1303495152481,
+          "max": 25.471187173647536
+        },
+        "groups": 10,
+        "first_smaller": 6,
+        "first_larger": 4,
+        "zero": 0,
+        "median_difference_mha": -0.7726207627896997,
+        "p": 0.75390625,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "level": 0.0033333333333333335,
+        "rejects": false,
+        "ratio_of_geometric_means": 0.9878024837785374,
+        "ratio_ci95": [
+          0.8216204391076998,
+          1.1875967302112644
+        ],
+        "one_iteration": null,
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 4,
+            "first_larger": 6,
+            "zero": 0,
+            "median_difference_mha": 4.022355732442406,
+            "p": 0.75390625,
+            "ratio_of_geometric_means": 1.0241770828459085,
+            "ratio_ci95": [
+              0.9112641332557753,
+              1.1510808543282551
+            ]
+          },
+          {
+            "d": 50,
+            "groups": 10,
+            "first_smaller": 7,
+            "first_larger": 3,
+            "zero": 0,
+            "median_difference_mha": -8.431902717538264,
+            "p": 0.34375,
+            "ratio_of_geometric_means": 0.9216249293273675,
+            "ratio_ci95": [
+              0.8512766808004991,
+              0.9977866532875631
+            ]
+          },
+          {
+            "d": 100,
+            "groups": 10,
+            "first_smaller": 8,
+            "first_larger": 2,
+            "zero": 0,
+            "median_difference_mha": -7.762657597405109,
+            "p": 0.109375,
+            "ratio_of_geometric_means": 0.8925360625946926,
+            "ratio_ci95": [
+              0.813425203553222,
+              0.9793409640520374
+            ]
+          },
+          {
+            "d": 150,
+            "groups": 10,
+            "first_smaller": 8,
+            "first_larger": 2,
+            "zero": 0,
+            "median_difference_mha": -7.802790744129595,
+            "p": 0.109375,
+            "ratio_of_geometric_means": 0.9015366239789048,
+            "ratio_ci95": [
+              0.8269370151385046,
+              0.9828660097397497
+            ]
+          },
+          {
+            "d": 200,
+            "groups": 10,
+            "first_smaller": 6,
+            "first_larger": 4,
+            "zero": 0,
+            "median_difference_mha": -2.3940475777038728,
+            "p": 0.75390625,
+            "ratio_of_geometric_means": 0.9546550927110382,
+            "ratio_ci95": [
+              0.8371830120122099,
+              1.0886106537788047
+            ]
+          },
+          {
+            "d": 250,
+            "groups": 10,
+            "first_smaller": 6,
+            "first_larger": 4,
+            "zero": 0,
+            "median_difference_mha": -1.3198642982928277,
+            "p": 0.75390625,
+            "ratio_of_geometric_means": 0.9465121509206543,
+            "ratio_ci95": [
+              0.8435403867672361,
+              1.0620537746554288
+            ]
+          },
+          {
+            "d": 300,
+            "groups": 10,
+            "first_smaller": 6,
+            "first_larger": 4,
+            "zero": 0,
+            "median_difference_mha": -0.7726207627896997,
+            "p": 0.75390625,
+            "ratio_of_geometric_means": 0.9878024837785374,
+            "ratio_ci95": [
+              0.8216204391076998,
+              1.1875967302112644
+            ]
+          }
+        ]
+      },
+      {
+        "sample_set": "round 7, SqDRIFT",
+        "first": "H",
+        "second": "HS",
+        "role": "primary",
+        "dimensions_reached_by_both": [
+          25,
+          50,
+          100,
+          150,
+          200,
+          250,
+          300
+        ],
+        "tested_d": 300,
+        "tested_dimension": 90000,
+        "selected_ci_error_mha": 1.5294755983774926,
+        "first_error_mha": {
+          "mean": 18.75814038921078,
+          "min": 12.0967006142223,
+          "max": 21.84439002074896
+        },
+        "second_error_mha": {
+          "mean": 20.208316303771596,
+          "min": 16.835853276100465,
+          "max": 22.925155386195684
+        },
+        "groups": 10,
+        "first_smaller": 6,
+        "first_larger": 4,
+        "zero": 0,
+        "median_difference_mha": -1.951621061866149,
+        "p": 0.75390625,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "level": 0.0033333333333333335,
+        "rejects": false,
+        "ratio_of_geometric_means": 0.9199588201439584,
+        "ratio_ci95": [
+          0.8085708593353439,
+          1.0466914816301367
+        ],
+        "one_iteration": null,
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 8,
+            "first_larger": 2,
+            "zero": 0,
+            "median_difference_mha": -12.573274652569921,
+            "p": 0.109375,
+            "ratio_of_geometric_means": 0.9598149343469897,
+            "ratio_ci95": [
+              0.8882911940360937,
+              1.0370976481368601
+            ]
+          },
+          {
+            "d": 50,
+            "groups": 10,
+            "first_smaller": 7,
+            "first_larger": 3,
+            "zero": 0,
+            "median_difference_mha": -5.223822190377803,
+            "p": 0.34375,
+            "ratio_of_geometric_means": 0.9670023173889157,
+            "ratio_ci95": [
+              0.9306256486940893,
+              1.0048008919028972
+            ]
+          },
+          {
+            "d": 100,
+            "groups": 10,
+            "first_smaller": 8,
+            "first_larger": 2,
+            "zero": 0,
+            "median_difference_mha": -4.173744862092121,
+            "p": 0.109375,
+            "ratio_of_geometric_means": 0.9623343614742977,
+            "ratio_ci95": [
+              0.9258358058210456,
+              1.0002717733009638
+            ]
+          },
+          {
+            "d": 150,
+            "groups": 10,
+            "first_smaller": 6,
+            "first_larger": 4,
+            "zero": 0,
+            "median_difference_mha": -4.679295090971891,
+            "p": 0.75390625,
+            "ratio_of_geometric_means": 0.9426449835716288,
+            "ratio_ci95": [
+              0.869701724672228,
+              1.0217061089394106
+            ]
+          },
+          {
+            "d": 200,
+            "groups": 10,
+            "first_smaller": 5,
+            "first_larger": 5,
+            "zero": 0,
+            "median_difference_mha": -1.4961677546409646,
+            "p": 1.0,
+            "ratio_of_geometric_means": 0.9854184600558815,
+            "ratio_ci95": [
+              0.8657250245884999,
+              1.1216604739830276
+            ]
+          },
+          {
+            "d": 250,
+            "groups": 10,
+            "first_smaller": 7,
+            "first_larger": 3,
+            "zero": 0,
+            "median_difference_mha": -2.2555661273187866,
+            "p": 0.34375,
+            "ratio_of_geometric_means": 0.9474018039434668,
+            "ratio_ci95": [
+              0.8445727540025122,
+              1.0627505728330249
+            ]
+          },
+          {
+            "d": 300,
+            "groups": 10,
+            "first_smaller": 6,
+            "first_larger": 4,
+            "zero": 0,
+            "median_difference_mha": -1.951621061866149,
+            "p": 0.75390625,
+            "ratio_of_geometric_means": 0.9199588201439584,
+            "ratio_ci95": [
+              0.8085708593353439,
+              1.0466914816301367
+            ]
+          }
+        ]
+      }
+    ],
+    "secondary": [
+      {
+        "sample_set": "round 11, LUCJ",
+        "first": "H",
+        "second": "U",
+        "role": "secondary, unadjusted",
+        "dimensions_reached_by_both": [
+          25,
+          50,
+          100,
+          150,
+          200,
+          250
+        ],
+        "tested_d": 250,
+        "tested_dimension": 62500,
+        "selected_ci_error_mha": 2.3485845333220854,
+        "first_error_mha": {
+          "mean": 10.574408040129128,
+          "min": 9.633382002033386,
+          "max": 11.688431984589442
+        },
+        "second_error_mha": {
+          "mean": 45.18516147946514,
+          "min": 37.13718906188035,
+          "max": 52.93157742913479
+        },
+        "groups": 10,
+        "first_smaller": 10,
+        "first_larger": 0,
+        "zero": 0,
+        "median_difference_mha": -36.03099798922216,
+        "p": 0.001953125,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "level": 0.01,
+        "rejects": true,
+        "ratio_of_geometric_means": 0.23500858088133209,
+        "ratio_ci95": [
+          0.2157303309939373,
+          0.2560095876801381
+        ],
+        "one_iteration": null,
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -119.06929299487246,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.435644013803176,
+            "ratio_ci95": [
+              0.4142698174889076,
+              0.45812100894273683
+            ]
+          },
+          {
+            "d": 50,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -87.00275913562479,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.40198455320664145,
+            "ratio_ci95": [
+              0.3718931779897625,
+              0.4345107428165607
+            ]
+          },
+          {
+            "d": 100,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -59.99129915542909,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.40668104158731194,
+            "ratio_ci95": [
+              0.37189304420867314,
+              0.4447232131981989
+            ]
+          },
+          {
+            "d": 150,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -54.27988023500916,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.30547360923075045,
+            "ratio_ci95": [
+              0.281856162233869,
+              0.331070022372029
+            ]
+          },
+          {
+            "d": 200,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -51.964818731129014,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.24156803326147458,
+            "ratio_ci95": [
+              0.2181305209921636,
+              0.2675238404437374
+            ]
+          },
+          {
+            "d": 250,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -36.03099798922216,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.23500858088133209,
+            "ratio_ci95": [
+              0.2157303309939373,
+              0.2560095876801381
+            ]
+          }
+        ]
+      },
+      {
+        "sample_set": "round 11, SqDRIFT",
+        "first": "H",
+        "second": "U",
+        "role": "secondary, unadjusted",
+        "dimensions_reached_by_both": [
+          25,
+          50,
+          100,
+          150,
+          200,
+          250,
+          300
+        ],
+        "tested_d": 300,
+        "tested_dimension": 90000,
+        "selected_ci_error_mha": 1.2879225293970697,
+        "first_error_mha": {
+          "mean": 20.629592754242196,
+          "min": 15.561048532686073,
+          "max": 28.14808121558201
+        },
+        "second_error_mha": {
+          "mean": 32.427383408426635,
+          "min": 23.54183545409967,
+          "max": 42.43834251352894
+        },
+        "groups": 10,
+        "first_smaller": 10,
+        "first_larger": 0,
+        "zero": 0,
+        "median_difference_mha": -11.914996516304655,
+        "p": 0.001953125,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "level": 0.01,
+        "rejects": true,
+        "ratio_of_geometric_means": 0.6308427377602527,
+        "ratio_ci95": [
+          0.5465534527649698,
+          0.7281310872186251
+        ],
+        "one_iteration": null,
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -23.552898727929517,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.8764073287709239,
+            "ratio_ci95": [
+              0.8044930193896441,
+              0.9547501189085812
+            ]
+          },
+          {
+            "d": 50,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -36.16994672885738,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.7735036590437266,
+            "ratio_ci95": [
+              0.7104609558508262,
+              0.842140452092147
+            ]
+          },
+          {
+            "d": 100,
+            "groups": 10,
+            "first_smaller": 9,
+            "first_larger": 1,
+            "zero": 0,
+            "median_difference_mha": -16.063772858663583,
+            "p": 0.021484375,
+            "ratio_of_geometric_means": 0.8377983332291843,
+            "ratio_ci95": [
+              0.7559527475974943,
+              0.9285051868550491
+            ]
+          },
+          {
+            "d": 150,
+            "groups": 10,
+            "first_smaller": 9,
+            "first_larger": 1,
+            "zero": 0,
+            "median_difference_mha": -12.390386767802397,
+            "p": 0.021484375,
+            "ratio_of_geometric_means": 0.877902516503937,
+            "ratio_ci95": [
+              0.8153920207313685,
+              0.9452052618722612
+            ]
+          },
+          {
+            "d": 200,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -22.67518081423958,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.640444674940692,
+            "ratio_ci95": [
+              0.5672445369877934,
+              0.7230909333001037
+            ]
+          },
+          {
+            "d": 250,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -14.76802976105489,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.6862387285163427,
+            "ratio_ci95": [
+              0.6085827072162635,
+              0.7738037688743941
+            ]
+          },
+          {
+            "d": 300,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -11.914996516304655,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.6308427377602527,
+            "ratio_ci95": [
+              0.5465534527649698,
+              0.7281310872186251
+            ]
+          }
+        ]
+      },
+      {
+        "sample_set": "round 7, SqDRIFT",
+        "first": "H",
+        "second": "U",
+        "role": "secondary, unadjusted",
+        "dimensions_reached_by_both": [
+          25,
+          50,
+          100,
+          150,
+          200,
+          250,
+          300
+        ],
+        "tested_d": 300,
+        "tested_dimension": 90000,
+        "selected_ci_error_mha": 1.5294755983774926,
+        "first_error_mha": {
+          "mean": 18.75814038921078,
+          "min": 12.0967006142223,
+          "max": 21.84439002074896
+        },
+        "second_error_mha": {
+          "mean": 38.042650838908685,
+          "min": 30.90500405411376,
+          "max": 51.48565924606885
+        },
+        "groups": 10,
+        "first_smaller": 10,
+        "first_larger": 0,
+        "zero": 0,
+        "median_difference_mha": -19.004985005653907,
+        "p": 0.001953125,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "level": 0.01,
+        "rejects": true,
+        "ratio_of_geometric_means": 0.49308364353496253,
+        "ratio_ci95": [
+          0.4442540488398439,
+          0.5472802783827059
+        ],
+        "one_iteration": null,
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -29.26064611348808,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.8583223772929087,
+            "ratio_ci95": [
+              0.8020039582386571,
+              0.9185955951884729
+            ]
+          },
+          {
+            "d": 50,
+            "groups": 10,
+            "first_smaller": 9,
+            "first_larger": 1,
+            "zero": 0,
+            "median_difference_mha": -38.820137479295624,
+            "p": 0.021484375,
+            "ratio_of_geometric_means": 0.7936015322985758,
+            "ratio_ci95": [
+              0.7253436319405875,
+              0.8682827894713416
+            ]
+          },
+          {
+            "d": 100,
+            "groups": 10,
+            "first_smaller": 9,
+            "first_larger": 1,
+            "zero": 0,
+            "median_difference_mha": -13.944635676429584,
+            "p": 0.021484375,
+            "ratio_of_geometric_means": 0.8819875627835685,
+            "ratio_ci95": [
+              0.8118631605503746,
+              0.9581689362250989
+            ]
+          },
+          {
+            "d": 150,
+            "groups": 10,
+            "first_smaller": 9,
+            "first_larger": 1,
+            "zero": 0,
+            "median_difference_mha": -6.292357151140493,
+            "p": 0.021484375,
+            "ratio_of_geometric_means": 0.8987440261511814,
+            "ratio_ci95": [
+              0.8221825289140187,
+              0.9824349169877659
+            ]
+          },
+          {
+            "d": 200,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -25.597938679823073,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.6270751504306229,
+            "ratio_ci95": [
+              0.5575628978271209,
+              0.7052536060416128
+            ]
+          },
+          {
+            "d": 250,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -11.248176096441398,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.7406219886225234,
+            "ratio_ci95": [
+              0.667679039820071,
+              0.821533846830056
+            ]
+          },
+          {
+            "d": 300,
+            "groups": 10,
+            "first_smaller": 10,
+            "first_larger": 0,
+            "zero": 0,
+            "median_difference_mha": -19.004985005653907,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 0.49308364353496253,
+            "ratio_ci95": [
+              0.4442540488398439,
+              0.5472802783827059
+            ]
+          }
+        ]
+      },
+      {
+        "sample_set": "round 11, LUCJ",
+        "first": "H",
+        "second": "N",
+        "role": "secondary, unadjusted",
+        "dimensions_reached_by_both": [],
+        "tested_d": null,
+        "p": null,
+        "rejects": false,
+        "method": "no test: both inputs are at no dimension of the list in all groups"
+      },
+      {
+        "sample_set": "round 11, SqDRIFT",
+        "first": "H",
+        "second": "N",
+        "role": "secondary, unadjusted",
+        "dimensions_reached_by_both": [
+          25,
+          50
+        ],
+        "tested_d": 50,
+        "tested_dimension": 2500,
+        "selected_ci_error_mha": 27.52949570531807,
+        "first_error_mha": {
+          "mean": 114.42400279003664,
+          "min": 102.80519288938876,
+          "max": 124.38145268570224
+        },
+        "second_error_mha": {
+          "mean": 92.82759318304386,
+          "min": 65.51313433421058,
+          "max": 150.64203161560386
+        },
+        "groups": 10,
+        "first_smaller": 1,
+        "first_larger": 9,
+        "zero": 0,
+        "median_difference_mha": 22.77056600752303,
+        "p": 0.021484375,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "level": 0.01,
+        "rejects": false,
+        "ratio_of_geometric_means": 1.2712150719617403,
+        "ratio_ci95": [
+          1.0728472032211374,
+          1.5062608676527462
+        ],
+        "one_iteration": {
+          "groups": 10,
+          "first_smaller": 0,
+          "first_larger": 10,
+          "zero": 0,
+          "median_difference_mha": 64.03050450146708,
+          "p": 0.001953125,
+          "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+          "ratio_of_geometric_means": 1.6908005866665947,
+          "ratio_ci95": [
+            1.3858702517604937,
+            2.0628241498369073
+          ]
+        },
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 3,
+            "first_larger": 7,
+            "zero": 0,
+            "median_difference_mha": 59.06401281336002,
+            "p": 0.34375,
+            "ratio_of_geometric_means": 1.3327441722874147,
+            "ratio_ci95": [
+              1.0832281999075963,
+              1.6397348489612653
+            ]
+          },
+          {
+            "d": 50,
+            "groups": 10,
+            "first_smaller": 1,
+            "first_larger": 9,
+            "zero": 0,
+            "median_difference_mha": 22.77056600752303,
+            "p": 0.021484375,
+            "ratio_of_geometric_means": 1.2712150719617403,
+            "ratio_ci95": [
+              1.0728472032211374,
+              1.5062608676527462
+            ]
+          }
+        ]
+      },
+      {
+        "sample_set": "round 7, SqDRIFT",
+        "first": "H",
+        "second": "N",
+        "role": "secondary, unadjusted",
+        "dimensions_reached_by_both": [
+          25,
+          50
+        ],
+        "tested_d": 50,
+        "tested_dimension": 2500,
+        "selected_ci_error_mha": 27.767006852962727,
+        "first_error_mha": {
+          "mean": 131.30335160530137,
+          "min": 120.65970732011237,
+          "max": 144.79025397822056
+        },
+        "second_error_mha": {
+          "mean": 98.19480332661215,
+          "min": 66.46743013203604,
+          "max": 128.40919572435894
+        },
+        "groups": 10,
+        "first_smaller": 0,
+        "first_larger": 10,
+        "zero": 0,
+        "median_difference_mha": 34.073452411463734,
+        "p": 0.001953125,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "level": 0.01,
+        "rejects": true,
+        "ratio_of_geometric_means": 1.36283064663261,
+        "ratio_ci95": [
+          1.167088078061518,
+          1.5914029166384462
+        ],
+        "one_iteration": {
+          "groups": 10,
+          "first_smaller": 0,
+          "first_larger": 10,
+          "zero": 0,
+          "median_difference_mha": 52.654251950876585,
+          "p": 0.001953125,
+          "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+          "ratio_of_geometric_means": 1.627405570467826,
+          "ratio_ci95": [
+            1.3404415364285147,
+            1.9758033594260762
+          ]
+        },
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 0,
+            "first_larger": 10,
+            "zero": 0,
+            "median_difference_mha": 57.95989807956232,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 1.4437496851666323,
+            "ratio_ci95": [
+              1.3481095583713087,
+              1.546174893928496
+            ]
+          },
+          {
+            "d": 50,
+            "groups": 10,
+            "first_smaller": 0,
+            "first_larger": 10,
+            "zero": 0,
+            "median_difference_mha": 34.073452411463734,
+            "p": 0.001953125,
+            "ratio_of_geometric_means": 1.36283064663261,
+            "ratio_ci95": [
+              1.167088078061518,
+              1.5914029166384462
+            ]
+          }
+        ]
+      }
+    ],
+    "control": [
+      {
+        "sample_set": "round 11, LUCJ",
+        "first": "N",
+        "second": "NS",
+        "role": "descriptive: offline samples",
+        "dimensions_reached_by_both": [],
+        "tested_d": null,
+        "p": null,
+        "rejects": false,
+        "method": "no test: both inputs are at no dimension of the list in all groups"
+      },
+      {
+        "sample_set": "round 11, SqDRIFT",
+        "first": "N",
+        "second": "NS",
+        "role": "descriptive: offline samples",
+        "dimensions_reached_by_both": [
+          25,
+          50
+        ],
+        "tested_d": 50,
+        "tested_dimension": 2500,
+        "selected_ci_error_mha": 27.52949570531807,
+        "first_error_mha": {
+          "mean": 92.82759318304386,
+          "min": 65.51313433421058,
+          "max": 150.64203161560386
+        },
+        "second_error_mha": {
+          "mean": 108.36318985545176,
+          "min": 100.45883398980777,
+          "max": 153.48909968891178
+        },
+        "groups": 10,
+        "first_smaller": 9,
+        "first_larger": 1,
+        "zero": 0,
+        "median_difference_mha": -15.405172451475835,
+        "p": 0.021484375,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "ratio_of_geometric_means": 0.8361942206682654,
+        "ratio_ci95": [
+          0.7281570013185831,
+          0.960261006091851
+        ],
+        "one_iteration": {
+          "groups": 10,
+          "first_smaller": 9,
+          "first_larger": 1,
+          "zero": 0,
+          "median_difference_mha": -20.567470205946847,
+          "p": 0.021484375,
+          "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+          "ratio_of_geometric_means": 0.7980543199036658,
+          "ratio_ci95": [
+            0.6737637219184488,
+            0.9452730635354553
+          ]
+        },
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 8,
+            "first_larger": 2,
+            "zero": 0,
+            "median_difference_mha": -43.79394612833778,
+            "p": 0.109375,
+            "ratio_of_geometric_means": 0.7240099063905443,
+            "ratio_ci95": [
+              0.5880287941528362,
+              0.8914365244763865
+            ]
+          },
+          {
+            "d": 50,
+            "groups": 10,
+            "first_smaller": 9,
+            "first_larger": 1,
+            "zero": 0,
+            "median_difference_mha": -15.405172451475835,
+            "p": 0.021484375,
+            "ratio_of_geometric_means": 0.8361942206682654,
+            "ratio_ci95": [
+              0.7281570013185831,
+              0.960261006091851
+            ]
+          }
+        ]
+      },
+      {
+        "sample_set": "round 7, SqDRIFT",
+        "first": "N",
+        "second": "NS",
+        "role": "descriptive: offline samples",
+        "dimensions_reached_by_both": [
+          25
+        ],
+        "tested_d": 25,
+        "tested_dimension": 625,
+        "selected_ci_error_mha": 55.208048461344134,
+        "first_error_mha": {
+          "mean": 130.43263802094458,
+          "min": 111.55172808504688,
+          "max": 168.24834541121447
+        },
+        "second_error_mha": {
+          "mean": 208.58748627756967,
+          "min": 139.0042471552789,
+          "max": 269.0440300550421
+        },
+        "groups": 10,
+        "first_smaller": 9,
+        "first_larger": 1,
+        "zero": 0,
+        "median_difference_mha": -86.89130600001391,
+        "p": 0.021484375,
+        "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+        "ratio_of_geometric_means": 0.6353200156599684,
+        "ratio_ci95": [
+          0.5120060749223263,
+          0.788333463346925
+        ],
+        "one_iteration": {
+          "groups": 10,
+          "first_smaller": 9,
+          "first_larger": 1,
+          "zero": 0,
+          "median_difference_mha": -81.82331582759161,
+          "p": 0.021484375,
+          "method": "exact two-sided sign test (scipy.stats.binomtest), zero differences left out",
+          "ratio_of_geometric_means": 0.5839519325923047,
+          "ratio_ci95": [
+            0.4490583365295302,
+            0.7593665050595565
+          ]
+        },
+        "descriptive_by_dimension": [
+          {
+            "d": 25,
+            "groups": 10,
+            "first_smaller": 9,
+            "first_larger": 1,
+            "zero": 0,
+            "median_difference_mha": -86.89130600001391,
+            "p": 0.021484375,
+            "ratio_of_geometric_means": 0.6353200156599684,
+            "ratio_ci95": [
+              0.5120060749223263,
+              0.788333463346925
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "inputs": {
+    "round 11, lucj:H": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 5.966720542505755,
+          "min": 5.224046960947248,
+          "max": 7.063018204291893
+        },
+        "dimension": {
+          "mean": 98250.8,
+          "min": 93220.0,
+          "max": 105644.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 90.35552828184422,
+            "min": 86.17131369606454,
+            "max": 98.11028321065862
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 101.88735797812427,
+              "min": 93.32901606167354,
+              "max": 120.75458728152455
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 59.43066389366237,
+            "min": 53.91562273913735,
+            "max": 63.96549063722432
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 74.81590443572514,
+              "min": 58.758141087835725,
+              "max": 86.52718457778974
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 40.01974583000731,
+            "min": 37.277388184980964,
+            "max": 44.34337153913077
+          },
+          "smallest_dimension_returned": 10000,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 71.13515749060895,
+              "min": 56.27859989299111,
+              "max": 83.40185997509764
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 24.112214891474082,
+            "min": 21.851617720571426,
+            "max": 26.272835667529648
+          },
+          "smallest_dimension_returned": 22500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 43.990961277023644,
+              "min": 33.14569868177841,
+              "max": 59.93747761718282
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 16.033839196394695,
+            "min": 14.741438539738283,
+            "max": 17.721756066634953
+          },
+          "smallest_dimension_returned": 40000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 35.742563331440635,
+              "min": 31.6678506720649,
+              "max": 43.47287627142293
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 10.574408040129128,
+            "min": 9.633382002033386,
+            "max": 11.688431984589442
+          },
+          "smallest_dimension_returned": 62500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 35.742563331440635,
+              "min": 31.6678506720649,
+              "max": 43.47287627142293
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 7.343999125513108,
+            "min": 6.754229686978874,
+            "max": 7.892898964485084
+          },
+          "smallest_dimension_returned": 82800,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 35.742563331440635,
+              "min": 31.6678506720649,
+              "max": 43.47287627142293
+            }
+          }
+        }
+      }
+    },
+    "round 11, lucj:HS": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 11.125530335037581,
+          "min": 7.974818330339417,
+          "max": 17.05845710505116
+        },
+        "dimension": {
+          "mean": 55954.3,
+          "min": 48906.0,
+          "max": 62472.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 126.01510745346191,
+            "min": 121.79320055624032,
+            "max": 141.4363596827144
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 126.26355486244165,
+              "min": 121.17950967682134,
+              "max": 131.3762122203883
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 86.55574654197864,
+            "min": 68.32727319443563,
+            "max": 96.94909036533659
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 93.60154065095116,
+              "min": 73.377654502508,
+              "max": 107.64014726609616
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 55.601170508818996,
+            "min": 49.49539687489164,
+            "max": 60.1558311838005
+          },
+          "smallest_dimension_returned": 10000,
+          "one_iteration": {
+            "groups_at_the_dimension": 2,
+            "error_mha": {
+              "mean": 59.65036303175424,
+              "min": 51.527565470564696,
+              "max": 68.62230777082345
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 27.741372653499354,
+            "min": 23.03639155594226,
+            "max": 31.607820363299766
+          },
+          "smallest_dimension_returned": 22500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 44.826504275935974,
+              "min": 30.662982022022334,
+              "max": 62.45116381589355
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 6,
+          "error_mha": {
+            "mean": 17.24949861192897,
+            "min": 13.270296577329077,
+            "max": 20.098910822161997
+          },
+          "smallest_dimension_returned": 39200,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 44.826504275935974,
+              "min": 30.662982022022334,
+              "max": 62.45116381589355
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 12.02065838415706,
+            "min": 9.324779781206871,
+            "max": 17.695916290963964
+          },
+          "smallest_dimension_returned": 47500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 44.826504275935974,
+              "min": 30.662982022022334,
+              "max": 62.45116381589355
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 11.308695860010687,
+            "min": 8.797690546575154,
+            "max": 17.337626110017368
+          },
+          "smallest_dimension_returned": 48906,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 44.826504275935974,
+              "min": 30.662982022022334,
+              "max": 62.45116381589355
+            }
+          }
+        }
+      }
+    },
+    "round 11, lucj:N": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 135.6036225144834,
+          "min": 120.72268449847456,
+          "max": 167.6364754146107
+        },
+        "dimension": {
+          "mean": 79.1,
+          "min": 56.0,
+          "max": 100.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 135.6036225144834,
+            "min": 120.72268449847456,
+            "max": 167.6364754146107
+          },
+          "smallest_dimension_returned": 56,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 135.6036225144834,
+              "min": 120.72268449847456,
+              "max": 167.6364754146107
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 135.6036225144834,
+            "min": 120.72268449847456,
+            "max": 167.6364754146107
+          },
+          "smallest_dimension_returned": 56,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 135.6036225144834,
+              "min": 120.72268449847456,
+              "max": 167.6364754146107
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 135.6036225144834,
+            "min": 120.72268449847456,
+            "max": 167.6364754146107
+          },
+          "smallest_dimension_returned": 56,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 135.6036225144834,
+              "min": 120.72268449847456,
+              "max": 167.6364754146107
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 135.6036225144834,
+            "min": 120.72268449847456,
+            "max": 167.6364754146107
+          },
+          "smallest_dimension_returned": 56,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 135.6036225144834,
+              "min": 120.72268449847456,
+              "max": 167.6364754146107
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 135.6036225144834,
+            "min": 120.72268449847456,
+            "max": 167.6364754146107
+          },
+          "smallest_dimension_returned": 56,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 135.6036225144834,
+              "min": 120.72268449847456,
+              "max": 167.6364754146107
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 135.6036225144834,
+            "min": 120.72268449847456,
+            "max": 167.6364754146107
+          },
+          "smallest_dimension_returned": 56,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 135.6036225144834,
+              "min": 120.72268449847456,
+              "max": 167.6364754146107
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 135.6036225144834,
+            "min": 120.72268449847456,
+            "max": 167.6364754146107
+          },
+          "smallest_dimension_returned": 56,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 135.6036225144834,
+              "min": 120.72268449847456,
+              "max": 167.6364754146107
+            }
+          }
+        }
+      }
+    },
+    "round 11, lucj:NS": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 331.8120986994842,
+          "min": 184.73002827833795,
+          "max": 391.97879490714627
+        },
+        "dimension": {
+          "mean": 11.3,
+          "min": 1.0,
+          "max": 36.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 333.8455816947834,
+            "min": 197.1931366558607,
+            "max": 391.97879490714627
+          },
+          "smallest_dimension_returned": 1,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 343.7715553196923,
+              "min": 247.13540463253025,
+              "max": 391.97879490714627
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 333.8455816947834,
+            "min": 197.1931366558607,
+            "max": 391.97879490714627
+          },
+          "smallest_dimension_returned": 1,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 343.7715553196923,
+              "min": 247.13540463253025,
+              "max": 391.97879490714627
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 333.8455816947834,
+            "min": 197.1931366558607,
+            "max": 391.97879490714627
+          },
+          "smallest_dimension_returned": 1,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 343.7715553196923,
+              "min": 247.13540463253025,
+              "max": 391.97879490714627
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 333.8455816947834,
+            "min": 197.1931366558607,
+            "max": 391.97879490714627
+          },
+          "smallest_dimension_returned": 1,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 343.7715553196923,
+              "min": 247.13540463253025,
+              "max": 391.97879490714627
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 333.8455816947834,
+            "min": 197.1931366558607,
+            "max": 391.97879490714627
+          },
+          "smallest_dimension_returned": 1,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 343.7715553196923,
+              "min": 247.13540463253025,
+              "max": 391.97879490714627
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 333.8455816947834,
+            "min": 197.1931366558607,
+            "max": 391.97879490714627
+          },
+          "smallest_dimension_returned": 1,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 343.7715553196923,
+              "min": 247.13540463253025,
+              "max": 391.97879490714627
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 333.8455816947834,
+            "min": 197.1931366558607,
+            "max": 391.97879490714627
+          },
+          "smallest_dimension_returned": 1,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 343.7715553196923,
+              "min": 247.13540463253025,
+              "max": 391.97879490714627
+            }
+          }
+        }
+      }
+    },
+    "round 11, sqdrift:H": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 6.401978367313177,
+          "min": 4.385717976418846,
+          "max": 14.02591704488998
+        },
+        "dimension": {
+          "mean": 150639.6,
+          "min": 140208.0,
+          "max": 160962.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 182.79361209803739,
+            "min": 147.1488363188996,
+            "max": 211.3439140427403
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 230.60915389608,
+              "min": 176.332214622974,
+              "max": 323.87376110237653
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 114.42400279003664,
+            "min": 102.80519288938876,
+            "max": 124.38145268570224
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 153.94841208442926,
+              "min": 119.0008547772834,
+              "max": 208.76979185784705
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 82.68588808874739,
+            "min": 65.61239161047467,
+            "max": 91.52936310186419
+          },
+          "smallest_dimension_returned": 10000,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 125.99477054877896,
+              "min": 101.2377554666557,
+              "max": 158.18780148768496
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 69.37260304159992,
+            "min": 62.190435220497875,
+            "max": 80.49314029376262
+          },
+          "smallest_dimension_returned": 22500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 118.96703386437935,
+              "min": 98.1035292396939,
+              "max": 150.87553827171973
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 42.811598628541105,
+            "min": 29.448262832138994,
+            "max": 50.73932273361095
+          },
+          "smallest_dimension_returned": 40000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 73.09174105736673,
+              "min": 57.81343496354907,
+              "max": 89.05651489573074
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 31.171491219364214,
+            "min": 23.608510936421112,
+            "max": 38.33098109583091
+          },
+          "smallest_dimension_returned": 62500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 73.09174105736673,
+              "min": 57.81343496354907,
+              "max": 89.05651489573074
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 20.629592754242196,
+            "min": 15.561048532686073,
+            "max": 28.14808121558201
+          },
+          "smallest_dimension_returned": 90000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 73.09174105736673,
+              "min": 57.81343496354907,
+              "max": 89.05651489573074
+            }
+          }
+        }
+      }
+    },
+    "round 11, sqdrift:HS": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 8.774933473043234,
+          "min": 4.857664734686296,
+          "max": 14.691314012566181
+        },
+        "dimension": {
+          "mean": 148421.5,
+          "min": 140728.0,
+          "max": 155092.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 177.8480757297578,
+            "min": 160.65077119179136,
+            "max": 199.33042342471197
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 217.6656344472889,
+              "min": 159.66105886505488,
+              "max": 267.4305947982418
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 124.5159049896918,
+            "min": 110.32390572426038,
+            "max": 150.75513552258144
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 163.27299354180695,
+              "min": 114.09974171881743,
+              "max": 212.893065020765
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 92.27919160275974,
+            "min": 87.23187486774862,
+            "max": 100.33370723039639
+          },
+          "smallest_dimension_returned": 10000,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 148.90037634148,
+              "min": 111.74634593930932,
+              "max": 199.6007988158226
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 77.05107652916183,
+            "min": 66.3155133489937,
+            "max": 87.81427947927227
+          },
+          "smallest_dimension_returned": 22500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 143.28685631371908,
+              "min": 106.15973311287519,
+              "max": 197.98365043402555
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 45.135208709070014,
+            "min": 34.43973153128468,
+            "max": 58.657088412482494
+          },
+          "smallest_dimension_returned": 40000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 79.89514707357586,
+              "min": 55.276017222468,
+              "max": 89.83730288701963
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 32.809085548594794,
+            "min": 27.46845575825887,
+            "max": 40.903403080372414
+          },
+          "smallest_dimension_returned": 62500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 79.89514707357586,
+              "min": 55.276017222468,
+              "max": 89.83730288701963
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 20.682806846050994,
+            "min": 16.1303495152481,
+            "max": 25.471187173647536
+          },
+          "smallest_dimension_returned": 90000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 79.89514707357586,
+              "min": 55.276017222468,
+              "max": 89.83730288701963
+            }
+          }
+        }
+      }
+    },
+    "round 11, sqdrift:N": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 56.09561689294367,
+          "min": 37.54381257897421,
+          "max": 83.39387639475149
+        },
+        "dimension": {
+          "mean": 8991.0,
+          "min": 5320.0,
+          "max": 13250.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 142.54370775882677,
+            "min": 94.10612363699045,
+            "max": 216.46166970184314
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 145.0754494108935,
+              "min": 94.10612363699045,
+              "max": 216.4616697018431
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 92.82759318304386,
+            "min": 65.51313433421058,
+            "max": 150.64203161560386
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 92.87534493386289,
+              "min": 65.46369689870346,
+              "max": 150.64203161560386
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 1,
+          "error_mha": {
+            "mean": 59.66283841860417,
+            "min": 37.54381257897421,
+            "max": 84.854305916582
+          },
+          "smallest_dimension_returned": 5320,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 61.70689390235822,
+              "min": 37.54381257897421,
+              "max": 106.28435728573038
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 56.10145406210336,
+            "min": 37.54381257897421,
+            "max": 83.39387639475149
+          },
+          "smallest_dimension_returned": 5320,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 56.39723915046915,
+              "min": 37.54381257897421,
+              "max": 83.39387639475149
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 56.10145406210336,
+            "min": 37.54381257897421,
+            "max": 83.39387639475149
+          },
+          "smallest_dimension_returned": 5320,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 56.39723915046915,
+              "min": 37.54381257897421,
+              "max": 83.39387639475149
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 56.10145406210336,
+            "min": 37.54381257897421,
+            "max": 83.39387639475149
+          },
+          "smallest_dimension_returned": 5320,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 56.39723915046915,
+              "min": 37.54381257897421,
+              "max": 83.39387639475149
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 56.10145406210336,
+            "min": 37.54381257897421,
+            "max": 83.39387639475149
+          },
+          "smallest_dimension_returned": 5320,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 56.39723915046915,
+              "min": 37.54381257897421,
+              "max": 83.39387639475149
+            }
+          }
+        }
+      }
+    },
+    "round 11, sqdrift:NS": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 77.14569006481753,
+          "min": 66.05252944697781,
+          "max": 97.71636587707633
+        },
+        "dimension": {
+          "mean": 15250.3,
+          "min": 8134.0,
+          "max": 20436.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 189.5495995509475,
+            "min": 155.0689485729265,
+            "max": 237.86718662413196
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 203.11952090306278,
+              "min": 174.51353817276072,
+              "max": 242.77177182412402
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 108.36318985545176,
+            "min": 100.45883398980777,
+            "max": 153.48909968891178
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 114.07744472669492,
+              "min": 100.52473988008614,
+              "max": 159.76103080330972
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 5,
+          "error_mha": {
+            "mean": 86.8523360141873,
+            "min": 73.00385470526578,
+            "max": 97.90100243198196
+          },
+          "smallest_dimension_returned": 7189,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 91.50370635042151,
+              "min": 83.98087815348276,
+              "max": 98.89653942794041
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 78.01620691280476,
+            "min": 70.91436225356915,
+            "max": 97.90100243198196
+          },
+          "smallest_dimension_returned": 7189,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 91.38345538944037,
+              "min": 83.98087815348276,
+              "max": 98.89653942794041
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 76.92641963749423,
+            "min": 69.8672113413437,
+            "max": 97.90100243198196
+          },
+          "smallest_dimension_returned": 7189,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 91.38345538944037,
+              "min": 83.98087815348276,
+              "max": 98.89653942794041
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 76.92641963749423,
+            "min": 69.8672113413437,
+            "max": 97.90100243198196
+          },
+          "smallest_dimension_returned": 7189,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 91.38345538944037,
+              "min": 83.98087815348276,
+              "max": 98.89653942794041
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 76.92641963749423,
+            "min": 69.8672113413437,
+            "max": 97.90100243198196
+          },
+          "smallest_dimension_returned": 7189,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 91.38345538944037,
+              "min": 83.98087815348276,
+              "max": 98.89653942794041
+            }
+          }
+        }
+      }
+    },
+    "round 11, U": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 4.326125159610683,
+          "min": 2.660669994412501,
+          "max": 6.735155051771358
+        },
+        "dimension": {
+          "mean": 217946.9,
+          "min": 209304.0,
+          "max": 228475.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 207.44891115999053,
+            "min": 188.62971221224427,
+            "max": 222.59725501650678
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 295.09772261360615,
+              "min": 233.43342960356495,
+              "max": 353.1268751989671
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 148.3939864843481,
+            "min": 127.6915928066444,
+            "max": 173.9335069487339
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 232.6614824633694,
+              "min": 187.51942657297604,
+              "max": 269.0583350206168
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 98.53567080630171,
+            "min": 82.45915987981505,
+            "max": 113.8558778560764
+          },
+          "smallest_dimension_returned": 10000,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 212.84730240505922,
+              "min": 135.2901719405395,
+              "max": 264.95624155012365
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 79.00522102417085,
+            "min": 72.13984631400479,
+            "max": 89.78514699578852
+          },
+          "smallest_dimension_returned": 22500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 206.28613671198363,
+              "min": 133.3361244724358,
+              "max": 253.74811862562296
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 66.69565120181005,
+            "min": 51.697329223577526,
+            "max": 79.36116682679426
+          },
+          "smallest_dimension_returned": 40000,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 198.73347345128423,
+              "min": 120.7018680738372,
+              "max": 249.94159095543012
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 45.18516147946514,
+            "min": 37.13718906188035,
+            "max": 52.93157742913479
+          },
+          "smallest_dimension_returned": 62500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 97.69160057697803,
+              "min": 61.12248691059108,
+              "max": 132.0690046021582
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 32.427383408426635,
+            "min": 23.54183545409967,
+            "max": 42.43834251352894
+          },
+          "smallest_dimension_returned": 90000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 97.69160057697803,
+              "min": 61.12248691059108,
+              "max": 132.0690046021582
+            }
+          }
+        }
+      }
+    },
+    "round 7, sqdrift:H": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 6.324006988670305,
+          "min": 4.098051813045345,
+          "max": 12.266745599973206
+        },
+        "dimension": {
+          "mean": 170278.9,
+          "min": 156792.0,
+          "max": 181355.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 187.49561775543725,
+            "min": 174.49101718065947,
+            "max": 207.8356093507381
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 222.01616781390211,
+              "min": 162.5732083926721,
+              "max": 322.4947647907044
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 131.30335160530137,
+            "min": 120.65970732011237,
+            "max": 144.79025397822056
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 159.32755491423617,
+              "min": 124.01551719611348,
+              "max": 244.42206594078186
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 91.67942442254372,
+            "min": 82.40393179178795,
+            "max": 99.00956989663428
+          },
+          "smallest_dimension_returned": 10000,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 140.59029401869057,
+              "min": 113.1636594137575,
+              "max": 167.8187338300603
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 74.46315425602933,
+            "min": 63.44543559222018,
+            "max": 81.50886294033342
+          },
+          "smallest_dimension_returned": 22500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 136.23006732504024,
+              "min": 108.08659499093665,
+              "max": 161.14168354555147
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 45.41519316644667,
+            "min": 35.71800123252444,
+            "max": 52.273534043118275
+          },
+          "smallest_dimension_returned": 40000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 82.78964454619455,
+              "min": 54.174074963569296,
+              "max": 105.94624790658713
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 33.362177647890405,
+            "min": 26.38840911256466,
+            "max": 36.86555815177428
+          },
+          "smallest_dimension_returned": 62500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 82.12705775247144,
+              "min": 54.174074963569296,
+              "max": 101.88656170176102
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 18.75814038921078,
+            "min": 12.0967006142223,
+            "max": 21.84439002074896
+          },
+          "smallest_dimension_returned": 90000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 82.12705775247144,
+              "min": 54.174074963569296,
+              "max": 101.88656170176102
+            }
+          }
+        }
+      }
+    },
+    "round 7, sqdrift:HS": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 7.489267329265203,
+          "min": 4.503211640482618,
+          "max": 12.395299539662119
+        },
+        "dimension": {
+          "mean": 168646.7,
+          "min": 160380.0,
+          "max": 179780.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 195.6595259467602,
+            "min": 174.5713157673265,
+            "max": 216.96623260231718
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 224.31414796512573,
+              "min": 182.92453023221356,
+              "max": 243.08734484482386
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 135.93125236936314,
+            "min": 117.23148106351857,
+            "max": 154.62727303433326
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 156.72351981673813,
+              "min": 124.04425995224244,
+              "max": 186.88569407352418
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 95.2152760616977,
+            "min": 90.76053375860909,
+            "max": 103.90062717677893
+          },
+          "smallest_dimension_returned": 10000,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 144.18842586540282,
+              "min": 104.63921548658561,
+              "max": 182.47062472021014
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 78.94441282790154,
+            "min": 72.21976599460902,
+            "max": 89.72824613108799
+          },
+          "smallest_dimension_returned": 22500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 140.4790577242721,
+              "min": 98.74145086925523,
+              "max": 180.6265221500638
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 46.065525438412465,
+            "min": 36.99313328420715,
+            "max": 54.275637937445254
+          },
+          "smallest_dimension_returned": 40000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 81.28924385857204,
+              "min": 52.44615649012019,
+              "max": 112.58836189260535
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 35.48240356431478,
+            "min": 26.102294804934445,
+            "max": 45.85665334936948
+          },
+          "smallest_dimension_returned": 62500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 77.61531977544252,
+              "min": 52.44615649012019,
+              "max": 110.39645609241688
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 20.208316303771596,
+            "min": 16.835853276100465,
+            "max": 22.925155386195684
+          },
+          "smallest_dimension_returned": 90000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 77.61531977544252,
+              "min": 52.44615649012019,
+              "max": 110.39645609241688
+            }
+          }
+        }
+      }
+    },
+    "round 7, sqdrift:N": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 64.0899935739327,
+          "min": 42.887174178360965,
+          "max": 98.4542339272565
+        },
+        "dimension": {
+          "mean": 7495.2,
+          "min": 4290.0,
+          "max": 10200.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 130.43263802094458,
+            "min": 111.55172808504688,
+            "max": 168.24834541121447
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 130.43263802094458,
+              "min": 111.55172808504688,
+              "max": 168.24834541121447
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 98.19480332661215,
+            "min": 66.46743013203604,
+            "max": 128.40919572435894
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 98.19480332661215,
+              "min": 66.46743013203604,
+              "max": 128.40919572435894
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 1,
+          "error_mha": {
+            "mean": 67.21199521041115,
+            "min": 42.887174178360965,
+            "max": 98.4542339272565
+          },
+          "smallest_dimension_returned": 4290,
+          "one_iteration": {
+            "groups_at_the_dimension": 1,
+            "error_mha": {
+              "mean": 67.21199521041115,
+              "min": 42.887174178360965,
+              "max": 98.4542339272565
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 64.0899935739327,
+            "min": 42.887174178360965,
+            "max": 98.4542339272565
+          },
+          "smallest_dimension_returned": 4290,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 64.0899935739327,
+              "min": 42.887174178360965,
+              "max": 98.4542339272565
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 64.0899935739327,
+            "min": 42.887174178360965,
+            "max": 98.4542339272565
+          },
+          "smallest_dimension_returned": 4290,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 64.0899935739327,
+              "min": 42.887174178360965,
+              "max": 98.4542339272565
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 64.0899935739327,
+            "min": 42.887174178360965,
+            "max": 98.4542339272565
+          },
+          "smallest_dimension_returned": 4290,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 64.0899935739327,
+              "min": 42.887174178360965,
+              "max": 98.4542339272565
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 64.0899935739327,
+            "min": 42.887174178360965,
+            "max": 98.4542339272565
+          },
+          "smallest_dimension_returned": 4290,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 64.0899935739327,
+              "min": 42.887174178360965,
+              "max": 98.4542339272565
+            }
+          }
+        }
+      }
+    },
+    "round 7, sqdrift:NS": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 101.46992243291209,
+          "min": 99.78005872360995,
+          "max": 103.46241129528266
+        },
+        "dimension": {
+          "mean": 2115.5,
+          "min": 1806.0,
+          "max": 2484.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 208.58748627756967,
+            "min": 139.0042471552789,
+            "max": 269.0440300550421
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 231.68500918360877,
+              "min": 152.2169753315552,
+              "max": 341.82387329462927
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 103.16454836726223,
+            "min": 99.97905642226499,
+            "max": 112.0408513646538
+          },
+          "smallest_dimension_returned": 1764,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 107.34663597491192,
+              "min": 99.94655838920607,
+              "max": 147.24704591239401
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 101.56822459102244,
+            "min": 99.97905642226499,
+            "max": 103.38787955517716
+          },
+          "smallest_dimension_returned": 1764,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 101.99276251518228,
+              "min": 99.94655838920607,
+              "max": 104.30293177920191
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 101.56822459102244,
+            "min": 99.97905642226499,
+            "max": 103.38787955517716
+          },
+          "smallest_dimension_returned": 1764,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 101.99276251518228,
+              "min": 99.94655838920607,
+              "max": 104.30293177920191
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 101.56822459102244,
+            "min": 99.97905642226499,
+            "max": 103.38787955517716
+          },
+          "smallest_dimension_returned": 1764,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 101.99276251518228,
+              "min": 99.94655838920607,
+              "max": 104.30293177920191
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 101.56822459102244,
+            "min": 99.97905642226499,
+            "max": 103.38787955517716
+          },
+          "smallest_dimension_returned": 1764,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 101.99276251518228,
+              "min": 99.94655838920607,
+              "max": 104.30293177920191
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 0,
+          "error_mha": {
+            "mean": 101.56822459102244,
+            "min": 99.97905642226499,
+            "max": 103.38787955517716
+          },
+          "smallest_dimension_returned": 1764,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 101.99276251518228,
+              "min": 99.94655838920607,
+              "max": 104.30293177920191
+            }
+          }
+        }
+      }
+    },
+    "round 7, U": {
+      "no_limit": {
+        "error_mha": {
+          "mean": 5.93576638351152,
+          "min": 3.4936852958225018,
+          "max": 11.893508329194447
+        },
+        "dimension": {
+          "mean": 221355.9,
+          "min": 213850.0,
+          "max": 230396.0
+        }
+      },
+      "by_dimension": {
+        "25": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 218.51523919328687,
+            "min": 199.09073029741364,
+            "max": 250.60188666175804
+          },
+          "smallest_dimension_returned": 625,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 297.62912654302625,
+              "min": 256.95116494335934,
+              "max": 349.0264226152249
+            }
+          }
+        },
+        "50": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 165.66797720914622,
+            "min": 144.09986240797537,
+            "max": 188.3915171705297
+          },
+          "smallest_dimension_returned": 2500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 230.28107517518066,
+              "min": 188.64033136428304,
+              "max": 297.3887704511782
+            }
+          }
+        },
+        "100": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 104.17053891054763,
+            "min": 86.75744738241349,
+            "max": 119.3787774871339
+          },
+          "smallest_dimension_returned": 10000,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 224.3512269124338,
+              "min": 187.988603677411,
+              "max": 294.4508676132074
+            }
+          }
+        },
+        "150": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 82.96422632555817,
+            "min": 72.42316248072882,
+            "max": 100.6915226342926
+          },
+          "smallest_dimension_returned": 22500,
+          "one_iteration": {
+            "groups_at_the_dimension": 10,
+            "error_mha": {
+              "mean": 219.62259987131887,
+              "min": 183.81259582882592,
+              "max": 287.94365541349976
+            }
+          }
+        },
+        "200": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 72.16221107520454,
+            "min": 65.2039782700001,
+            "max": 84.90108664813647
+          },
+          "smallest_dimension_returned": 40000,
+          "one_iteration": {
+            "groups_at_the_dimension": 9,
+            "error_mha": {
+              "mean": 199.90208625093683,
+              "min": 142.863633085895,
+              "max": 256.6148145375564
+            }
+          }
+        },
+        "250": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 45.33387273391867,
+            "min": 34.44330872498824,
+            "max": 61.145173707234335
+          },
+          "smallest_dimension_returned": 62500,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 98.72715628908111,
+              "min": 63.51665254810257,
+              "max": 139.440418765858
+            }
+          }
+        },
+        "300": {
+          "groups_at_the_dimension": 10,
+          "error_mha": {
+            "mean": 38.042650838908685,
+            "min": 30.90500405411376,
+            "max": 51.48565924606885
+          },
+          "smallest_dimension_returned": 90000,
+          "one_iteration": {
+            "groups_at_the_dimension": 0,
+            "error_mha": {
+              "mean": 98.72715628908111,
+              "min": 63.51665254810257,
+              "max": 139.440418765858
+            }
+          }
+        }
+      }
+    }
+  },
+  "selected_ci_error_mha": {
+    "round 11": {
+      "25": 48.803658386969715,
+      "50": 27.52949570531807,
+      "100": 12.3040881099987,
+      "150": 6.1609300386454855,
+      "200": 3.9760700923924857,
+      "250": 2.3485845333220854,
+      "300": 1.2879225293970697
+    },
+    "round 7": {
+      "25": 55.208048461344134,
+      "50": 27.767006852962727,
+      "100": 14.295222406723397,
+      "150": 6.646306303916919,
+      "200": 4.365825820120618,
+      "250": 2.6702230680271346,
+      "300": 1.5294755983774926
+    }
+  },
+  "selected_ci_curve": {
+    "round 11": [
+      {
+        "cutoff": 0.03,
+        "dim": 196,
+        "err": 106.48749738901131
+      },
+      {
+        "cutoff": 0.01687023975571047,
+        "dim": 841,
+        "err": 39.96829731127605
+      },
+      {
+        "cutoff": 0.009486832980505141,
+        "dim": 3136,
+        "err": 25.474864268034025
+      },
+      {
+        "cutoff": 0.005334838230116771,
+        "dim": 7396,
+        "err": 15.963889844641699
+      },
+      {
+        "cutoff": 0.003000000000000001,
+        "dim": 20736,
+        "err": 6.5559328440372155
+      },
+      {
+        "cutoff": 0.001687023975571048,
+        "dim": 50625,
+        "err": 3.323421024788331
+      },
+      {
+        "cutoff": 0.0009486832980505141,
+        "dim": 95481,
+        "err": 1.168392537678642
+      },
+      {
+        "cutoff": 0.000533483823011677,
+        "dim": 167281,
+        "err": 0.549304702730069
+      },
+      {
+        "cutoff": 0.0003,
+        "dim": 254016,
+        "err": 0.15585953276797682
+      }
+    ],
+    "round 7": [
+      {
+        "cutoff": 0.03,
+        "dim": 225,
+        "err": 109.30879708804753
+      },
+      {
+        "cutoff": 0.01687023975571047,
+        "dim": 1089,
+        "err": 38.08665204020656
+      },
+      {
+        "cutoff": 0.009486832980505141,
+        "dim": 2601,
+        "err": 27.351950907188893
+      },
+      {
+        "cutoff": 0.005334838230116771,
+        "dim": 9216,
+        "err": 15.441090108794242
+      },
+      {
+        "cutoff": 0.003000000000000001,
+        "dim": 23104,
+        "err": 6.482089852354989
+      },
+      {
+        "cutoff": 0.001687023975571048,
+        "dim": 50625,
+        "err": 3.6846657455527065
+      },
+      {
+        "cutoff": 0.0009486832980505141,
+        "dim": 97969,
+        "err": 1.3434926826079163
+      },
+      {
+        "cutoff": 0.000533483823011677,
+        "dim": 173889,
+        "err": 0.5605987153103342
+      },
+      {
+        "cutoff": 0.0003,
+        "dim": 259081,
+        "err": 0.18103397285074152
+      }
+    ]
+  },
+  "checks": {
+    "round 11": {
+      "runs_without_a_limit_compared": 90,
+      "inputs_compared": [
+        "U",
+        "lucj:H",
+        "lucj:HS",
+        "lucj:N",
+        "lucj:NS",
+        "sqdrift:H",
+        "sqdrift:HS",
+        "sqdrift:N",
+        "sqdrift:NS"
+      ],
+      "largest_energy_difference_ha": 0.0,
+      "selected_ci_dimensions_agree": true,
+      "selected_ci_largest_difference_mha": 0.0
+    },
+    "round 7": {
+      "runs_without_a_limit_compared": 50,
+      "inputs_compared": [
+        "U",
+        "sqdrift:H",
+        "sqdrift:HS",
+        "sqdrift:N",
+        "sqdrift:NS"
+      ],
+      "largest_energy_difference_ha": 0.0,
+      "selected_ci_dimensions_agree": true,
+      "selected_ci_largest_difference_mha": 0.0
+    }
+  },
+  "limits": "One molecule, one active space, one geometry; two devices, one round each; ten groups. The rule is one rule: another order of the strings can give another answer. A dimension is tested only if both inputs reach it, so pairs are tested at different dimensions. Under a limit the add-on's loop selects among the strings an input proposes; the result says what the pipeline returns at a fixed dimension.",
+  "wall_s": 5706.8
+}

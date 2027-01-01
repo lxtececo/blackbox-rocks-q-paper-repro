@@ -98,19 +98,28 @@ def refine_open_set(
     one large site beats two small ones but neither small site can be dropped
     alone without overflowing capacity, and no 1-for-1 swap lowers cost.
 
+    A start above the cap on sites, or without a required site, is brought
+    within the rules first: the site whose closing costs least is closed until
+    the cap holds. Every later move keeps the number of sites.
+
     Returns ``(open_sites, cost, drops, swaps, trace)``; ``swaps`` counts every
     move that brings a closed site in (add, swap, merge).
     """
     if started is None:
         started = time.monotonic()
     forced = set(_candidate_open_sets(problem))
-    sites = list(open_sites)
+    sites = list(open_sites) + [j for j in sorted(forced) if j not in open_sites]
     n_sites = len(problem.sites)
     max_open = problem.max_open_sites or n_sites
-    _, best_cost = _assign_to_open(problem, sites, cost)
-    trace: List[float] = []
     swaps = 0
     drops = 0
+    while len(sites) > max_open and any(j not in forced for j in sites):
+        closed = min((j for j in sites if j not in forced),
+                     key=lambda j: _assign_to_open(problem, [s for s in sites if s != j], cost)[1])
+        sites.remove(closed)
+        drops += 1
+    _, best_cost = _assign_to_open(problem, sites, cost)
+    trace: List[float] = []
 
     def _accept(trial_sites: List[int]) -> bool:
         nonlocal sites, best_cost

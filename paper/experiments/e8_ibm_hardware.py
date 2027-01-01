@@ -1,4 +1,4 @@
-"""E8 — The same experiments on IBM quantum hardware.
+"""E8 - The same experiments on IBM quantum hardware.
 
 Runs three workloads through the platform's real-hardware path (least-busy IBM
 device, dynamical decoupling and gate twirling as configured by the platform):

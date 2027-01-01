@@ -1,0 +1,1051 @@
+{
+  "provenance": {
+    "commit": "051751e1",
+    "uncommitted_changes": [
+      "reports/paper/quantumfpo-arxiv/experiments/results/e39_submission.json"
+    ],
+    "python": "3.12.3",
+    "machine": "x86_64"
+  },
+  "design": "E39 - the matched-null test of hardware rounds 2A and 4 on superconducting devices of two further vendors.\n\nAnalysis plan fixed before any task of this script was sent.\nState when this text was last changed: amendment 2. The job on IQM Garnet is analysed and its result is stored.\nThe job on Rigetti Cepheus-1-108Q ended at its check and is reported; it has no main task. No task of a\nscreen or of a further job exists.\n\nQuestion\n    Rounds 2A and 4 ran one 18-qubit QAOA circuit, bound three ways, on two IBM devices; round 12 ran it in\n    native gates on a trapped-ion device. Does the test of round 2A reject on gate-model devices of further\n    vendors, and what share of the ideal excess of constraint-satisfying samples do they keep?\n\nDevices\n    The gate-model devices that the account reaches through Amazon Braket, whose vendor is not yet in the\n    paper, that have at least 18 qubits and that were online when this plan was committed (29 December\n    2026): IQM Garnet (20 qubits) and Rigetti Cepheus-1-108Q (107 qubits listed). IQM Emerald is a second\n    device of a vendor in this list and is left out. AQT Ibex-Q1 has 12 qubits and cannot hold the circuit.\n    The founder's word of 29 December 2026: with the device of P3 offline, another device is tried. The\n    limit of 200 dollars a device stays.\n\nWhat is run. The design of rounds 2A and 4, with what another service makes necessary.\n  - Instance, circuit and bindings are e14.qaoa_problem(): the 18-qubit instance, QAOA at depth 1 on the\n    normalised Hamiltonian, one parameterised circuit bound three ways:\n      qaoa        (gamma*, beta*)   the exact-optimal angles of E10\n      null_beta   (gamma*, 0)       ideal output exactly uniform\n      null_gamma  (0, beta*)        ideal output exactly uniform\n  - Placement and routing: the procedure of E14. Qiskit, optimisation level 3 with the device's error\n    data, once per transpiler seed 0 to 7; the circuit with the fewest two-qubit gates is kept, the lowest\n    seed among equals. The error data are the figures the service lists for the device when the job is\n    planned: the fidelity of the CZ gate of every connection, and of the readout and the single-qubit gates\n    of every qubit. They are stored with the job. Two rules bound the search. A connection with no listed\n    CZ fidelity, or one below 0.90, is not used. And the circuit is placed within a region of at most 22\n    qubits: it starts with the connection of the highest listed fidelity and grows by one qubit at a time,\n    the qubit with the most connections into the region (among equals the one whose best connection into\n    the region has the highest fidelity, then the lower number). The second rule keeps the exact check\n    below feasible.\n  - Native gates, run as written. The transpiled circuit (CZ, SX, X, RZ) is written in the native gates of\n    the device and sent as a verbatim program: the provider's compiler is otherwise free to remove gates,\n    and the gates of a null cancel. Rigetti: RX(pi/2), RX(pi), RZ and CZ. IQM: CZ and the pulse\n    PRX(theta, phi); an RZ needs no pulse and is carried in the phase of the later pulses of its qubit.\n    The three bindings have the same two-qubit gates and the same pulses at the same places. They differ\n    in RZ angles (Rigetti) or in pulse phases (IQM) only.\n  - Exact check. For each binding the exact output of the native program on the measured qubits must agree\n    with the ideal distribution of the logical circuit to 1e-10 (the provider's local simulator). A\n    program that fails is not sent.\n  - Two calibration tasks of 1,000 shots, sent first. One prepares the logical qubits 0, 3, 4, 9, 13 and\n    16 in 1 and the others in 0; the other prepares the complement. Each measured qubit is prepared once in\n    0 and once in 1. They give the readout error of each measured qubit, as the two calibration circuits\n    of rounds 2A and 4 did, and they check the order of the bits. They are reported, not used to correct\n    counts. On the IQM device a qubit prepared in 0 gets two pi pulses, because a program must hold a gate\n    on every qubit it measures; its error of reading 0 includes them.\n  - Main tasks: 15 tasks of 2,000 shots, five for each binding, sent in the order qaoa, null_beta,\n    null_gamma, five times. That is 10,000 shots for each binding.\n  - Check before the main tasks. The main tasks are sent only after both calibration tasks have completed\n    and each of the 18 bits has shown its prepared value in more than half of the shots of both tasks. No\n    outcome of the experiment is in these tasks. If the check fails, the job is closed and reported as it\n    is.\n  - No error mitigation, no dynamical decoupling and no twirling: the device runs the gates as written.\n    Rounds 2A and 4 used dynamical decoupling and twirling. This is a difference between the rounds.\n  - 32,000 shots and 17 tasks a device. --plan states the cost at the listed prices. A task that fails is\n    not sent again; the test uses the shots that exist.\n\nHypothesis and test, as in rounds 2A and 4, for each device on its own\n    P(constraint-satisfying | qaoa) is greater than P(constraint-satisfying | null): one-sided Fisher exact\n    test of the constraint-satisfying samples of the qaoa binding against those of the two nulls pooled,\n    alpha = 0.01. Two devices are two tests. No joint statement is made, and the chance of at least one\n    false rejection is at most 0.02. --plan states the chance to reject for several kept shares.\n    Reading. A rejection says that the trained circuit left a signal on that device. No rejection does not\n    say that it left none: the interval of the kept share says what the data allow.\n\nReported descriptively only, whatever the outcome\n  - what E14 part A reports for each binding (constraint-satisfying samples, QUBO ground level, true\n    optimum and lowest 0.1% of states with exact 95% intervals, the approximation ratio, the noiseless\n    values), whether the two nulls differ from each other and from the uniform rate, the kept share of the\n    ideal excess with a bootstrap interval, and the counts of every task;\n  - the circuit: transpiler seed, two-qubit gates, depth, pulses, the qubits, the listed fidelities of its\n    gates and of the readout of its qubits with their products, the date of those figures, and the\n    measured readout errors;\n  - the figures of rounds 2A, 4 and 12 next to these. No test is made between devices: the rounds differ\n    in device, vendor, day, routing, shots and the suppression of errors.\n\nNo run is excluded. Every job is listed in results/e39_submission.json and in every result. Raw counts are\narchived before any analysis, and a device result is never replaced. A device that has a job of this\nexperiment gets a further one only with --again.\n\nAmendment 1 (29 December 2026)\n    Written after the calibration tasks of the job on Rigetti Cepheus-1-108Q had failed the check before the\n    main tasks, and after the result of the job on IQM Garnet was stored. No main task of the Rigetti job\n    exists, so no outcome of the experiment on that device has been seen. The plan says that such a job is\n    closed and reported as it is. The analysis had no report for it: it stopped. From here on the analysis\n    of a job whose calibration tasks fail the check writes a result with the circuit, the readout figures\n    of every bit from the two calibration tasks next to the listed readout fidelity of its qubit, and the\n    statement that the main tasks were not sent and no test was made. Nothing else changes. The result of\n    the job on IQM Garnet was made by the script as it was before this amendment.\n\nAmendment 2 (29 December 2026)\n    Written before any further task was sent. The job on Rigetti Cepheus-1-108Q ended at its check. Of the\n    twelve qubits that cal_pattern prepared in 0, five read 1 in more than a quarter of the shots and two of\n    them in more than half. The circuit had been placed with readout figures that the service listed two\n    minutes before (0.94 to 0.99 for these 18 qubits). The listed figures did not describe what the tasks\n    measured. A further job on a device (--again) is therefore placed from figures that are measured.\n  - The screen: four tasks of 1,000 shots, sent as a job of their own (--screen) before the further job is\n    planned. They prepare and measure every qubit that has a connection the plan allows (a listed CZ\n    fidelity of 0.90 or more): all in 0, all in 1, and the two colourings of the device's graph of\n    connections, in which every screened neighbour of a qubit is prepared in the other value. Each screened\n    qubit is prepared twice in 0 and twice in 1, once with its neighbours alike and once unlike. The\n    programs are native and verbatim and hold one preparation for each qubit, as the calibration tasks do.\n    No gate of the experiment's circuit and no outcome of the experiment is in them.\n  - The floor. The score of a qubit is the lowest share of its prepared value over the four tasks. A qubit\n    with a score below the floor is not used: its connections count as connections without a listed\n    fidelity. The floor is the highest of 0.95, 0.90, 0.85, 0.80, 0.75 and 0.70 at which the region of the\n    plan reaches its 22 qubits. If it does at none of them, no job is planned and the screen is reported.\n  - In the error data of the placement the readout figure of a qubit is the mean share of its prepared\n    value over the four tasks, in place of the listed figure. The CZ and single-qubit figures stay those\n    the service lists when the job is planned. Listed and measured figures are stored with the job.\n  - The job is planned within 30 minutes of the creation of the last screen task; later, a new screen is\n    needed. A screen has four tasks with counts or it is not used.\n  - Nothing else changes: the instance, the circuit and its bindings, the routing, the exact check, the two\n    calibration tasks and their check, the 15 main tasks, the test, alpha and what is reported. If the\n    calibration tasks of the further job fail the check, the job is closed and reported (amendment 1). A\n    device gets no third job in this experiment.\n  - Reported in addition: for every screened qubit its four shares next to its listed readout figure; for\n    the qubits of the circuit the shares of the screen next to those of the job's own calibration tasks.\n    The screen is a job of the manifest and is listed in every result. --plan states its cost.\n    The result of the job on IQM Garnet and the report of the first job on Rigetti Cepheus-1-108Q were made\n    by the script as it was before this amendment. A first job on a device is planned as before.",
+  "execution": "Cepheus-1-108Q through Amazon Braket, verbatim native gates",
+  "test": null,
+  "verdict": "a screen of the readout, from which a further job is placed: no test is made",
+  "screen": {
+    "shots_per_task": 1000,
+    "prepared_in_1": {
+      "screen_zeros": 0,
+      "screen_ones": 107,
+      "screen_even": 53,
+      "screen_odd": 54
+    },
+    "figures_updated": "2026-12-29T22:32:04+00:00",
+    "figures_read_utc": "2026-12-29T22:34:41Z",
+    "qubits_at_or_above_a_floor": {
+      "0.95": 6,
+      "0.9": 30,
+      "0.85": 53,
+      "0.8": 60,
+      "0.75": 70,
+      "0.7": 79
+    },
+    "qubits": [
+      {
+        "qubit": 0,
+        "listed_readout_fidelity": 0.939,
+        "screen_zeros": 0.981,
+        "screen_ones": 0.899,
+        "screen_even": 0.9,
+        "screen_odd": 0.951,
+        "lowest_share_of_the_prepared_value": 0.899
+      },
+      {
+        "qubit": 1,
+        "listed_readout_fidelity": 0.956,
+        "screen_zeros": 0.979,
+        "screen_ones": 0.935,
+        "screen_even": 0.917,
+        "screen_odd": 0.93,
+        "lowest_share_of_the_prepared_value": 0.917
+      },
+      {
+        "qubit": 2,
+        "listed_readout_fidelity": 0.953,
+        "screen_zeros": 0.9410000000000001,
+        "screen_ones": 0.952,
+        "screen_even": 0.954,
+        "screen_odd": 0.852,
+        "lowest_share_of_the_prepared_value": 0.852
+      },
+      {
+        "qubit": 3,
+        "listed_readout_fidelity": 0.963,
+        "screen_zeros": 0.949,
+        "screen_ones": 0.916,
+        "screen_even": 0.7989999999999999,
+        "screen_odd": 0.908,
+        "lowest_share_of_the_prepared_value": 0.7989999999999999
+      },
+      {
+        "qubit": 4,
+        "listed_readout_fidelity": 0.969,
+        "screen_zeros": 0.97,
+        "screen_ones": 0.948,
+        "screen_even": 0.963,
+        "screen_odd": 0.904,
+        "lowest_share_of_the_prepared_value": 0.904
+      },
+      {
+        "qubit": 5,
+        "listed_readout_fidelity": 0.98,
+        "screen_zeros": 0.988,
+        "screen_ones": 0.962,
+        "screen_even": 0.933,
+        "screen_odd": 0.963,
+        "lowest_share_of_the_prepared_value": 0.933
+      },
+      {
+        "qubit": 6,
+        "listed_readout_fidelity": 0.969,
+        "screen_zeros": 0.975,
+        "screen_ones": 0.973,
+        "screen_even": 0.947,
+        "screen_odd": 0.882,
+        "lowest_share_of_the_prepared_value": 0.882
+      },
+      {
+        "qubit": 7,
+        "listed_readout_fidelity": 0.969,
+        "screen_zeros": 0.961,
+        "screen_ones": 0.945,
+        "screen_even": 0.878,
+        "screen_odd": 0.941,
+        "lowest_share_of_the_prepared_value": 0.878
+      },
+      {
+        "qubit": 9,
+        "listed_readout_fidelity": 0.976,
+        "screen_zeros": 0.956,
+        "screen_ones": 0.937,
+        "screen_even": 0.945,
+        "screen_odd": 0.93,
+        "lowest_share_of_the_prepared_value": 0.93
+      },
+      {
+        "qubit": 10,
+        "listed_readout_fidelity": 0.938,
+        "screen_zeros": 0.933,
+        "screen_ones": 0.898,
+        "screen_even": 0.909,
+        "screen_odd": 0.882,
+        "lowest_share_of_the_prepared_value": 0.882
+      },
+      {
+        "qubit": 11,
+        "listed_readout_fidelity": 0.959,
+        "screen_zeros": 0.917,
+        "screen_ones": 0.929,
+        "screen_even": 0.832,
+        "screen_odd": 0.94,
+        "lowest_share_of_the_prepared_value": 0.832
+      },
+      {
+        "qubit": 12,
+        "listed_readout_fidelity": 0.941,
+        "screen_zeros": 0.963,
+        "screen_ones": 0.908,
+        "screen_even": 0.883,
+        "screen_odd": 0.908,
+        "lowest_share_of_the_prepared_value": 0.883
+      },
+      {
+        "qubit": 13,
+        "listed_readout_fidelity": 0.966,
+        "screen_zeros": 0.971,
+        "screen_ones": 0.975,
+        "screen_even": 0.736,
+        "screen_odd": 0.976,
+        "lowest_share_of_the_prepared_value": 0.736
+      },
+      {
+        "qubit": 14,
+        "listed_readout_fidelity": 0.965,
+        "screen_zeros": 0.993,
+        "screen_ones": 0.949,
+        "screen_even": 0.952,
+        "screen_odd": 0.947,
+        "lowest_share_of_the_prepared_value": 0.947
+      },
+      {
+        "qubit": 15,
+        "listed_readout_fidelity": 0.976,
+        "screen_zeros": 0.984,
+        "screen_ones": 0.951,
+        "screen_even": 0.956,
+        "screen_odd": 0.929,
+        "lowest_share_of_the_prepared_value": 0.929
+      },
+      {
+        "qubit": 16,
+        "listed_readout_fidelity": 0.967,
+        "screen_zeros": 0.972,
+        "screen_ones": 0.966,
+        "screen_even": 0.967,
+        "screen_odd": 0.738,
+        "lowest_share_of_the_prepared_value": 0.738
+      },
+      {
+        "qubit": 17,
+        "listed_readout_fidelity": 0.961,
+        "screen_zeros": 0.958,
+        "screen_ones": 0.965,
+        "screen_even": 0.92,
+        "screen_odd": 0.968,
+        "lowest_share_of_the_prepared_value": 0.92
+      },
+      {
+        "qubit": 18,
+        "listed_readout_fidelity": 0.957,
+        "screen_zeros": 0.968,
+        "screen_ones": 0.91,
+        "screen_even": 0.864,
+        "screen_odd": 0.958,
+        "lowest_share_of_the_prepared_value": 0.864
+      },
+      {
+        "qubit": 19,
+        "listed_readout_fidelity": 0.953,
+        "screen_zeros": 0.925,
+        "screen_ones": 0.979,
+        "screen_even": 0.759,
+        "screen_odd": 0.977,
+        "lowest_share_of_the_prepared_value": 0.759
+      },
+      {
+        "qubit": 20,
+        "listed_readout_fidelity": 0.948,
+        "screen_zeros": 0.895,
+        "screen_ones": 0.908,
+        "screen_even": 0.889,
+        "screen_odd": 0.788,
+        "lowest_share_of_the_prepared_value": 0.788
+      },
+      {
+        "qubit": 21,
+        "listed_readout_fidelity": 0.948,
+        "screen_zeros": 0.956,
+        "screen_ones": 0.93,
+        "screen_even": 0.708,
+        "screen_odd": 0.91,
+        "lowest_share_of_the_prepared_value": 0.708
+      },
+      {
+        "qubit": 22,
+        "listed_readout_fidelity": 0.969,
+        "screen_zeros": 0.978,
+        "screen_ones": 0.959,
+        "screen_even": 0.951,
+        "screen_odd": 0.926,
+        "lowest_share_of_the_prepared_value": 0.926
+      },
+      {
+        "qubit": 23,
+        "listed_readout_fidelity": 0.978,
+        "screen_zeros": 0.986,
+        "screen_ones": 0.962,
+        "screen_even": 0.888,
+        "screen_odd": 0.974,
+        "lowest_share_of_the_prepared_value": 0.888
+      },
+      {
+        "qubit": 24,
+        "listed_readout_fidelity": 0.942,
+        "screen_zeros": 0.955,
+        "screen_ones": 0.918,
+        "screen_even": 0.913,
+        "screen_odd": 0.928,
+        "lowest_share_of_the_prepared_value": 0.913
+      },
+      {
+        "qubit": 25,
+        "listed_readout_fidelity": 0.958,
+        "screen_zeros": 0.959,
+        "screen_ones": 0.953,
+        "screen_even": 0.948,
+        "screen_odd": 0.937,
+        "lowest_share_of_the_prepared_value": 0.937
+      },
+      {
+        "qubit": 26,
+        "listed_readout_fidelity": 0.962,
+        "screen_zeros": 0.958,
+        "screen_ones": 0.944,
+        "screen_even": 0.948,
+        "screen_odd": 0.863,
+        "lowest_share_of_the_prepared_value": 0.863
+      },
+      {
+        "qubit": 27,
+        "listed_readout_fidelity": 0.976,
+        "screen_zeros": 0.972,
+        "screen_ones": 0.972,
+        "screen_even": 0.887,
+        "screen_odd": 0.966,
+        "lowest_share_of_the_prepared_value": 0.887
+      },
+      {
+        "qubit": 28,
+        "listed_readout_fidelity": 0.953,
+        "screen_zeros": 0.953,
+        "screen_ones": 0.94,
+        "screen_even": 0.93,
+        "screen_odd": 0.648,
+        "lowest_share_of_the_prepared_value": 0.648
+      },
+      {
+        "qubit": 29,
+        "listed_readout_fidelity": 0.966,
+        "screen_zeros": 0.968,
+        "screen_ones": 0.975,
+        "screen_even": 0.857,
+        "screen_odd": 0.966,
+        "lowest_share_of_the_prepared_value": 0.857
+      },
+      {
+        "qubit": 30,
+        "listed_readout_fidelity": 0.968,
+        "screen_zeros": 0.975,
+        "screen_ones": 0.947,
+        "screen_even": 0.952,
+        "screen_odd": 0.887,
+        "lowest_share_of_the_prepared_value": 0.887
+      },
+      {
+        "qubit": 31,
+        "listed_readout_fidelity": 0.936,
+        "screen_zeros": 0.968,
+        "screen_ones": 0.956,
+        "screen_even": 0.42800000000000005,
+        "screen_odd": 0.925,
+        "lowest_share_of_the_prepared_value": 0.42800000000000005
+      },
+      {
+        "qubit": 32,
+        "listed_readout_fidelity": 0.968,
+        "screen_zeros": 0.984,
+        "screen_ones": 0.956,
+        "screen_even": 0.964,
+        "screen_odd": 0.949,
+        "lowest_share_of_the_prepared_value": 0.949
+      },
+      {
+        "qubit": 33,
+        "listed_readout_fidelity": 0.882,
+        "screen_zeros": 0.947,
+        "screen_ones": 0.823,
+        "screen_even": 0.79,
+        "screen_odd": 0.778,
+        "lowest_share_of_the_prepared_value": 0.778
+      },
+      {
+        "qubit": 34,
+        "listed_readout_fidelity": 0.97,
+        "screen_zeros": 0.98,
+        "screen_ones": 0.946,
+        "screen_even": 0.953,
+        "screen_odd": 0.892,
+        "lowest_share_of_the_prepared_value": 0.892
+      },
+      {
+        "qubit": 35,
+        "listed_readout_fidelity": 0.985,
+        "screen_zeros": 0.996,
+        "screen_ones": 0.958,
+        "screen_even": 0.843,
+        "screen_odd": 0.941,
+        "lowest_share_of_the_prepared_value": 0.843
+      },
+      {
+        "qubit": 36,
+        "listed_readout_fidelity": 0.939,
+        "screen_zeros": 0.971,
+        "screen_ones": 0.938,
+        "screen_even": 0.9,
+        "screen_odd": 0.7,
+        "lowest_share_of_the_prepared_value": 0.7
+      },
+      {
+        "qubit": 37,
+        "listed_readout_fidelity": 0.946,
+        "screen_zeros": 0.949,
+        "screen_ones": 0.979,
+        "screen_even": 0.385,
+        "screen_odd": 0.909,
+        "lowest_share_of_the_prepared_value": 0.385
+      },
+      {
+        "qubit": 38,
+        "listed_readout_fidelity": 0.961,
+        "screen_zeros": 0.994,
+        "screen_ones": 0.95,
+        "screen_even": 0.955,
+        "screen_odd": 0.908,
+        "lowest_share_of_the_prepared_value": 0.908
+      },
+      {
+        "qubit": 39,
+        "listed_readout_fidelity": 0.968,
+        "screen_zeros": 0.969,
+        "screen_ones": 0.973,
+        "screen_even": 0.399,
+        "screen_odd": 0.94,
+        "lowest_share_of_the_prepared_value": 0.399
+      },
+      {
+        "qubit": 40,
+        "listed_readout_fidelity": 0.943,
+        "screen_zeros": 0.976,
+        "screen_ones": 0.901,
+        "screen_even": 0.888,
+        "screen_odd": 0.964,
+        "lowest_share_of_the_prepared_value": 0.888
+      },
+      {
+        "qubit": 41,
+        "listed_readout_fidelity": 0.923,
+        "screen_zeros": 0.957,
+        "screen_ones": 0.831,
+        "screen_even": 0.513,
+        "screen_odd": 0.583,
+        "lowest_share_of_the_prepared_value": 0.513
+      },
+      {
+        "qubit": 42,
+        "listed_readout_fidelity": 0.959,
+        "screen_zeros": 0.982,
+        "screen_ones": 0.892,
+        "screen_even": 0.898,
+        "screen_odd": 0.875,
+        "lowest_share_of_the_prepared_value": 0.875
+      },
+      {
+        "qubit": 43,
+        "listed_readout_fidelity": 0.964,
+        "screen_zeros": 0.973,
+        "screen_ones": 0.956,
+        "screen_even": 0.862,
+        "screen_odd": 0.967,
+        "lowest_share_of_the_prepared_value": 0.862
+      },
+      {
+        "qubit": 44,
+        "listed_readout_fidelity": 0.986,
+        "screen_zeros": 0.986,
+        "screen_ones": 0.965,
+        "screen_even": 0.968,
+        "screen_odd": 0.957,
+        "lowest_share_of_the_prepared_value": 0.957
+      },
+      {
+        "qubit": 45,
+        "listed_readout_fidelity": 0.762,
+        "screen_zeros": 0.843,
+        "screen_ones": 0.65,
+        "screen_even": 0.788,
+        "screen_odd": 0.643,
+        "lowest_share_of_the_prepared_value": 0.643
+      },
+      {
+        "qubit": 46,
+        "listed_readout_fidelity": 0.949,
+        "screen_zeros": 0.9390000000000001,
+        "screen_ones": 0.899,
+        "screen_even": 0.919,
+        "screen_odd": 0.746,
+        "lowest_share_of_the_prepared_value": 0.746
+      },
+      {
+        "qubit": 47,
+        "listed_readout_fidelity": 0.971,
+        "screen_zeros": 0.956,
+        "screen_ones": 0.967,
+        "screen_even": 0.798,
+        "screen_odd": 0.962,
+        "lowest_share_of_the_prepared_value": 0.798
+      },
+      {
+        "qubit": 48,
+        "listed_readout_fidelity": 0.95,
+        "screen_zeros": 0.959,
+        "screen_ones": 0.929,
+        "screen_even": 0.936,
+        "screen_odd": 0.882,
+        "lowest_share_of_the_prepared_value": 0.882
+      },
+      {
+        "qubit": 49,
+        "listed_readout_fidelity": 0.915,
+        "screen_zeros": 0.9339999999999999,
+        "screen_ones": 0.821,
+        "screen_even": 0.7090000000000001,
+        "screen_odd": 0.926,
+        "lowest_share_of_the_prepared_value": 0.7090000000000001
+      },
+      {
+        "qubit": 50,
+        "listed_readout_fidelity": 0.958,
+        "screen_zeros": 0.991,
+        "screen_ones": 0.962,
+        "screen_even": 0.962,
+        "screen_odd": 0.963,
+        "lowest_share_of_the_prepared_value": 0.962
+      },
+      {
+        "qubit": 51,
+        "listed_readout_fidelity": 0.966,
+        "screen_zeros": 0.967,
+        "screen_ones": 0.959,
+        "screen_even": 0.838,
+        "screen_odd": 0.962,
+        "lowest_share_of_the_prepared_value": 0.838
+      },
+      {
+        "qubit": 52,
+        "listed_readout_fidelity": 0.883,
+        "screen_zeros": 0.971,
+        "screen_ones": 0.852,
+        "screen_even": 0.807,
+        "screen_odd": 0.9339999999999999,
+        "lowest_share_of_the_prepared_value": 0.807
+      },
+      {
+        "qubit": 53,
+        "listed_readout_fidelity": 0.977,
+        "screen_zeros": 0.997,
+        "screen_ones": 0.952,
+        "screen_even": 0.991,
+        "screen_odd": 0.938,
+        "lowest_share_of_the_prepared_value": 0.938
+      },
+      {
+        "qubit": 54,
+        "listed_readout_fidelity": 0.982,
+        "screen_zeros": 0.99,
+        "screen_ones": 0.966,
+        "screen_even": 0.981,
+        "screen_odd": 0.808,
+        "lowest_share_of_the_prepared_value": 0.808
+      },
+      {
+        "qubit": 55,
+        "listed_readout_fidelity": 0.958,
+        "screen_zeros": 0.956,
+        "screen_ones": 0.939,
+        "screen_even": 0.896,
+        "screen_odd": 0.96,
+        "lowest_share_of_the_prepared_value": 0.896
+      },
+      {
+        "qubit": 56,
+        "listed_readout_fidelity": 0.905,
+        "screen_zeros": 0.892,
+        "screen_ones": 0.846,
+        "screen_even": 0.767,
+        "screen_odd": 0.6579999999999999,
+        "lowest_share_of_the_prepared_value": 0.6579999999999999
+      },
+      {
+        "qubit": 57,
+        "listed_readout_fidelity": 0.977,
+        "screen_zeros": 0.924,
+        "screen_ones": 0.977,
+        "screen_even": 0.804,
+        "screen_odd": 0.972,
+        "lowest_share_of_the_prepared_value": 0.804
+      },
+      {
+        "qubit": 58,
+        "listed_readout_fidelity": 0.95,
+        "screen_zeros": 0.009000000000000008,
+        "screen_ones": 0.707,
+        "screen_even": 0.75,
+        "screen_odd": 0.018000000000000016,
+        "lowest_share_of_the_prepared_value": 0.009000000000000008
+      },
+      {
+        "qubit": 59,
+        "listed_readout_fidelity": 0.975,
+        "screen_zeros": 0.975,
+        "screen_ones": 0.98,
+        "screen_even": 0.827,
+        "screen_odd": 0.969,
+        "lowest_share_of_the_prepared_value": 0.827
+      },
+      {
+        "qubit": 60,
+        "listed_readout_fidelity": 0.94,
+        "screen_zeros": 0.965,
+        "screen_ones": 0.939,
+        "screen_even": 0.927,
+        "screen_odd": 0.954,
+        "lowest_share_of_the_prepared_value": 0.927
+      },
+      {
+        "qubit": 61,
+        "listed_readout_fidelity": 0.943,
+        "screen_zeros": 0.971,
+        "screen_ones": 0.94,
+        "screen_even": 0.951,
+        "screen_odd": 0.929,
+        "lowest_share_of_the_prepared_value": 0.929
+      },
+      {
+        "qubit": 62,
+        "listed_readout_fidelity": 0.96,
+        "screen_zeros": 0.978,
+        "screen_ones": 0.917,
+        "screen_even": 0.927,
+        "screen_odd": 0.97,
+        "lowest_share_of_the_prepared_value": 0.917
+      },
+      {
+        "qubit": 63,
+        "listed_readout_fidelity": 0.966,
+        "screen_zeros": 0.979,
+        "screen_ones": 0.912,
+        "screen_even": 0.869,
+        "screen_odd": 0.934,
+        "lowest_share_of_the_prepared_value": 0.869
+      },
+      {
+        "qubit": 64,
+        "listed_readout_fidelity": 0.976,
+        "screen_zeros": 0.967,
+        "screen_ones": 0.966,
+        "screen_even": 0.953,
+        "screen_odd": 0.708,
+        "lowest_share_of_the_prepared_value": 0.708
+      },
+      {
+        "qubit": 65,
+        "listed_readout_fidelity": 0.835,
+        "screen_zeros": 0.92,
+        "screen_ones": 0.348,
+        "screen_even": 0.83,
+        "screen_odd": 0.21,
+        "lowest_share_of_the_prepared_value": 0.21
+      },
+      {
+        "qubit": 66,
+        "listed_readout_fidelity": 0.942,
+        "screen_zeros": 0.894,
+        "screen_ones": 0.926,
+        "screen_even": 0.898,
+        "screen_odd": 0.759,
+        "lowest_share_of_the_prepared_value": 0.759
+      },
+      {
+        "qubit": 67,
+        "listed_readout_fidelity": 0.948,
+        "screen_zeros": 0.8009999999999999,
+        "screen_ones": 0.921,
+        "screen_even": 0.42100000000000004,
+        "screen_odd": 0.892,
+        "lowest_share_of_the_prepared_value": 0.42100000000000004
+      },
+      {
+        "qubit": 68,
+        "listed_readout_fidelity": 0.935,
+        "screen_zeros": 0.893,
+        "screen_ones": 0.941,
+        "screen_even": 0.942,
+        "screen_odd": 0.862,
+        "lowest_share_of_the_prepared_value": 0.862
+      },
+      {
+        "qubit": 69,
+        "listed_readout_fidelity": 0.587,
+        "screen_zeros": 0.587,
+        "screen_ones": 0.488,
+        "screen_even": 0.595,
+        "screen_odd": 0.504,
+        "lowest_share_of_the_prepared_value": 0.488
+      },
+      {
+        "qubit": 70,
+        "listed_readout_fidelity": 0.917,
+        "screen_zeros": 0.9319999999999999,
+        "screen_ones": 0.913,
+        "screen_even": 0.898,
+        "screen_odd": 0.947,
+        "lowest_share_of_the_prepared_value": 0.898
+      },
+      {
+        "qubit": 71,
+        "listed_readout_fidelity": 0.977,
+        "screen_zeros": 0.979,
+        "screen_ones": 0.954,
+        "screen_even": 0.964,
+        "screen_odd": 0.954,
+        "lowest_share_of_the_prepared_value": 0.954
+      },
+      {
+        "qubit": 72,
+        "listed_readout_fidelity": 0.973,
+        "screen_zeros": 0.987,
+        "screen_ones": 0.921,
+        "screen_even": 0.9,
+        "screen_odd": 0.947,
+        "lowest_share_of_the_prepared_value": 0.9
+      },
+      {
+        "qubit": 73,
+        "listed_readout_fidelity": 0.963,
+        "screen_zeros": 0.96,
+        "screen_ones": 0.932,
+        "screen_even": 0.914,
+        "screen_odd": 0.928,
+        "lowest_share_of_the_prepared_value": 0.914
+      },
+      {
+        "qubit": 74,
+        "listed_readout_fidelity": 0.975,
+        "screen_zeros": 0.977,
+        "screen_ones": 0.973,
+        "screen_even": 0.972,
+        "screen_odd": 0.923,
+        "lowest_share_of_the_prepared_value": 0.923
+      },
+      {
+        "qubit": 75,
+        "listed_readout_fidelity": 0.93,
+        "screen_zeros": 0.937,
+        "screen_ones": 0.911,
+        "screen_even": 0.798,
+        "screen_odd": 0.94,
+        "lowest_share_of_the_prepared_value": 0.798
+      },
+      {
+        "qubit": 76,
+        "listed_readout_fidelity": 0.917,
+        "screen_zeros": 1.0,
+        "screen_ones": 0.0,
+        "screen_even": 0.0,
+        "screen_odd": 1.0,
+        "lowest_share_of_the_prepared_value": 0.0
+      },
+      {
+        "qubit": 77,
+        "listed_readout_fidelity": 0.977,
+        "screen_zeros": 0.9,
+        "screen_ones": 0.933,
+        "screen_even": 0.728,
+        "screen_odd": 0.939,
+        "lowest_share_of_the_prepared_value": 0.728
+      },
+      {
+        "qubit": 78,
+        "listed_readout_fidelity": 0.94,
+        "screen_zeros": 0.721,
+        "screen_ones": 0.955,
+        "screen_even": 0.939,
+        "screen_odd": 0.5900000000000001,
+        "lowest_share_of_the_prepared_value": 0.5900000000000001
+      },
+      {
+        "qubit": 79,
+        "listed_readout_fidelity": 0.952,
+        "screen_zeros": 0.952,
+        "screen_ones": 0.969,
+        "screen_even": 0.732,
+        "screen_odd": 0.944,
+        "lowest_share_of_the_prepared_value": 0.732
+      },
+      {
+        "qubit": 80,
+        "listed_readout_fidelity": 0.978,
+        "screen_zeros": 0.996,
+        "screen_ones": 0.96,
+        "screen_even": 0.951,
+        "screen_odd": 0.994,
+        "lowest_share_of_the_prepared_value": 0.951
+      },
+      {
+        "qubit": 81,
+        "listed_readout_fidelity": 0.966,
+        "screen_zeros": 0.955,
+        "screen_ones": 0.95,
+        "screen_even": 0.617,
+        "screen_odd": 0.944,
+        "lowest_share_of_the_prepared_value": 0.617
+      },
+      {
+        "qubit": 82,
+        "listed_readout_fidelity": 0.964,
+        "screen_zeros": 0.973,
+        "screen_ones": 0.949,
+        "screen_even": 0.927,
+        "screen_odd": 0.77,
+        "lowest_share_of_the_prepared_value": 0.77
+      },
+      {
+        "qubit": 83,
+        "listed_readout_fidelity": 0.967,
+        "screen_zeros": 0.948,
+        "screen_ones": 0.924,
+        "screen_even": 0.273,
+        "screen_odd": 0.893,
+        "lowest_share_of_the_prepared_value": 0.273
+      },
+      {
+        "qubit": 84,
+        "listed_readout_fidelity": 0.934,
+        "screen_zeros": 0.916,
+        "screen_ones": 0.935,
+        "screen_even": 0.913,
+        "screen_odd": 0.6659999999999999,
+        "lowest_share_of_the_prepared_value": 0.6659999999999999
+      },
+      {
+        "qubit": 85,
+        "listed_readout_fidelity": 0.958,
+        "screen_zeros": 1.0,
+        "screen_ones": 0.0,
+        "screen_even": 1.0,
+        "screen_odd": 0.0,
+        "lowest_share_of_the_prepared_value": 0.0
+      },
+      {
+        "qubit": 86,
+        "listed_readout_fidelity": 0.969,
+        "screen_zeros": 0.965,
+        "screen_ones": 0.952,
+        "screen_even": 0.942,
+        "screen_odd": 0.922,
+        "lowest_share_of_the_prepared_value": 0.922
+      },
+      {
+        "qubit": 87,
+        "listed_readout_fidelity": 0.971,
+        "screen_zeros": 0.98,
+        "screen_ones": 0.904,
+        "screen_even": 0.949,
+        "screen_odd": 0.909,
+        "lowest_share_of_the_prepared_value": 0.904
+      },
+      {
+        "qubit": 88,
+        "listed_readout_fidelity": 0.967,
+        "screen_zeros": 0.949,
+        "screen_ones": 0.961,
+        "screen_even": 0.953,
+        "screen_odd": 0.894,
+        "lowest_share_of_the_prepared_value": 0.894
+      },
+      {
+        "qubit": 89,
+        "listed_readout_fidelity": 0.977,
+        "screen_zeros": 0.988,
+        "screen_ones": 0.959,
+        "screen_even": 0.888,
+        "screen_odd": 0.958,
+        "lowest_share_of_the_prepared_value": 0.888
+      },
+      {
+        "qubit": 90,
+        "listed_readout_fidelity": 0.992,
+        "screen_zeros": 0.942,
+        "screen_ones": 0.995,
+        "screen_even": 0.976,
+        "screen_odd": 0.118,
+        "lowest_share_of_the_prepared_value": 0.118
+      },
+      {
+        "qubit": 91,
+        "listed_readout_fidelity": 0.941,
+        "screen_zeros": 0.916,
+        "screen_ones": 0.942,
+        "screen_even": 0.21799999999999997,
+        "screen_odd": 0.93,
+        "lowest_share_of_the_prepared_value": 0.21799999999999997
+      },
+      {
+        "qubit": 92,
+        "listed_readout_fidelity": 0.958,
+        "screen_zeros": 0.938,
+        "screen_ones": 0.956,
+        "screen_even": 0.857,
+        "screen_odd": 0.474,
+        "lowest_share_of_the_prepared_value": 0.474
+      },
+      {
+        "qubit": 93,
+        "listed_readout_fidelity": 0.962,
+        "screen_zeros": 0.956,
+        "screen_ones": 0.824,
+        "screen_even": 0.43400000000000005,
+        "screen_odd": 0.876,
+        "lowest_share_of_the_prepared_value": 0.43400000000000005
+      },
+      {
+        "qubit": 94,
+        "listed_readout_fidelity": 0.965,
+        "screen_zeros": 0.0,
+        "screen_ones": 0.966,
+        "screen_even": 0.961,
+        "screen_odd": 0.008000000000000007,
+        "lowest_share_of_the_prepared_value": 0.0
+      },
+      {
+        "qubit": 95,
+        "listed_readout_fidelity": 0.978,
+        "screen_zeros": 0.98,
+        "screen_ones": 0.978,
+        "screen_even": 0.5569999999999999,
+        "screen_odd": 0.959,
+        "lowest_share_of_the_prepared_value": 0.5569999999999999
+      },
+      {
+        "qubit": 96,
+        "listed_readout_fidelity": 0.975,
+        "screen_zeros": 0.976,
+        "screen_ones": 0.956,
+        "screen_even": 0.945,
+        "screen_odd": 0.92,
+        "lowest_share_of_the_prepared_value": 0.92
+      },
+      {
+        "qubit": 97,
+        "listed_readout_fidelity": 0.944,
+        "screen_zeros": 0.95,
+        "screen_ones": 0.932,
+        "screen_even": 0.646,
+        "screen_odd": 0.924,
+        "lowest_share_of_the_prepared_value": 0.646
+      },
+      {
+        "qubit": 98,
+        "listed_readout_fidelity": 0.969,
+        "screen_zeros": 0.966,
+        "screen_ones": 0.93,
+        "screen_even": 0.927,
+        "screen_odd": 0.909,
+        "lowest_share_of_the_prepared_value": 0.909
+      },
+      {
+        "qubit": 99,
+        "listed_readout_fidelity": 0.994,
+        "screen_zeros": 0.981,
+        "screen_ones": 0.951,
+        "screen_even": 0.768,
+        "screen_odd": 0.942,
+        "lowest_share_of_the_prepared_value": 0.768
+      },
+      {
+        "qubit": 100,
+        "listed_readout_fidelity": 0.976,
+        "screen_zeros": 0.966,
+        "screen_ones": 0.953,
+        "screen_even": 0.939,
+        "screen_odd": 0.603,
+        "lowest_share_of_the_prepared_value": 0.603
+      },
+      {
+        "qubit": 101,
+        "listed_readout_fidelity": 0.981,
+        "screen_zeros": 0.931,
+        "screen_ones": 0.964,
+        "screen_even": 0.17400000000000004,
+        "screen_odd": 0.963,
+        "lowest_share_of_the_prepared_value": 0.17400000000000004
+      },
+      {
+        "qubit": 102,
+        "listed_readout_fidelity": 0.98,
+        "screen_zeros": 0.937,
+        "screen_ones": 0.99,
+        "screen_even": 0.981,
+        "screen_odd": 0.517,
+        "lowest_share_of_the_prepared_value": 0.517
+      },
+      {
+        "qubit": 103,
+        "listed_readout_fidelity": 0.946,
+        "screen_zeros": 0.010000000000000009,
+        "screen_ones": 0.507,
+        "screen_even": 0.07899999999999996,
+        "screen_odd": 0.428,
+        "lowest_share_of_the_prepared_value": 0.010000000000000009
+      },
+      {
+        "qubit": 104,
+        "listed_readout_fidelity": 0.991,
+        "screen_zeros": 0.989,
+        "screen_ones": 0.975,
+        "screen_even": 0.977,
+        "screen_odd": 0.966,
+        "lowest_share_of_the_prepared_value": 0.966
+      },
+      {
+        "qubit": 105,
+        "listed_readout_fidelity": 0.987,
+        "screen_zeros": 0.989,
+        "screen_ones": 0.983,
+        "screen_even": 0.977,
+        "screen_odd": 0.976,
+        "lowest_share_of_the_prepared_value": 0.976
+      },
+      {
+        "qubit": 106,
+        "listed_readout_fidelity": 0.8680000000000001,
+        "screen_zeros": 0.938,
+        "screen_ones": 0.812,
+        "screen_even": 0.75,
+        "screen_odd": 0.908,
+        "lowest_share_of_the_prepared_value": 0.75
+      },
+      {
+        "qubit": 107,
+        "listed_readout_fidelity": 0.986,
+        "screen_zeros": 0.984,
+        "screen_ones": 0.978,
+        "screen_even": 0.922,
+        "screen_odd": 0.989,
+        "lowest_share_of_the_prepared_value": 0.922
+      }
+    ]
+  },
+  "job": {
+    "tag": "rigetti-cepheus_20261229T223441Z",
+    "device": "rigetti-cepheus",
+    "device_name": "Cepheus-1-108Q",
+    "published": {
+      "name": "Cepheus-1-108Q",
+      "status": "ONLINE",
+      "usd_per_shot": 0.000425,
+      "unit": "shot",
+      "min_shots": 10,
+      "max_shots": 50000,
+      "fidelity": {},
+      "timing_s": null,
+      "figures_updated": "2026-12-29T22:32:04+00:00",
+      "native_gates": [
+        "rx",
+        "rz",
+        "cz",
+        "barrier"
+      ],
+      "read_utc": "2026-12-29T22:34:41Z"
+    },
+    "archive": "e39_rigetti-cepheus_20261229T223441Z_tasks.json.gz",
+    "tasks": {
+      "planned": 4,
+      "completed": 4
+    },
+    "cost_usd": 2.88,
+    "provenance_at_submission": {
+      "commit": "051751e1",
+      "uncommitted_changes": [],
+      "python": "3.12.3",
+      "machine": "x86_64"
+    },
+    "analysis_code_changed_since_submission": false
+  },
+  "jobs": [
+    {
+      "tag": "iqm-garnet_20261229T110340Z",
+      "device": "iqm-garnet",
+      "state": "DONE"
+    },
+    {
+      "tag": "rigetti-cepheus_20261229T110352Z",
+      "device": "rigetti-cepheus",
+      "state": "DONE"
+    },
+    {
+      "tag": "rigetti-cepheus_20261229T223441Z",
+      "device": "rigetti-cepheus",
+      "state": "DONE"
+    }
+  ]
+}

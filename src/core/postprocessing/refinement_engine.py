@@ -61,7 +61,7 @@ def ising_energy(bits: np.ndarray, h: np.ndarray, J: np.ndarray) -> float:
 
 
 # ---------------------------------------------------------------------------
-# Phase 1 — cardinality repair by the QUBO gradient (arXiv:2602.23976, Alg. 4)
+# Phase 1 - cardinality repair by the QUBO gradient (arXiv:2602.23976, Alg. 4)
 # ---------------------------------------------------------------------------
 
 def repair_cardinality(
@@ -94,7 +94,7 @@ def repair_cardinality(
 
 
 # ---------------------------------------------------------------------------
-# Phase 2a — first-improvement swap search at fixed cardinality (binary)
+# Phase 2a - first-improvement swap search at fixed cardinality (binary)
 # ---------------------------------------------------------------------------
 
 def swap_local_search(
@@ -173,7 +173,7 @@ def single_flip_descent(
 
 
 # ---------------------------------------------------------------------------
-# Phase 2b — pairwise swap on continuous weights (QUBO cost)
+# Phase 2b - pairwise swap on continuous weights (QUBO cost)
 # ---------------------------------------------------------------------------
 
 def _qubo_cost(weights: np.ndarray, linear: np.ndarray, quadratic: np.ndarray) -> float:

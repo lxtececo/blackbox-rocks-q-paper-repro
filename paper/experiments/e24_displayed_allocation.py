@@ -87,9 +87,11 @@ the executor pre-selects the pool classically and the question changes. J and
 the Sharpe ratio are in-sample figures on 90 days of simulated prices; nothing
 here says how any of these portfolios would perform.
 
-Usage: e24_displayed_allocation.py [--quick]
+Usage: e24_displayed_allocation.py [--quick] [--tag VERSION]
   --quick   2 factor-model instances (not used by any experiment) x 2 seeds at 8 assets,
             40 uniform selections; checks the harness, saves nothing
+  --tag     the same evaluation with a later version of the product, e.g. v0.11.0;
+            written under that name next to the first result, which stays
 """
 
 from __future__ import annotations
@@ -113,7 +115,7 @@ from common import RESULTS, mean_ci, point_seed, pool_workers, save  # noqa: E40
 from scipy.stats import spearmanr, wilcoxon  # noqa: E402
 
 import e19_portfolio as e19  # noqa: E402  (enumeration, scores, the uniform ansatz)
-import e20_portfolio_corrected as e20  # noqa: E402  (defaults, the referee check)
+import e20_portfolio_corrected as e20  # noqa: E402  (defaults, the benchmark check)
 import e23_qaoa_product_data as e23  # noqa: E402  (the instances)
 
 QUICK = "--quick" in sys.argv
@@ -126,7 +128,8 @@ SAME_WEIGHT = 5e-4
 TIE = 1e-6
 D = e20.DEFAULTS["qaoa"]
 LAMBDA = D["risk_aversion"]
-RAW = RESULTS / "raw" / "e24_uniform_selections.json.gz"
+TAG = f"_{sys.argv[sys.argv.index('--tag') + 1]}" if "--tag" in sys.argv else ""
+RAW = RESULTS / "raw" / f"e24_uniform_selections{TAG}.json.gz"
 
 
 def require_committed() -> None:
@@ -236,7 +239,7 @@ def run_instance(task):
                 row.update(index=index, qubo_cost=float(cost[index]))
                 row.update(e19.score(cost, index))
                 row.update(displayed(result, symbols, mu, cov))
-                row["referee_agrees"] = e20.referee_agrees(result["exact_reference"], row)
+                row["benchmark_agrees"] = e20.benchmark_agrees(result["exact_reference"], row)
                 row["same_as_all"] = same(row, out["all"])
             except Exception as exc:  # recorded, never dropped
                 row["failed"] = f"{type(exc).__name__}: {exc}"[:300]
@@ -301,7 +304,7 @@ def summarise(instances) -> dict:
             ok = [(c, r) for c, r in runs if "failed" not in r]
             entry = {"runs": len(runs), "failed": len(runs) - len(ok),
                      "optimal_selections": int(sum(r["optimal"] for _, r in ok)),
-                     "referee_disagreements": int(sum(not r["referee_agrees"] for _, r in ok)),
+                     "benchmark_disagreements": int(sum(not r["benchmark_agrees"] for _, r in ok)),
                      "same_allocation_as_all": int(sum(r["same_as_all"] for _, r in ok)),
                      "displayed_assets_are_the_selection": int(sum(r["displayed_assets_are_the_selection"] for _, r in ok)),
                      "rewritten_by": {step: int(sum(step in r["rewritten_by"] for _, r in ok))
@@ -381,7 +384,7 @@ def main() -> None:
     RAW.parent.mkdir(exist_ok=True)
     with gzip.open(RAW, "wt") as handle:
         json.dump(raw, handle)
-    save("e24_displayed_allocation",
+    save(f"e24_displayed_allocation{TAG}",
          {"design": __doc__.split("Usage:")[0].strip(), "defaults": D, "sizes": SIZES, "instances_per_size": INSTANCES,
           "seeds": SEEDS, "uniform_selections": {str(k): ("every non-empty selection" if v is None else v) for k, v in UNIFORM.items()},
           "same_weight_tolerance": SAME_WEIGHT, "tie_tolerance": TIE, "bonferroni_threshold": BONFERRONI,

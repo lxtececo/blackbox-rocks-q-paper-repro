@@ -1,0 +1,40 @@
+{
+  "provenance": {
+    "commit": "7494e44f",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+  },
+  "read_utc": "2026-12-29T12:14:19Z",
+  "source": "the usage record of the account, through the IBM service of the experiments; no job was sent",
+  "plan": "open",
+  "pricing_type": "free",
+  "usage_period": {
+    "start": "2026-06-18",
+    "end": "2027-06-18"
+  },
+  "usage_allocation_seconds": 10800,
+  "usage_limit_seconds": 10800,
+  "usage_consumed_seconds": 3457,
+  "usage_remaining_seconds": 7343,
+  "list_prices": {
+    "source": "https://www.ibm.com/quantum/products",
+    "read": "2026-12-29",
+    "open": {
+      "usd_per_minute": 0,
+      "terms": "up to 10 minutes of runtime per month"
+    },
+    "pay_as_you_go": {
+      "usd_per_minute": 96,
+      "terms": "billed per second of usage"
+    },
+    "flex": {
+      "usd_per_minute": 72,
+      "terms": "time bought in advance, minimum purchase"
+    },
+    "premium": {
+      "usd_per_minute": 48,
+      "terms": "subscription, minimum purchase"
+    }
+  }
+}

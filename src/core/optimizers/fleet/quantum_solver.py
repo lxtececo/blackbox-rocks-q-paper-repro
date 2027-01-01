@@ -1,7 +1,7 @@
 """Quantum-assisted fleet solver (cluster-first / route-second).
 
-The QUBO decides the globally-coupled part — which truck serves which
-micro-cluster — and the classical improver sequences each truck's stops.
+The QUBO decides the globally-coupled part - which truck serves which
+micro-cluster - and the classical improver sequences each truck's stops.
 Large fleets are handled by **batched decomposition**: the depot partition
 and the vehicle/cluster batching keep every individual QUBO inside the
 width a real device (or a simulator) can actually take, while the plan as
@@ -15,29 +15,37 @@ QPU call.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import time
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import numpy as np
+
+from core.optimizers.fleet.evaluate import solution_objective
 from core.optimizers.fleet.classical_solver import (
     _insert_unassigned,
     _inter_route_relocate,
     _eliminate_routes,
+    _repair_route,
+    _serve_with_spare_vehicles,
     assign_stops_to_depots,
-    sequence_stops,
+    with_vehicles,
 )
-from core.optimizers.fleet.evaluate import evaluate_route
 from core.optimizers.fleet.geo import DistanceOracle
 from core.optimizers.fleet.models import FleetProblem, Route, Vehicle
 from core.optimizers.fleet.qubo import (
     MAX_QUBO_VARS,
     TARGET_FILL,
+    FleetQubo,
     build_clusters,
     build_cluster_qubo,
 )
 from core.optimizers.fleet.samplers import (
-    MAX_GATE_QUBITS,
-    MAX_REAL_GATE_QUBITS,
+    gate_qubit_cap,
+    random_words,
+    sample_gate_batches,
     sample_qubo,
 )
 
@@ -59,7 +67,7 @@ MIN_GATE_CLUSTERS_PER_VEHICLE = 2
 
 
 def _gate_batch_geometry(
-    max_vars: int, vehicles_per_batch: int, execution_mode: str
+    max_vars: int, vehicles_per_batch: int, execution_mode: str, platform: Optional[str] = None
 ) -> Tuple[int, int]:
     """Clamp ``(max_vars, vehicles_per_batch)`` to what QAOA can actually run.
 
@@ -68,96 +76,148 @@ def _gate_batch_geometry(
     then hand a 52-binary QUBO to a sampler capped at 20. In simulator mode
     that fell back to CPU annealing on every batch; in real mode it raised.
     Deriving the width from the cap keeps the scenario unbounded - it just
-    costs more batches - which is the whole point of decomposing.
+    costs more batches - which is the whole point of decomposing. A device
+    narrower than the cap narrows the batches with it.
     """
-    hardware = (execution_mode or "").strip().lower() == "real"
-    cap = MAX_REAL_GATE_QUBITS if hardware else MAX_GATE_QUBITS
+    # Wider batches only slow the training on the simulator: 24 qubits take 16 times as long as 20.
+    cap = min(gate_qubit_cap(execution_mode, platform), gate_qubit_cap("simulator"))
     # n_c * n_v + n_v <= cap, so n_v alone costs a binary per vehicle.
     max_vehicles = max(1, cap // (MIN_GATE_CLUSTERS_PER_VEHICLE + 1))
     return min(max_vars, cap), min(vehicles_per_batch, max_vehicles)
 
 
-def _repair_route(
+@dataclass
+class _Batch:
+    """One QUBO of the plan and the trucks it was offered."""
+
+    depot_id: str
+    vehicles: List[Vehicle]
+    qubo: FleetQubo
+    seed: int
+
+
+def _next_batch(
     problem: FleetProblem,
     oracle: DistanceOracle,
-    vehicle: Vehicle,
-    stop_ids: List[str],
+    pending: List[str],
+    vehicles: List[Vehicle],
     *,
-    sequence_budget_s: float,
-) -> Tuple[Route, List[str]]:
-    """Sequence a stop set and shed stops until the route is feasible."""
-    dropped: List[str] = []
-    remaining = list(stop_ids)
+    max_vars: int,
+    clusters_per_vehicle: int,
+    seed: int,
+    depot_id: str,
+) -> Tuple[List[str], Optional[FleetQubo]]:
+    """The next stops of a depot and their QUBO for these trucks; no QUBO where none can be built."""
+    # The encoding spends one binary per vehicle on the "truck is open"
+    # indicator, so only `max_vars - n_v` is left for the assignment block.
+    # Dividing by n_v alone overshoots by a cluster and the batch is then
+    # rejected outright by build_cluster_qubo.
+    n_v = len(vehicles)
+    width = max(1, (max_vars - n_v) // n_v)
 
-    while remaining:
-        seq = sequence_stops(
-            problem, oracle, vehicle, remaining, time_budget_s=sequence_budget_s
+    # Size the batch so its demand roughly fills the trucks offered.
+    demand_budget = sum(v.capacity for v in vehicles) * TARGET_FILL
+    stops: List[str] = []
+    running = 0.0
+    for sid in pending:
+        demand = problem.stop(sid).demand
+        if stops and running + demand > demand_budget:
+            break
+        stops.append(sid)
+        running += demand
+
+    try:
+        return stops, build_cluster_qubo(
+            problem,
+            oracle,
+            stops,
+            vehicles,
+            n_clusters=min(width, max(1, n_v * clusters_per_vehicle), len(stops)),
+            max_vars=max_vars,
+            seed=seed,
         )
-        route = evaluate_route(problem, oracle, vehicle, seq)
-        if route.feasible:
-            return route, dropped
-
-        # Distance-optimal ordering can violate time windows. Try the
-        # classic earliest-deadline-first ordering before shedding work.
-        edf = sorted(
-            remaining,
-            key=lambda sid: (problem.stop(sid).tw_end, problem.stop(sid).tw_start),
-        )
-        edf_route = evaluate_route(problem, oracle, vehicle, edf)
-        if edf_route.feasible:
-            return edf_route, dropped
-
-        # Shed the stop contributing the most detour; the classical
-        # insertion sweep gets a chance to re-home it afterwards.
-        worst = max(route.visits, key=lambda v: v.leg_km + v.late_min)
-        remaining = [s for s in remaining if s != worst.stop_id]
-        dropped.append(worst.stop_id)
-
-    return Route(vehicle_id=vehicle.id, depot_id=vehicle.depot_id), dropped
+    except ValueError as exc:
+        logger.warning("[fleet-quantum] batch skipped at depot=%s: %s", depot_id, exc)
+        return stops, None
 
 
-def _serve_with_spare_vehicles(
+def _fingerprint(batch: "_Batch") -> str:
+    """The same text for the same trucks, groups of stops and coefficients."""
+    digest = hashlib.sha256(repr((batch.qubo.vehicle_ids, [c.stop_ids for c in batch.qubo.clusters], float(batch.qubo.const))).encode())
+    for block in (batch.qubo.q, batch.qubo.Q):
+        digest.update(np.asarray(block, float).tobytes())
+    return digest.hexdigest()[:16]
+
+
+_Queues = Dict[str, Tuple[List[str], List[Vehicle]]]
+
+
+def _queues(
+    problem: FleetProblem, oracle: DistanceOracle, stop_ids: Optional[Sequence[str]], vehicles: Optional[Sequence[Vehicle]]
+) -> Tuple[_Queues, List[str]]:
+    """Open stops and free trucks of each depot, and the stops no depot with a truck can take."""
+    by_depot, homeless = assign_stops_to_depots(problem, oracle, stop_ids)
+    trucks: Dict[str, List[Vehicle]] = {}
+    for vehicle in vehicles if vehicles is not None else problem.usable_vehicles:
+        trucks.setdefault(vehicle.depot_id, []).append(vehicle)
+    queues: _Queues = {}
+    for depot_id, stops in by_depot.items():
+        if stops and trucks.get(depot_id):
+            queues[depot_id] = (list(stops), sorted(trucks[depot_id], key=lambda v: (-v.capacity, v.id)))
+        else:
+            homeless.extend(stops)
+    return queues, homeless
+
+
+def _plan_round(
     problem: FleetProblem,
     oracle: DistanceOracle,
-    spare: Sequence[Vehicle],
-    stop_ids: Sequence[str],
+    queues: _Queues,
+    group: Sequence[str],
     *,
-    sequence_budget_s: float,
-) -> Tuple[List[str], List[Route]]:
-    """Open new routes on unused trucks for stops no batch could place."""
-    pending = list(stop_ids)
-    extra: List[Route] = []
-    available = list(spare)
-
-    while pending and available:
-        vehicle = available.pop(0)
-        depot = problem.depot(vehicle.depot_id)
-        if not depot.open:
-            continue
-        # Fill the truck with the nearest pending stops it can legally carry.
-        ranked = sorted(pending, key=lambda sid: oracle.km(depot.id, sid))
-        chosen: List[str] = []
-        load = 0.0
-        for sid in ranked:
-            demand = problem.stop(sid).demand
-            if load + demand > vehicle.capacity:
+    every_batch: bool,
+    max_vars: int,
+    vehicles_per_batch: int,
+    clusters_per_vehicle: int,
+    seed: int,
+) -> Tuple[List[_Batch], List[str]]:
+    """The next batch of these depots, or all of them, and the stops no QUBO could be built for."""
+    planned: List[_Batch] = []
+    skipped: List[str] = []
+    for depot_id in group:
+        pending, free = queues[depot_id]
+        while pending and free and (every_batch or not planned):
+            offered = free[: max(1, vehicles_per_batch)]
+            batch_seed = seed + len(planned)
+            stops, qubo = _next_batch(
+                problem, oracle, pending, offered,
+                max_vars=max_vars, clusters_per_vehicle=clusters_per_vehicle,
+                seed=batch_seed, depot_id=depot_id,
+            )
+            pending = pending[len(stops):]
+            if qubo is None:
+                skipped.extend(stops)
                 continue
-            chosen.append(sid)
-            load += demand
-        if not chosen:
-            continue
+            planned.append(_Batch(depot_id, offered, qubo, batch_seed))
+            free = free[len(offered):]
+        queues[depot_id] = (pending, free)
+    return planned, skipped
 
-        route, dropped = _repair_route(
-            problem, oracle, vehicle, chosen, sequence_budget_s=sequence_budget_s
-        )
-        placed = set(route.stop_ids)
-        if not placed:
-            continue
-        extra.append(route)
-        pending = [sid for sid in pending if sid not in placed]
-        _ = dropped  # dropped stops stay in ``pending`` for the next truck
 
-    return pending, extra
+def device_circuits(problem: FleetProblem, *, oracle: DistanceOracle, platform: Optional[str],
+                    config: Optional[Dict[str, Any]] = None) -> List[int]:
+    """Qubits of every circuit a run of this plan measures on a gate device; nothing is sampled."""
+    cfg = dict(config or {})
+    max_vars, vehicles_per_batch = _gate_batch_geometry(
+        int(cfg.get("max_qubo_vars", MAX_QUBO_VARS)), int(cfg.get("vehicles_per_batch", DEFAULT_VEHICLES_PER_BATCH)),
+        "real", platform,
+    )
+    queues, _ = _queues(problem, oracle, None, None)
+    planned, _ = _plan_round(
+        problem, oracle, queues, list(queues), every_batch=True, max_vars=max_vars, vehicles_per_batch=vehicles_per_batch,
+        clusters_per_vehicle=int(cfg.get("clusters_per_vehicle", DEFAULT_CLUSTERS_PER_VEHICLE)), seed=int(cfg.get("seed", 42)),
+    )
+    return [batch.qubo.n_vars for batch in planned]
 
 
 def solve_quantum(
@@ -177,10 +237,17 @@ def solve_quantum(
     sequence_budget_s: float = 1.0,
     classical_polish: bool = True,
     polish_budget_s: float = 5.0,
+    words: Optional[int] = None,
+    words_seed: int = 0,
 ) -> Tuple[List[Route], List[str], Dict[str, Any]]:
     """Solve the fleet problem with a QUBO assignment layer.
 
-    Returns ``(routes, unassigned_stop_ids, diagnostics)`` — the same
+    ``words``: the control. Each QUBO is answered by the best of that many
+    random words in place of the sampler. ``seed`` still groups the stops, so
+    the control gets the QUBOs of the run for as long as both leave the same
+    stops and trucks over; ``words_seed`` draws the words.
+
+    Returns ``(routes, unassigned_stop_ids, diagnostics)`` - the same
     triple as :func:`core.optimizers.fleet.classical_solver.solve_classical`
     so the service layer can treat every method uniformly.
     """
@@ -188,137 +255,122 @@ def solve_quantum(
     options = dict(sampler_options or {})
     if backend == "gate":
         max_vars, vehicles_per_batch = _gate_batch_geometry(
-            max_vars, vehicles_per_batch, execution_mode
+            max_vars, vehicles_per_batch, execution_mode, platform
         )
-    pool = list(vehicles) if vehicles is not None else problem.usable_vehicles
-    by_depot, unassigned = assign_stops_to_depots(problem, oracle, stop_ids)
-
-    vehicles_by_depot: Dict[str, List[Vehicle]] = {}
-    for vehicle in pool:
-        vehicles_by_depot.setdefault(vehicle.depot_id, []).append(vehicle)
-    for bucket in vehicles_by_depot.values():
-        bucket.sort(key=lambda v: (-v.capacity, v.id))
+    problem = with_vehicles(problem, vehicles)
+    pool = problem.usable_vehicles
 
     routes: List[Route] = []
     batches: List[Dict[str, Any]] = []
     energy_trace: List[float] = []
     total_binaries = 0
     backend_names: List[str] = []
-    # One vendor job per batch, so these accumulate rather than overwrite.
     vendor_runs: List[Dict[str, Any]] = []
+    groups = groups_on_one_truck = 0
+    device_cost: Optional[Dict[str, Any]] = None
     fallback_reasons: List[str] = []
 
-    for depot_id, depot_stops in by_depot.items():
-        depot_vehicles = list(vehicles_by_depot.get(depot_id, []))
-        if not depot_stops:
-            continue
-        if not depot_vehicles:
-            unassigned.extend(depot_stops)
-            continue
+    # Open stops and free trucks of each depot.
+    queues, homeless = _queues(problem, oracle, stop_ids, vehicles)
+    unassigned = list(homeless)
 
-        pending = list(depot_stops)
-        while pending and depot_vehicles:
-            batch_vehicles = depot_vehicles[: max(1, vehicles_per_batch)]
-            # The encoding spends one binary per vehicle on the "truck is
-            # open" indicator, so only `max_vars - n_v` is left for the
-            # assignment block. Dividing by n_v alone overshoots by a cluster
-            # and the batch is then rejected outright by build_cluster_qubo.
-            n_v = len(batch_vehicles)
-            width = max(1, (max_vars - n_v) // n_v)
-            capacity = sum(v.capacity for v in batch_vehicles)
-
-            # Size the batch so its demand roughly fills the trucks offered.
-            demand_budget = capacity * TARGET_FILL
-            batch_stops: List[str] = []
-            running = 0.0
-            for sid in pending:
-                demand = problem.stop(sid).demand
-                if batch_stops and running + demand > demand_budget:
-                    break
-                batch_stops.append(sid)
-                running += demand
-            if not batch_stops:
-                batch_stops = pending[:1]
-
-            n_clusters = min(
-                width,
-                max(1, len(batch_vehicles) * clusters_per_vehicle),
-                len(batch_stops),
+    # On a gate device every batch of the plan is prepared first and all circuits travel in one
+    # submit: one wait in the queue and one task fee. Elsewhere the batches run one after another.
+    one_submit = backend == "gate" and (execution_mode or "").strip().lower() == "real"
+    for group in ([list(queues)] if one_submit else [[depot_id] for depot_id in queues]):
+        while True:
+            planned, skipped = _plan_round(
+                problem, oracle, queues, group, every_batch=one_submit,
+                max_vars=max_vars, vehicles_per_batch=vehicles_per_batch,
+                clusters_per_vehicle=clusters_per_vehicle, seed=seed + len(batches),
             )
+            unassigned.extend(skipped)
+            if not planned:
+                break
 
-            try:
-                qubo = build_cluster_qubo(
-                    problem,
-                    oracle,
-                    batch_stops,
-                    batch_vehicles,
-                    n_clusters=n_clusters,
-                    max_vars=max_vars,
-                    seed=seed + len(batches),
+            if words is not None:
+                outcomes = [random_words(batch.qubo, words=words, seed=words_seed + len(batches) + k) for k, batch in enumerate(planned)]
+            elif one_submit:
+                outcomes = sample_gate_batches(
+                    [batch.qubo for batch in planned],
+                    platform=platform,
+                    execution_mode=execution_mode,
+                    seeds=[batch.seed for batch in planned],
+                    **{k: options[k] for k in ("shots", "reps", "max_cost_usd") if k in options},
                 )
-            except ValueError as exc:
-                logger.warning(
-                    "[fleet-quantum] batch skipped at depot=%s: %s", depot_id, exc
+            else:
+                outcomes = [
+                    sample_qubo(
+                        batch.qubo,
+                        backend=backend,
+                        platform=platform,
+                        execution_mode=execution_mode,
+                        seed=batch.seed,
+                        **options,
+                    )
+                    for batch in planned
+                ]
+
+            for position, (batch, outcome) in enumerate(zip(planned, outcomes)):
+                total_binaries += batch.qubo.n_vars
+                backend_names.append(outcome.backend_name)
+                if position == 0:  # the circuits of a round share one submit
+                    vendor_runs.extend(outcome.extra.get("vendor_runs") or [])
+                    device_cost = outcome.extra.get("device_cost") or device_cost
+                if outcome.fallback_reason:
+                    fallback_reasons.append(outcome.fallback_reason)
+                energy_trace.extend(outcome.energy_trace)
+
+                trucks_of = [
+                    sum(int(outcome.bits[batch.qubo.index[(c, v)]]) for v in range(len(batch.qubo.vehicle_ids)))
+                    for c in range(len(batch.qubo.clusters))
+                ]
+                groups += len(trucks_of)
+                groups_on_one_truck += trucks_of.count(1)
+                assignment, cluster_misses = batch.qubo.decode(outcome.bits)
+                unassigned.extend(cluster_misses)
+
+                used_vehicle_ids = set()
+                for vehicle in batch.vehicles:
+                    assigned = assignment.get(vehicle.id, [])
+                    if not assigned:
+                        continue
+                    route, dropped = _repair_route(
+                        problem,
+                        oracle,
+                        vehicle,
+                        assigned,
+                        sequence_budget_s=sequence_budget_s,
+                    )
+                    unassigned.extend(dropped)
+                    if not route.is_empty:
+                        routes.append(route)
+                        used_vehicle_ids.add(vehicle.id)
+
+                batches.append(
+                    {
+                        "depot_id": batch.depot_id,
+                        "clusters": len(batch.qubo.clusters),
+                        "vehicles": len(batch.vehicles),
+                        "binaries": batch.qubo.n_vars,
+                        "fingerprint": _fingerprint(batch),
+                        "energy": round(float(outcome.energy), 4),
+                        "backend": outcome.backend_name,
+                        "reads": outcome.reads,
+                        "elapsed_ms": outcome.elapsed_ms,
+                        **{k: outcome.extra[k] for k in ("sweeps", "restarts", "shots", "reps", "optimizer_iterations") if k in outcome.extra},
+                    }
                 )
-                unassigned.extend(batch_stops)
-                pending = pending[len(batch_stops) :]
-                continue
 
-            outcome = sample_qubo(
-                qubo,
-                backend=backend,
-                platform=platform,
-                execution_mode=execution_mode,
-                seed=seed + len(batches),
-                **options,
-            )
-            total_binaries += qubo.n_vars
-            backend_names.append(outcome.backend_name)
-            vendor_runs.extend(outcome.extra.get("vendor_runs") or [])
-            if outcome.fallback_reason:
-                fallback_reasons.append(outcome.fallback_reason)
-            energy_trace.extend(outcome.energy_trace)
+                # A truck the batch left empty is free again.
+                pending, free = queues[batch.depot_id]
+                free = [v for v in batch.vehicles if v.id not in used_vehicle_ids] + free
+                queues[batch.depot_id] = (pending, sorted(free, key=lambda v: (-v.capacity, v.id)))
+            if one_submit:
+                break
 
-            assignment, cluster_misses = qubo.decode(outcome.bits)
-            unassigned.extend(cluster_misses)
-
-            used_vehicle_ids: List[str] = []
-            for vehicle in batch_vehicles:
-                assigned = assignment.get(vehicle.id, [])
-                if not assigned:
-                    continue
-                route, dropped = _repair_route(
-                    problem,
-                    oracle,
-                    vehicle,
-                    assigned,
-                    sequence_budget_s=sequence_budget_s,
-                )
-                unassigned.extend(dropped)
-                if not route.is_empty:
-                    routes.append(route)
-                    used_vehicle_ids.append(vehicle.id)
-
-            batches.append(
-                {
-                    "depot_id": depot_id,
-                    "clusters": len(qubo.clusters),
-                    "vehicles": len(batch_vehicles),
-                    "binaries": qubo.n_vars,
-                    "energy": round(float(outcome.energy), 4),
-                    "backend": outcome.backend_name,
-                    "reads": outcome.reads,
-                    "elapsed_ms": outcome.elapsed_ms,
-                }
-            )
-
-            pending = pending[len(batch_stops) :]
-            depot_vehicles = [
-                v for v in depot_vehicles if v.id not in set(used_vehicle_ids)
-            ]
-
-        if pending:
-            unassigned.extend(pending)
+        for depot_id in group:
+            unassigned.extend(queues[depot_id][0])
 
     deadline = time.monotonic() + 5.0
     unassigned, inserted = _insert_unassigned(
@@ -340,6 +392,8 @@ def solve_quantum(
         )
         routes.extend(extra)
         spare_routes = len(extra)
+
+    repaired_objective = solution_objective([r for r in routes if not r.is_empty and r.feasible], unassigned)
 
     # Hybrid polish: production annealing pipelines always hand the device
     # output to a classical refiner. Reported in diagnostics so the UI can
@@ -385,8 +439,10 @@ def solve_quantum(
         "energy_trace": [round(float(e), 6) for e in energy_trace[:400]],
         "backends": sorted(set(backend_names)),
         "vendor_runs": vendor_runs,
+        "device_cost": device_cost,
         "fallbacks": sorted(set(fallback_reasons)),
         "late_insertions": inserted,
+        "stages": {"groups": groups, "groups_on_one_truck": groups_on_one_truck, "repaired_objective": round(repaired_objective, 3)},
         "elapsed_s": round(time.monotonic() - started, 3),
     }
     return [r for r in routes if not r.is_empty], unassigned, diagnostics

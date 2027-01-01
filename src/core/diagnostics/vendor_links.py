@@ -1,4 +1,4 @@
-"""F24 — Vendor portal deep-link URL templates and artifact builders.
+"""F24 - Vendor portal deep-link URL templates and artifact builders.
 
 Each quantum vendor (IBM Runtime, IonQ Cloud, D-Wave Leap, AWS Braket,
 Google Quantum Engine) exposes a cloud console where users can inspect
@@ -92,13 +92,13 @@ def vendor_link_artifact(
 ) -> Dict[str, Any]:
     """Build a single artifact dict suitable for ``attach_diagnostics_step``.
 
-    The returned dict carries ``format="link"`` — the frontend
+    The returned dict carries ``format="link"`` - the frontend
     ``StepArtifact`` component routes this to its ``LinkBlock`` renderer
     instead of trying to render a Chart.js spec.
     """
     url = build_portal_url(vendor, job_id, region=region, project=project)
     label = VENDOR_LABELS.get((vendor or "").lower(), vendor)
-    title = f"{label} — {title_suffix}" if title_suffix else f"{label} job"
+    title = f"{label} - {title_suffix}" if title_suffix else f"{label} job"
     name_prefix = (vendor or "vendor").lower()
     name_stage = (
         "".join(c for c in str(title_suffix).lower() if c.isalnum() or c in "._-")
@@ -157,7 +157,7 @@ def vendor_link_artifacts_from_runs(
                 project=run.get("project"),
                 title_suffix=run.get("stage"),
             ))
-        except Exception:  # noqa: BLE001 — best-effort, never break the run  # nosec B112 - auto-applied by hardening agent; reviewer must verify before merging
+        except Exception:  # noqa: BLE001 - best-effort, never break the run  # nosec B112 - auto-applied by hardening agent; reviewer must verify before merging
             continue
     return out
 

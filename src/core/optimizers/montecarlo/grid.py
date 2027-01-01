@@ -7,9 +7,10 @@ sources separately:
 
 * **Discretization bias** - deterministic, caused by binning a continuous
   log-normal into ``2**n_qubits`` buckets. It does not shrink with more
-  shots or deeper Grover powers, only with more qubits. It is computed
+  shots or deeper Grover powers, only with another grid. It is computed
   exactly here, so the product can state it rather than let it masquerade
-  as estimator noise.
+  as estimator noise. More qubits need not lower it at every step: the bins
+  move against the strike, so a wider register can be a little worse.
 * **Estimation error** - statistical, from finite sampling. This is the
   part amplitude estimation actually accelerates.
 """
@@ -18,10 +19,20 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any, Dict
+from typing import Any, Dict, Iterable, Optional
 
 import numpy as np
 from scipy.stats import norm
+
+#: Widest price register on the simulator: 64 bins. The state vector and the
+#: circuit depth both grow with it.
+MAX_QUBITS_SIMULATOR = 6
+#: Real devices have no statevector to prepare, so the simulator ceiling does
+#: not apply. This is a cost cap, not a size at which a device was shown to
+#: work: on ibm_marrakesh (November 2026) the 5-qubit price register kept 58%
+#: of its signal after state preparation on qubits screened in the session and
+#: 18% as placed by the transpiler (paper, hardware round 2B).
+MAX_QUBITS_REAL = 12
 
 #: Grid half-width in standard deviations of the log-return. +/-5 sigma
 #: leaves <6e-7 of the probability mass untruncated, which is an order of
@@ -88,10 +99,35 @@ def build_price_grid(
     )
 
 
-def describe_grid(grid: PriceGrid, reference_price: float) -> Dict[str, Any]:
+def grid_biases(option: Dict[str, Any], reference_price: float, widths: Iterable[int]) -> Dict[int, float]:
+    """The exact bias of every grid on offer, by its number of qubits."""
+    return {n: round(build_price_grid(**option, n_qubits=n).exact_discretized_price - reference_price, 6) for n in widths}
+
+
+def grid_advice(grid_info: Dict[str, Any], std_error: Optional[float]) -> Optional[str]:
+    """What to do when the grid, not the estimator, limits the answer; ``None`` when it does not."""
+    bias = float(grid_info.get("discretization_bias") or 0.0)
+    if not std_error or abs(bias) <= std_error:
+        return None
+    text = (
+        f"The bias of the price grid ({bias:+.4f}) is larger than the statistical error ({std_error:.4f}). More shots or "
+        "deeper amplification do not bring the estimate closer to the exact price, only another grid does."
+    )
+    offered = {int(n): float(b) for n, b in (grid_info.get("bias_by_qubits") or {}).items()}
+    if not offered:
+        return text
+    better = {n: b for n, b in offered.items() if abs(b) < abs(bias)}
+    if not better:
+        return f"{text} None of the grids on offer ({min(offered)} to {max(offered)} qubits) has a smaller bias."
+    fine = min((n for n, b in better.items() if abs(b) <= std_error), default=min(better, key=lambda n: abs(better[n])))
+    return f"{text} With {fine} qubits the bias is {better[fine]:+.4f}."
+
+
+def describe_grid(grid: PriceGrid, reference_price: float, biases: Optional[Dict[int, float]] = None) -> Dict[str, Any]:
     """Quantify how much accuracy the chosen qubit count costs."""
     bias = grid.exact_discretized_price - reference_price
     return {
+        **({"bias_by_qubits": {str(n): b for n, b in biases.items()}} if biases else {}),
         "n_qubits": grid.n_qubits,
         "n_bins": grid.n_bins,
         "grid_sigma_width": GRID_SIGMA_WIDTH,
@@ -102,6 +138,7 @@ def describe_grid(grid: PriceGrid, reference_price: float) -> Dict[str, Any]:
         ),
         "note": (
             "Discretization bias is fixed by the qubit count. No number of "
-            "shots or Grover iterations can reduce it; only more qubits can."
+            "shots or Grover iterations can reduce it; only another grid can. "
+            "It falls with more qubits overall, but not at every step."
         ),
     }

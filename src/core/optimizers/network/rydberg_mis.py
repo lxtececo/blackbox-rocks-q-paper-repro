@@ -16,11 +16,13 @@ Braket. Every result is scored against the exact MIS.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import time
 from collections import Counter
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.optimizers.network.models import CandidateSite
@@ -32,10 +34,12 @@ C6 = 5.42e-24
 #: Aquila device limits (Braket device capabilities, 2024-2026).
 OMEGA_MAX = 1.58e7          # rad/s
 DELTA_MAX = 1.25e8          # rad/s
-MAX_DURATION_S = 4.0e-6
+MAX_DURATION_S = 4.0e-6     # the platform's sweep; on 30 December 2026 the device lists programs of up to 20 us
 FIELD_WIDTH_M = 75e-6
 FIELD_HEIGHT_M = 76e-6
 MIN_ATOM_SPACING_M = 4.0e-6
+#: Aquila holds atoms in rows: two rows are at least this far apart (capabilities read 30 December 2026).
+MIN_ROW_SPACING_M = 4.0e-6
 POSITION_RESOLUTION_M = 1e-7
 #: Weakest final detuning we accept: below it the 4 µs sweep is not adiabatic.
 DELTA_END_MIN = 2.5e6
@@ -116,6 +120,10 @@ class Embedding:
     delta_max: float
     ambiguous_pairs: List[Dict[str, Any]] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    #: set by fit_to_rows: the turn of the layout, the largest move of an atom, the gap around the cutoff
+    rotation_deg: float = 0.0
+    largest_move_m: float = 0.0
+    margin: Optional[float] = None
 
 
 def _project(sites: Sequence[CandidateSite]) -> List[Tuple[float, float]]:
@@ -215,8 +223,8 @@ def embed(graph: ConflictGraph, min_spacing_km: float, *, max_atoms: int) -> Emb
     this rule and Ω = Δ_end / 2.
 
     The interaction is a soft 1/r⁶, so the cutoff is placed at the geometric
-    mean of the longest conflicting and shortest non-conflicting distance — the
-    widest gap available — and pairs close to it are reported as ambiguous.
+    mean of the longest conflicting and shortest non-conflicting distance - the
+    widest gap available - and pairs close to it are reported as ambiguous.
     """
     n = graph.n
     if n > max_atoms:
@@ -293,6 +301,92 @@ def embed(graph: ConflictGraph, min_spacing_km: float, *, max_atoms: int) -> Emb
     )
 
 
+def _rows(ys: Sequence[float], gap: float) -> Tuple[float, List[float]]:
+    """Rows at least ``gap`` apart, one for each y value, with the largest move as small as it can be."""
+    order = sorted(range(len(ys)), key=lambda k: ys[k])
+    y = [ys[k] for k in order]
+    n = len(y)
+
+    def place(delta: float) -> Optional[List[float]]:
+        lowest, back = [-math.inf] + [math.inf] * n, [0] * (n + 1)   # lowest row of the group that ends at j
+        for j in range(1, n + 1):
+            for i in range(1, j + 1):
+                if lowest[i - 1] == math.inf:
+                    continue
+                row = max(y[j - 1] - delta, lowest[i - 1] + gap)
+                if row <= y[i - 1] + delta and row < lowest[j]:
+                    lowest[j], back[j] = row, i - 1
+        if lowest[n] == math.inf:
+            return None
+        rows, j = [0.0] * n, n
+        while j > 0:
+            for k in range(back[j], j):
+                rows[k] = lowest[j]
+            j = back[j]
+        return rows
+
+    low, high = 0.0, max(y[-1] - y[0], 0.0)
+    for _ in range(50):
+        mid = (low + high) / 2.0
+        low, high = (low, mid) if place(mid) is not None else (mid, high)
+    placed = place(high) or [(y[0] + y[-1]) / 2.0] * n
+    out = [0.0] * n
+    for k, row in zip(order, placed):
+        out[k] = row
+    return high, out
+
+
+def fit_to_rows(embedding: Embedding, graph: ConflictGraph, *, angle_step_deg: float = 0.5) -> Embedding:
+    """The layout for a device that holds its atoms in rows: turned, each atom moved along y to a row.
+
+    A turn counts only if every pair stays 4 um apart and the pairs inside the cutoff are exactly the
+    conflicts; the turn with the widest gap around the cutoff is taken, the smallest of equals.
+    """
+    n, cutoff, res = graph.n, embedding.blockade_radius_m, POSITION_RESOLUTION_M
+    edges = set(graph.edges)
+    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    cx = sum(x for x, _ in embedding.positions_m) / n
+    cy = sum(y for _, y in embedding.positions_m) / n
+    best: Optional[Tuple[float, float, float, List[Tuple[float, float]]]] = None
+    for step in range(int(round(180.0 / angle_step_deg))):
+        angle = step * angle_step_deg
+        c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        turned = [((x - cx) * c - (y - cy) * s, (x - cx) * s + (y - cy) * c) for x, y in embedding.positions_m]
+        _, rows = _rows([y for _, y in turned], MIN_ROW_SPACING_M)
+        snapped: Dict[float, float] = {}
+        for row in sorted(set(rows)):                         # rows on the position grid, still a full gap apart
+            on_grid = round(row / res) * res
+            snapped[row] = on_grid if not snapped else max(on_grid, max(snapped.values()) + MIN_ROW_SPACING_M)
+        xs = [round(x / res) * res for x, _ in turned]
+        ys = [snapped[row] for row in rows]
+        fitted = [(round((x - min(xs)) / res) * res, round((y - min(ys)) / res) * res) for x, y in zip(xs, ys)]
+        dist = {pair: math.dist(fitted[pair[0]], fitted[pair[1]]) for pair in pairs}
+        if min(dist.values()) < MIN_ATOM_SPACING_M - 1e-12:
+            continue
+        if {pair for pair in pairs if dist[pair] < cutoff} != edges:
+            continue
+        if max(x for x, _ in fitted) > FIELD_WIDTH_M or max(y for _, y in fitted) > FIELD_HEIGHT_M:
+            continue
+        inside = max((dist[pair] for pair in edges), default=0.0)
+        outside = min((dist[pair] for pair in pairs if pair not in edges), default=math.inf)
+        margin = min(cutoff / inside if inside else math.inf, outside / cutoff)
+        move = max(abs(new - old) for (_, old), new in zip(turned, [snapped[row] for row in rows]))
+        if best is None or margin > best[0] + 1e-12:
+            best = (margin, angle, move, fitted)
+    if best is None:
+        raise EmbeddingError(
+            "the device holds its atoms in rows at least 4 um apart, and no turn of this layout fits such "
+            "rows without changing which sites conflict. Drop a site or change the minimum spacing."
+        )
+    margin, angle, move, fitted = best
+    return Embedding(
+        positions_m=fitted, scale_um_per_km=embedding.scale_um_per_km, threshold_km=embedding.threshold_km,
+        blockade_radius_m=cutoff, omega_max=embedding.omega_max, delta_max=embedding.delta_max,
+        ambiguous_pairs=embedding.ambiguous_pairs, warnings=embedding.warnings,
+        rotation_deg=angle, largest_move_m=move, margin=None if math.isinf(margin) else margin,
+    )
+
+
 def build_program(embedding: Embedding, duration_s: float = MAX_DURATION_S):
     """Adiabatic MIS sweep: Ω ramps up and down, Δ sweeps negative to positive."""
     from braket.ahs.analog_hamiltonian_simulation import AnalogHamiltonianSimulation
@@ -318,6 +412,85 @@ def build_program(embedding: Embedding, duration_s: float = MAX_DURATION_S):
     phase = series([(0.0, 0.0), (duration_s, 0.0)])
     drive = DrivingField(amplitude=amplitude, phase=phase, detuning=detuning)
     return AnalogHamiltonianSimulation(register=register, hamiltonian=drive)
+
+
+def device_program(program, capabilities: Dict[str, Any]):
+    """The program rounded to the resolutions in a device's capabilities, as the software kit rounds it."""
+    from braket.ahs.analog_hamiltonian_simulation import AnalogHamiltonianSimulation
+    from braket.ahs.discretization_types import DiscretizationProperties
+    from braket.device_schema.quera.quera_ahs_paradigm_properties_v1 import Lattice, Rydberg
+
+    paradigm = capabilities["paradigm"]
+    lattice, rydberg = Lattice.parse_obj(paradigm["lattice"]), Rydberg.parse_obj(paradigm["rydberg"])
+    resolutions = DiscretizationProperties(lattice, rydberg)
+    return AnalogHamiltonianSimulation(
+        register=program.register.discretize(resolutions), hamiltonian=program.hamiltonian.discretize(resolutions)
+    )
+
+
+def device_violations(program, capabilities: Dict[str, Any]) -> List[str]:
+    """What a rounded program breaks of the limits in a device's capabilities; an empty list if nothing."""
+
+    def exact(value: Any) -> Decimal:
+        return Decimal(str(value))
+
+    def off_grid(value: Decimal, step: Any) -> bool:
+        return value % exact(step) != 0
+
+    paradigm = capabilities["paradigm"]
+    area, geometry = paradigm["lattice"]["area"], paradigm["lattice"]["geometry"]
+    drive = paradigm["rydberg"]["rydbergGlobal"]
+    sent = json.loads(program.to_ir().json())
+    register = sent["setup"]["ahs_register"]
+    sites = [(exact(x), exact(y)) for x, y in register["sites"]]
+    broken: List[str] = []
+    if len(sites) > geometry["numberSitesMax"]:
+        broken.append(f"{len(sites)} sites, the device holds {geometry['numberSitesMax']}")
+    if sum(register["filling"]) > paradigm["qubitCount"]:
+        broken.append(f"{sum(register['filling'])} atoms, the device loads {paradigm['qubitCount']}")
+    if any(not (0 <= x <= exact(area["width"]) and 0 <= y <= exact(area["height"])) for x, y in sites):
+        broken.append("a site outside the area of the device")
+    if any(off_grid(v, geometry["positionResolution"]) for site in sites for v in site):
+        broken.append("a site off the position grid")
+    closest = exact(geometry["spacingRadialMin"]) ** 2
+    if any((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 < closest for i, a in enumerate(sites) for b in sites[i + 1:]):
+        broken.append("two sites closer than the device allows")
+    rows = sorted({y for _, y in sites})
+    if any(b - a < exact(geometry["spacingVerticalMin"]) for a, b in zip(rows, rows[1:])):
+        broken.append("two rows closer than the device allows")
+
+    fields = sent["hamiltonian"]["drivingFields"]
+    if len(fields) != 1 or sent["hamiltonian"].get("localDetuning"):
+        return broken + ["the check covers one drive for all atoms and no local detuning"]
+    ends = set()
+    for name, span, step, slew in (
+        ("amplitude", drive["rabiFrequencyRange"], drive["rabiFrequencyResolution"], drive["rabiFrequencySlewRateMax"]),
+        ("detuning", drive["detuningRange"], drive["detuningResolution"], drive["detuningSlewRateMax"]),
+        ("phase", drive["phaseRange"], drive["phaseResolution"], None),
+    ):
+        series = fields[0][name]["time_series"]
+        times, values = [exact(t) for t in series["times"]], [exact(v) for v in series["values"]]
+        gaps = [b - a for a, b in zip(times, times[1:])]
+        ends.add(times[-1])
+        if times[0] != 0 or any(gap < exact(drive["timeDeltaMin"]) for gap in gaps):
+            broken.append(f"{name}: the times do not start at zero or are closer than the device allows")
+        if any(off_grid(t, drive["timeResolution"]) for t in times):
+            broken.append(f"{name}: a time off the time grid")
+        if times[-1] > exact(drive["timeMax"]):
+            broken.append(f"{name}: longer than the device allows")
+        if any(not exact(span[0]) <= v <= exact(span[1]) for v in values):
+            broken.append(f"{name}: a value outside its range")
+        if any(off_grid(v, step) for v in values):
+            broken.append(f"{name}: a value off its grid")
+        if slew is not None and any(
+            gap > 0 and abs(b - a) / gap > exact(slew) for gap, a, b in zip(gaps, values, values[1:])
+        ):
+            broken.append(f"{name}: changes faster than the device allows")
+        if name == "amplitude" and (values[0] != 0 or values[-1] != 0):
+            broken.append("amplitude: does not start and end at zero")
+    if len(ends) != 1:
+        broken.append("the three series of the drive end at different times")
+    return broken
 
 
 def run_local(

@@ -59,6 +59,9 @@ logger = logging.getLogger(__name__)
 #: Objective-qubit measurement register name, read back from the sampler.
 _CREG = "obj"
 
+#: Deepest Grover amplification on offer. Six price qubits at power 64 take about 8 s on the simulator.
+MAX_GROVER_POWER = 64
+
 #: Deepest Grover amplification attempted on hardware. A cap on QPU time, not a
 #: measured threshold: on ibm_marrakesh (November 2026, qubits screened in the
 #: session) half the signal of a 3-qubit register was left after six iterates,
@@ -173,6 +176,7 @@ def _run_sampler(
     *,
     platform: Optional[str] = None,
     execution_mode: str = "simulator",
+    max_cost_usd: Optional[float] = None,
 ):
     """Execute each circuit and return the |1> count on the objective qubit.
 
@@ -194,6 +198,7 @@ def _run_sampler(
         job_label="mlae grover schedule",
         min_qubits=circuits[0].num_qubits if circuits else 1,
         simulator="statevector",
+        max_cost_usd=max_cost_usd,
     )
     return [int(counts.get("1", 0)) for counts in run.counts], run
 
@@ -230,6 +235,17 @@ def _maximize_likelihood(
     return float(fine[int(np.argmax(_log_likelihood(fine, powers, shots, hits)))])
 
 
+def two_qubit_gates(grid: PriceGrid, power: int) -> int:
+    """CX gates of the circuit at this Grover power, before it is mapped to a device. Linear in the power."""
+    from qiskit import transpile  # noqa: PLC0415
+
+    none, one = (
+        int(transpile(circuit, basis_gates=["cx", "rz", "sx", "x"], optimization_level=1, seed_transpiler=7).count_ops().get("cx", 0))
+        for circuit in _measurement_circuits(grid, [0, 1])
+    )
+    return none + (one - none) * int(power)
+
+
 def _fisher_standard_error(theta: float, powers: Sequence[int], shots: int) -> float:
     """Standard error of the amplitude from the MLAE Fisher information.
 
@@ -243,6 +259,27 @@ def _fisher_standard_error(theta: float, powers: Sequence[int], shots: int) -> f
     return abs(math.sin(2 * theta)) / math.sqrt(information)
 
 
+def likelihood_interval(powers: Sequence[int], shots: int, hits: Sequence[int], confidence_level: float = 0.95) -> tuple:
+    """Lowest and highest amplitude the measurements allow at this confidence.
+
+    It holds every amplitude whose likelihood is close enough to the best one.
+    A local error bar fails near zero, where it shrinks to nothing: with no hit
+    at all the bound is the amplitude that would give no hit in 5% of the runs.
+    """
+    from scipy.stats import chi2
+
+    best = _maximize_likelihood(powers, shots, hits)
+    width = 1.0 / math.sqrt(sum(4.0 * shots * (2 * p + 1) ** 2 for p in powers))
+    upper = math.pi / 2 - 1e-12
+    thetas = np.unique(np.clip(np.concatenate([
+        np.linspace(1e-12, upper, 60_000), np.linspace(best - 8 * width, best + 8 * width, 4_001)]), 1e-12, upper))
+    likelihood = _log_likelihood(thetas, powers, shots, hits)
+    none, every = sum(hits) == 0, sum(hits) == shots * len(powers)
+    drop = -math.log(1.0 - confidence_level) if none or every else float(chi2.ppf(confidence_level, 1)) / 2.0
+    allowed = thetas[likelihood >= float(_log_likelihood(np.array([best]), powers, shots, hits)[0]) - drop]
+    return (0.0 if none else math.sin(allowed[0]) ** 2), (1.0 if every else math.sin(allowed[-1]) ** 2)
+
+
 def estimate_price_via_qae(
     grid: PriceGrid,
     *,
@@ -252,14 +289,13 @@ def estimate_price_via_qae(
     confidence_level: float = 0.95,
     platform: Optional[str] = None,
     execution_mode: str = "simulator",
+    max_cost_usd: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Price the option encoded in ``grid`` by MLAE.
 
     Raises ``QaeExecutionError`` if the circuit cannot be built or run;
     no classical substitute is ever returned from this function.
     """
-    from scipy.stats import norm
-
     started = time.monotonic()
     hardware = (execution_mode or "simulator").strip().lower() == "real"
     requested_power = int(max_grover_power)
@@ -279,6 +315,7 @@ def estimate_price_via_qae(
             seed,
             platform=platform,
             execution_mode=execution_mode,
+            max_cost_usd=max_cost_usd,
         )
     except QaeExecutionError:
         raise
@@ -308,9 +345,10 @@ def estimate_price_via_qae(
         )
 
     amplitude_stderr = _fisher_standard_error(theta, powers, shots_per_power)
-    z_score = float(norm.ppf(0.5 + confidence_level / 2.0))
     price = amplitude * ceiling
-    half_width = z_score * amplitude_stderr * ceiling
+    low, high = likelihood_interval(powers, shots_per_power, hits, confidence_level)
+    # Without a single payoff, or with nothing else, the local error bar vanishes although little is known.
+    one_sided = sum(hits) in (0, shots_per_power * len(powers))
 
     # Each shot at power m applies A (or its inverse) 2m+1 times; this is
     # the standard oracle-query metric for amplitude estimation, summed
@@ -322,9 +360,13 @@ def estimate_price_via_qae(
         "method": "quantum_amplitude_estimation",
         "algorithm": "maximum_likelihood_amplitude_estimation",
         "price": round(price, 6),
-        "std_error": round(amplitude_stderr * ceiling, 6),
-        "ci_low": round(price - half_width, 6),
-        "ci_high": round(price + half_width, 6),
+        "std_error": None if one_sided else round(amplitude_stderr * ceiling, 6),
+        "ci_low": round(low * ceiling, 6),
+        "ci_high": round(high * ceiling, 6),
+        "interval_note": (
+            f"No shot found a payoff, so the estimate is 0 and the interval is one-sided: the price on this grid is at most "
+            f"{high * ceiling:.4f} at {confidence_level:.0%} confidence. Use more shots or a deeper schedule."
+        ) if sum(hits) == 0 else None,
         "confidence_level": confidence_level,
         "estimated_amplitude": round(amplitude, 8),
         "num_oracle_queries": oracle_queries,

@@ -1,0 +1,503 @@
+{
+  "provenance": {
+    "commit": "2bb98500",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+  },
+  "design": "E39 - the matched-null test of hardware rounds 2A and 4 on superconducting devices of two further vendors.\n\nAnalysis plan fixed before any task of this script was sent.\nState when this text was last changed: the plan; no task had been sent.\n\nQuestion\n    Rounds 2A and 4 ran one 18-qubit QAOA circuit, bound three ways, on two IBM devices; round 12 ran it in\n    native gates on a trapped-ion device. Does the test of round 2A reject on gate-model devices of further\n    vendors, and what share of the ideal excess of constraint-satisfying samples do they keep?\n\nDevices\n    The gate-model devices that the account reaches through Amazon Braket, whose vendor is not yet in the\n    paper, that have at least 18 qubits and that were online when this plan was committed (29 December\n    2026): IQM Garnet (20 qubits) and Rigetti Cepheus-1-108Q (107 qubits listed). IQM Emerald is a second\n    device of a vendor in this list and is left out. AQT Ibex-Q1 has 12 qubits and cannot hold the circuit.\n    The founder's word of 29 December 2026: with the device of P3 offline, another device is tried. The\n    limit of 200 dollars a device stays.\n\nWhat is run. The design of rounds 2A and 4, with what another service makes necessary.\n  - Instance, circuit and bindings are e14.qaoa_problem(): the 18-qubit instance, QAOA at depth 1 on the\n    normalised Hamiltonian, one parameterised circuit bound three ways:\n      qaoa        (gamma*, beta*)   the exact-optimal angles of E10\n      null_beta   (gamma*, 0)       ideal output exactly uniform\n      null_gamma  (0, beta*)        ideal output exactly uniform\n  - Placement and routing: the procedure of E14. Qiskit, optimisation level 3 with the device's error\n    data, once per transpiler seed 0 to 7; the circuit with the fewest two-qubit gates is kept, the lowest\n    seed among equals. The error data are the figures the service lists for the device when the job is\n    planned: the fidelity of the CZ gate of every connection, and of the readout and the single-qubit gates\n    of every qubit. They are stored with the job. Two rules bound the search. A connection with no listed\n    CZ fidelity, or one below 0.90, is not used. And the circuit is placed within a region of at most 22\n    qubits: it starts with the connection of the highest listed fidelity and grows by one qubit at a time,\n    the qubit with the most connections into the region (among equals the one whose best connection into\n    the region has the highest fidelity, then the lower number). The second rule keeps the exact check\n    below feasible.\n  - Native gates, run as written. The transpiled circuit (CZ, SX, X, RZ) is written in the native gates of\n    the device and sent as a verbatim program: the provider's compiler is otherwise free to remove gates,\n    and the gates of a null cancel. Rigetti: RX(pi/2), RX(pi), RZ and CZ. IQM: CZ and the pulse\n    PRX(theta, phi); an RZ needs no pulse and is carried in the phase of the later pulses of its qubit.\n    The three bindings have the same two-qubit gates and the same pulses at the same places. They differ\n    in RZ angles (Rigetti) or in pulse phases (IQM) only.\n  - Exact check. For each binding the exact output of the native program on the measured qubits must agree\n    with the ideal distribution of the logical circuit to 1e-10 (the provider's local simulator). A\n    program that fails is not sent.\n  - Two calibration tasks of 1,000 shots, sent first. One prepares the logical qubits 0, 3, 4, 9, 13 and\n    16 in 1 and the others in 0; the other prepares the complement. Each measured qubit is prepared once in\n    0 and once in 1. They give the readout error of each measured qubit, as the two calibration circuits\n    of rounds 2A and 4 did, and they check the order of the bits. They are reported, not used to correct\n    counts. On the IQM device a qubit prepared in 0 gets two pi pulses, because a program must hold a gate\n    on every qubit it measures; its error of reading 0 includes them.\n  - Main tasks: 15 tasks of 2,000 shots, five for each binding, sent in the order qaoa, null_beta,\n    null_gamma, five times. That is 10,000 shots for each binding.\n  - Check before the main tasks. The main tasks are sent only after both calibration tasks have completed\n    and each of the 18 bits has shown its prepared value in more than half of the shots of both tasks. No\n    outcome of the experiment is in these tasks. If the check fails, the job is closed and reported as it\n    is.\n  - No error mitigation, no dynamical decoupling and no twirling: the device runs the gates as written.\n    Rounds 2A and 4 used dynamical decoupling and twirling. This is a difference between the rounds.\n  - 32,000 shots and 17 tasks a device. --plan states the cost at the listed prices. A task that fails is\n    not sent again; the test uses the shots that exist.\n\nHypothesis and test, as in rounds 2A and 4, for each device on its own\n    P(constraint-satisfying | qaoa) is greater than P(constraint-satisfying | null): one-sided Fisher exact\n    test of the constraint-satisfying samples of the qaoa binding against those of the two nulls pooled,\n    alpha = 0.01. Two devices are two tests. No joint statement is made, and the chance of at least one\n    false rejection is at most 0.02. --plan states the chance to reject for several kept shares.\n    Reading. A rejection says that the trained circuit left a signal on that device. No rejection does not\n    say that it left none: the interval of the kept share says what the data allow.\n\nReported descriptively only, whatever the outcome\n  - what E14 part A reports for each binding (constraint-satisfying samples, QUBO ground level, true\n    optimum and lowest 0.1% of states with exact 95% intervals, the approximation ratio, the noiseless\n    values), whether the two nulls differ from each other and from the uniform rate, the kept share of the\n    ideal excess with a bootstrap interval, and the counts of every task;\n  - the circuit: transpiler seed, two-qubit gates, depth, pulses, the qubits, the listed fidelities of its\n    gates and of the readout of its qubits with their products, the date of those figures, and the\n    measured readout errors;\n  - the figures of rounds 2A, 4 and 12 next to these. No test is made between devices: the rounds differ\n    in device, vendor, day, routing, shots and the suppression of errors.\n\nNo run is excluded. Every job is listed in results/e39_submission.json and in every result. Raw counts are\narchived before any analysis, and a device result is never replaced. A device that has a job of this\nexperiment gets a further one only with --again.",
+  "execution": "Garnet through Amazon Braket, verbatim native gates",
+  "circuit": {
+    "family": "prx",
+    "transpiler_seed": 7,
+    "region": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "physical": [
+      14,
+      9,
+      4,
+      13,
+      20,
+      15,
+      19,
+      18,
+      6,
+      16,
+      12,
+      17,
+      1,
+      11,
+      5,
+      10,
+      3,
+      8
+    ],
+    "qubits_used": [
+      1,
+      3,
+      4,
+      5,
+      6,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "two_qubit_gates": 153,
+    "pulses": 326,
+    "depth": 233,
+    "figures_updated": "2026-12-29T02:39:48.490001+00:00",
+    "figures_read_utc": "2026-12-29T11:03:38Z",
+    "listed": {
+      "cz_fidelity_median_of_the_circuit": 0.9909022987974356,
+      "cz_fidelity_lowest_of_the_circuit": 0.9625968032301233,
+      "p_no_two_qubit_error": 0.18681726698586273,
+      "readout_fidelity": [
+        0.9609327680193822,
+        0.9852792901794717,
+        0.9793961648306814,
+        0.9742821731047304,
+        0.99002849002849,
+        0.9390826068908261,
+        0.9436429215509468,
+        0.9556650246305418,
+        0.9895498392282959,
+        0.9286989511269805,
+        0.97740870641634,
+        0.9769419963107194,
+        0.9316776586974443,
+        0.9397873645471274,
+        0.9464322434711083,
+        0.9808826520235916,
+        0.9493709415584416,
+        0.9159663865546218
+      ],
+      "p_all_bits_read_correctly": 0.46982413861606964
+    },
+    "exact_check_largest_difference": {
+      "qaoa": 4.038653092508504e-18,
+      "null_beta": 1.0333801956502464e-19,
+      "null_gamma": 1.5077186461126546e-19,
+      "cal_pattern": 1.4997597826618576e-32,
+      "cal_complement": 1.4997597826618576e-32
+    },
+    "parameters": {
+      "gamma": 0.4146880408103094,
+      "beta": 2.7275993151100137
+    },
+    "native_archive": "e39_iqm-garnet_20261229T110340Z_native.json.gz",
+    "native_sha256": "1646ed6d4c5f35b12397468731c9811f316d9c777d264faa4e61aecb0ae3b2f7"
+  },
+  "test": {
+    "hypothesis": "P(constraint-satisfying | qaoa) > P(constraint-satisfying | pooled nulls)",
+    "method": "one-sided Fisher exact test",
+    "p": 0.0005170636152666144,
+    "alpha": 0.01,
+    "rejects": true
+  },
+  "arms": {
+    "qaoa": {
+      "shots": 10000,
+      "approx_ratio": 0.2976122124974577,
+      "approx_ratio_ci95": 0.006955357708925267,
+      "ideal_approx_ratio": 0.656790781384745,
+      "feasible": {
+        "count": 35,
+        "rate": 0.0035,
+        "ci95": [
+          0.0024390524530913376,
+          0.0048643228515713975
+        ],
+        "ideal_rate": 0.02700491672029543
+      },
+      "ground": {
+        "count": 1,
+        "rate": 0.0001,
+        "ci95": [
+          2.531777563270631e-06,
+          0.0005570369979869689
+        ],
+        "ideal_rate": 0.0006103082975804433
+      },
+      "optimum": {
+        "count": 0,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.000368819914622022
+        ],
+        "ideal_rate": 0.0005942318151439921
+      },
+      "top": {
+        "count": 43,
+        "rate": 0.0043,
+        "ci95": [
+          0.0031136268248464255,
+          0.005787748393062184
+        ],
+        "ideal_rate": 0.05182757568619212
+      }
+    },
+    "null_beta": {
+      "shots": 10000,
+      "approx_ratio": 0.20462990784936702,
+      "approx_ratio_ci95": 0.007792797684538738,
+      "ideal_approx_ratio": 1.2345542219889863e-15,
+      "feasible": {
+        "count": 19,
+        "rate": 0.0019,
+        "ci95": [
+          0.0011442996352914727,
+          0.0029655021482666985
+        ],
+        "ideal_rate": 0.0007934570312499967
+      },
+      "ground": {
+        "count": 0,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.000368819914622022
+        ],
+        "ideal_rate": 7.629394531249968e-06
+      },
+      "optimum": {
+        "count": 0,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.000368819914622022
+        ],
+        "ideal_rate": 7.6293945312499805e-06
+      },
+      "top": {
+        "count": 29,
+        "rate": 0.0029,
+        "ci95": [
+          0.001943009404540026,
+          0.0041622489970483244
+        ],
+        "ideal_rate": 0.0009994506835937463
+      }
+    },
+    "null_gamma": {
+      "shots": 10000,
+      "approx_ratio": 0.051924113631023006,
+      "approx_ratio_ci95": 0.008609744108204379,
+      "ideal_approx_ratio": 1.9204176786495342e-15,
+      "feasible": {
+        "count": 11,
+        "rate": 0.0011,
+        "ci95": [
+          0.0005492398846932506,
+          0.0019673494805419562
+        ],
+        "ideal_rate": 0.0007934570312499967
+      },
+      "ground": {
+        "count": 0,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.000368819914622022
+        ],
+        "ideal_rate": 7.629394531249966e-06
+      },
+      "optimum": {
+        "count": 0,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.000368819914622022
+        ],
+        "ideal_rate": 7.629394531249966e-06
+      },
+      "top": {
+        "count": 10,
+        "rate": 0.001,
+        "ci95": [
+          0.00047963972376422837,
+          0.0018382641342490629
+        ],
+        "ideal_rate": 0.0009994506835937459
+      }
+    }
+  },
+  "tests": {
+    "feasible_qaoa_vs_pooled_null_fisher_p": 0.0005170636152666144,
+    "pooled_null_feasible": {
+      "count": 30,
+      "shots": 20000,
+      "rate": 0.0015,
+      "ci95": [
+        0.0010122654354205113,
+        0.0021406565043517846
+      ],
+      "p_vs_uniform": 0.001436124574877708
+    },
+    "nulls_differ_fisher_p": 0.20014992986999713,
+    "retained_fraction_of_feasible_excess": {
+      "estimate": 0.07630250370359423,
+      "ci95": [
+        0.03052100148143769,
+        0.12589913111093048
+      ]
+    },
+    "uniform_feasible_rate": 0.00079345703125
+  },
+  "tasks": [
+    {
+      "index": 2,
+      "label": "qaoa",
+      "shots": 2000,
+      "constraint_satisfying": 1
+    },
+    {
+      "index": 3,
+      "label": "null_beta",
+      "shots": 2000,
+      "constraint_satisfying": 6
+    },
+    {
+      "index": 4,
+      "label": "null_gamma",
+      "shots": 2000,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 5,
+      "label": "qaoa",
+      "shots": 2000,
+      "constraint_satisfying": 9
+    },
+    {
+      "index": 6,
+      "label": "null_beta",
+      "shots": 2000,
+      "constraint_satisfying": 3
+    },
+    {
+      "index": 7,
+      "label": "null_gamma",
+      "shots": 2000,
+      "constraint_satisfying": 3
+    },
+    {
+      "index": 8,
+      "label": "qaoa",
+      "shots": 2000,
+      "constraint_satisfying": 6
+    },
+    {
+      "index": 9,
+      "label": "null_beta",
+      "shots": 2000,
+      "constraint_satisfying": 2
+    },
+    {
+      "index": 10,
+      "label": "null_gamma",
+      "shots": 2000,
+      "constraint_satisfying": 4
+    },
+    {
+      "index": 11,
+      "label": "qaoa",
+      "shots": 2000,
+      "constraint_satisfying": 13
+    },
+    {
+      "index": 12,
+      "label": "null_beta",
+      "shots": 2000,
+      "constraint_satisfying": 3
+    },
+    {
+      "index": 13,
+      "label": "null_gamma",
+      "shots": 2000,
+      "constraint_satisfying": 2
+    },
+    {
+      "index": 14,
+      "label": "qaoa",
+      "shots": 2000,
+      "constraint_satisfying": 6
+    },
+    {
+      "index": 15,
+      "label": "null_beta",
+      "shots": 2000,
+      "constraint_satisfying": 5
+    },
+    {
+      "index": 16,
+      "label": "null_gamma",
+      "shots": 2000,
+      "constraint_satisfying": 2
+    }
+  ],
+  "measured_readout": {
+    "shots": {
+      "cal_pattern": 1000,
+      "cal_complement": 1000
+    },
+    "p_read1_given0": [
+      0.023,
+      0.03,
+      0.004,
+      0.013,
+      0.009,
+      0.086,
+      0.024,
+      0.009,
+      0.023,
+      0.013,
+      0.029,
+      0.015,
+      0.014,
+      0.017,
+      0.02,
+      0.014,
+      0.016,
+      0.063
+    ],
+    "p_read0_given1": [
+      0.22999999999999998,
+      0.030000000000000027,
+      0.062000000000000055,
+      0.02100000000000002,
+      0.019000000000000017,
+      0.21599999999999997,
+      0.03300000000000003,
+      0.025000000000000022,
+      0.030000000000000027,
+      0.014000000000000012,
+      0.039000000000000035,
+      0.05500000000000005,
+      0.025000000000000022,
+      0.04700000000000004,
+      0.10099999999999998,
+      0.02200000000000002,
+      0.04800000000000004,
+      0.19399999999999995
+    ],
+    "mean_assignment_error": 0.04536111111111112,
+    "p_all_bits_read_correctly": 0.42580134109284173,
+    "lowest_share_of_the_prepared_value": 0.77,
+    "passes": true
+  },
+  "earlier_rounds": {
+    "round 2A": {
+      "device": "ibm_marrakesh",
+      "two_qubit_gates": 214,
+      "kept_share": {
+        "estimate": 0.19934029092563996,
+        "ci95": [
+          0.1707149297705884,
+          0.2303381830552251
+        ]
+      }
+    },
+    "round 4": {
+      "device": "ibm_kingston",
+      "two_qubit_gates": 214,
+      "kept_share": {
+        "estimate": 0.39915747249942735,
+        "ci95": [
+          0.35814487675874546,
+          0.44065888115446034
+        ]
+      }
+    },
+    "round 12": {
+      "device": "Forte Enterprise 1",
+      "two_qubit_gates": 45,
+      "kept_share": {
+        "estimate": 0.6994396172829471,
+        "ci95": [
+          0.41330522839446876,
+          1.0173667160479232
+        ]
+      }
+    }
+  },
+  "job": {
+    "tag": "iqm-garnet_20261229T110340Z",
+    "device": "iqm-garnet",
+    "device_name": "Garnet",
+    "published": {
+      "name": "Garnet",
+      "status": "ONLINE",
+      "usd_per_shot": 0.00145,
+      "unit": "shot",
+      "min_shots": 1,
+      "max_shots": 20000,
+      "fidelity": {},
+      "timing_s": null,
+      "figures_updated": "2026-12-29T02:39:48.490001+00:00",
+      "native_gates": [
+        "cz",
+        "prx",
+        "cc_prx",
+        "measure_ff",
+        "barrier"
+      ],
+      "read_utc": "2026-12-29T11:03:40Z"
+    },
+    "archive": "e39_iqm-garnet_20261229T110340Z_tasks.json.gz",
+    "tasks": {
+      "planned": 17,
+      "completed": 17
+    },
+    "cost_usd": 51.5,
+    "provenance_at_submission": {
+      "commit": "44ec3d0a",
+      "uncommitted_changes": [],
+      "python": "3.12.3",
+      "machine": "x86_64"
+    },
+    "analysis_code_changed_since_submission": false
+  },
+  "jobs": [
+    {
+      "tag": "iqm-garnet_20261229T110340Z",
+      "device": "iqm-garnet",
+      "state": "DONE"
+    },
+    {
+      "tag": "rigetti-cepheus_20261229T110352Z",
+      "device": "rigetti-cepheus",
+      "state": "BROKEN OFF"
+    }
+  ]
+}

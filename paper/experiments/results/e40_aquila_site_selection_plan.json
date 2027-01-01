@@ -1,0 +1,9778 @@
+{
+ "provenance": {
+  "commit": "be615471",
+  "uncommitted_changes": [
+   "backend/src/main/python/core/optimizers/network/rydberg_mis.py",
+   "backend/src/test/python/test_rydberg_mis.py",
+   "reports/paper/quantumfpo-arxiv/main.pdf",
+   "reports/paper/quantumfpo-arxiv/main.tex",
+   "scripts/paper/repro_template/CHANGES.md"
+  ],
+  "python": "3.12.3",
+  "machine": "x86_64"
+ },
+ "design": "E40 - spaced site selection on a neutral-atom device: the two mappings of E11 on QuEra Aquila (planned experiment P4).\n\nAnalysis plan fixed before any task of this script was sent.\nState when this text was last changed: the plan as first committed. No task exists.\n\nQuestion\n    E11 compared two mappings of the spacing rule onto the atoms, on a local simulator of the ideal\n    device: the platform's, which places the rule at the static radius of the final detuning, and a\n    control at the dynamic radius of the drive, with its sweep ratio tuned on other instances. On 24\n    held-out instances of 8 sites the two did not differ in the share of raw shots that are maximum\n    independent sets, and the static mapping returned more independent sets. A simulator cannot say\n    two things. How far are the raw shots of the device from what the simulator gives for the same\n    programs? And does what E11 found about the two mappings hold when the atoms are real?\n\nDevice\n    QuEra Aquila through Amazon Braket: analog, up to 256 atoms in 75 by 76 um, programs of the kind\n    analog Hamiltonian simulation. Planned experiment P4 of the paper. The limit of 200 dollars a\n    device stays. The figures of the device that this plan uses were read from the service on\n    30 December 2026 and are stored (results/e40_aquila_capabilities.json). They are read again when\n    the job is planned. If a rule of the lattice, a limit of the drive, the range of shots or the\n    price differs, nothing is sent and the plan is amended first.\n\nWhat the device path showed before this plan was written\n    The device holds its atoms in rows: two rows are at least 4 um apart, and so are any two atoms.\n    The layouts of E11 are scaled from the plane of the sites and have no rows. None of the 48 layouts\n    of the 24 held-out instances is within the limits of the device as it is: 48 break the row rule.\n    The programs of E11 can therefore not be sent. The platform gained three pieces\n    (core/optimizers/network/rydberg_mis.py): a layout in rows (fit_to_rows), the program rounded to\n    the resolutions of the device (device_program) and a check against the limits that the service\n    lists (device_violations). This experiment sends the instances of E11 in layouts that the device\n    can hold, and the simulator runs those layouts again: device and simulator are compared on the\n    same programs.\n\nWhat is run\n  - Instances: the 24 held-out instances of E11 (its test set, seed 7002), 8 sites each.\n  - Layout for the device. The layout of a mapping is turned in steps of half a degree, and for each\n    angle every atom moves along one axis to a row, the rows 4 um apart or more and the largest move\n    as small as it can be; positions are rounded to 0.1 um. An angle counts only if every pair of\n    atoms is 4 um apart or more and the pairs closer than the radius of the mapping are exactly the\n    conflicts of the instance. Of those angles the one with the widest gap around the radius is\n    taken. All 48 layouts have such an angle; the largest move of an atom is 1.5 um, the median over\n    the layouts 1.1 um. Drive and sweep are those of the mapping: 4 us, the Rabi frequency ramped up\n    and down over 0.4 us each, the detuning swept from negative to positive.\n  - Mappings: the static-radius mapping of the platform, which has no free parameter, and the\n    dynamic-radius mapping with a tuned sweep ratio. The control is tuned for the layouts it runs\n    in, by the rule of E11: on the 24 tuning instances of E11 (seed 7001), in layouts in rows, the\n    local simulator runs the eight ratios of E11, and the ratio with the highest mean raw optimal\n    share is taken, the lowest of equals. That ratio is 2 (mean share 0.81; 0.76 at 1.5, the ratio\n    E11 had tuned on its own layouts). No instance of the test set is used. The ratio is tuned on\n    the simulator: the limit leaves no room to tune it on the device.\n  - A second control, outside the tests: the dynamic-radius mapping at the ratio 1.5 of E11, in the\n    same layouts. A first draft of this plan had used that ratio and had run the simulator on the\n    test set with it, before the control was tuned again for the layouts in rows. On the test set\n    the simulator gives the control a mean raw optimal share of 0.87 at the ratio 1.5 and 0.81 at the\n    ratio 2. Which ratio is the control of the tests follows from the tuning rule and not from these\n    figures. So that a reader can judge the choice, both are sent.\n  - Rounded and checked. Every program is rounded to the resolutions of the device and checked\n    against the limits that the service lists (sites, spacings, rows, area, ranges, grids, slew\n    rates, times) before anything is sent. The programs are fixed by this plan:\n    results/e40_aquila_site_selection_plan.json holds a digest of each, and a program built at\n    submission that differs is not sent.\n  - Simulator reference. The local simulator runs each of the 72 programs with 2,000 shots and a\n    seed fixed here, before any task, so that its own sampling error is small against the device's.\n    Its shots are stored in the plan file. The figures of E11, on its own layouts and with its 200\n    shots, are listed next to them.\n  - Three calibration tasks of 100 shots, sent first. None holds a program or an instance of the\n    test. fill_a and fill_b use the layout of the first tuning instance of E11: one loads the sites\n    0, 1, 3 and 6 and leaves the others empty, the other loads the complement, both with the drive\n    switched off for 4 us. Each site is so loaded once and left empty once. They give, for each site,\n    how often it is loaded and how often an atom that was there is still seen after 4 us without a\n    drive, and they show whether the result lists the sites in the order of the program. pi_pulse\n    loads 8 atoms 20 um apart and applies a resonant pulse of area pi (0.4 us). It gives the share of\n    atoms that are then read as excited: preparation and detection of the excited state together.\n  - Check before the main tasks. The main tasks are sent only after the three calibration tasks have\n    completed and, in fill_a and fill_b, every loaded site showed an atom before the drive in more\n    than half of the shots and every empty site in fewer than half. No outcome of the experiment is\n    in these tasks. If the check fails, the job is closed and reported as it is.\n  - Main tasks: the 72 programs with 200 shots each, as in E11. They are sent instance by instance,\n    the three programs of an instance one after the other. The place of a mapping in that order\n    moves by one from instance to instance, so that each is first, second and third on 8 instances.\n  - Repeats: the 12 programs of the first four instances are sent a second time after the 72, in the\n    same order. This fixes the number of repeated tasks, which the paper had left open. They show\n    how much a share moves between two tasks of one program; they enter no test.\n  - 87 tasks and 17,100 shots, USD 197.10 at the listed prices. A task that fails is not sent again.\n\nWhich shots count\n    A shot counts if the device reports it as successful and its picture before the drive shows an\n    atom at each of the 8 sites. The other shots are counted and reported for each program and enter\n    no share. This fixes how shots with a failed preparation are counted, the second point the paper\n    had left open. The simulator has no such shots. A site whose atom is missing after the drive is\n    read as excited, as on the simulator. No shot is corrected and nothing is repaired: the shares\n    are of raw shots.\n\nMeasures, for each program\n    raw optimal share        counted shots whose excited sites are a maximum independent set\n    raw independent share    counted shots whose excited sites violate no spacing rule\n\nTests, fixed here. Each is a two-sided Wilcoxon signed-rank test over the 24 instances, alpha 0.01.\n    T1a  device against simulator, raw optimal share, static mapping\n    T1b  device against simulator, raw optimal share, tuned mapping\n    T2   static against tuned mapping on the device, raw optimal share\n    T3   static against tuned mapping on the device, raw independent share\n    Four tests. The tuned mapping of the tests is the control at the ratio 2; the second control\n    enters no test. No joint statement is made, and the chance of at least one false rejection is at\n    most 0.04. An instance with a program without a counted shot is left out of the tests it would\n    enter, and that is reported. A test that does not reject does not show equality; every\n    difference is reported with its interval.\n\nWhat step zero says about the tests (--plan, before any task)\n    On these layouts the simulator gives a mean raw optimal share of 0.89 for the static and 0.81 for\n    the tuned mapping (two-sided Wilcoxon p = 0.65) and a mean raw independent share of 0.995 against\n    0.854 (p = 0.00011). This is what E11 found on its own layouts: no difference in optimal shots,\n    more valid shots with the static mapping. With each atom misread at the rates the service lists\n    (a ground atom read as excited in 0.05 of the cases, an excited atom read as ground in 0.1), the\n    same shots give mean raw optimal shares of 0.46 and 0.43 and mean raw independent shares of 0.86\n    and 0.77. If the device were the simulator with these readout errors and nothing else, T1a would\n    reject in 1.00 of the cases, T1b in 1.00, T2 in 0.01 and T3 in 0.61.\n    A rejection of T1a and T1b is therefore expected from the listed readout errors alone. What the\n    job adds there is the size of the gap, and whether the readout that the calibration tasks\n    measure accounts for it; that comparison is descriptive. T3 has a chance of about six in ten to\n    find the gain in valid shots that the simulator shows: if it does not reject, the gain is not\n    shown to be gone. The simulator holds no decoherence, no loss of atoms, no error of the\n    positions and no error of the drive; the device has all of them.\n\nReported descriptively only, whatever the outcome\n  - for each program its shots, counted shots and the two shares on the device and on the simulator;\n    T1 for the raw independent share; T2 and T3 on the simulator for the same layouts; the figures of\n    E11;\n  - the second control: its shares on the device and on the simulator, and its differences to the\n    two mappings of the tests;\n  - controls that need no device: for each instance the exact share of uniformly random subsets of\n    the sites that are independent and that are optimal, and whether the greedy heuristic of the\n    platform finds an optimum; the device's shares against the random subsets;\n  - what readout errors alone would do: before any task, the simulator's shots with each atom misread\n    at the rates the service lists; after the job, the same with the rates that the calibration tasks\n    measured, and the device's shares against them;\n  - the calibration figures for each site, the layouts with their angle, largest move and gap, the\n    tuning curve of the control, the times of the tasks, and the repeats next to their first tasks.\n\nNo run is excluded. Every job is listed in results/e40_submission.json and in every result. Raw\nshots are archived before any analysis, and a result is never replaced. The experiment is one job; a\nfurther job on the device needs an amendment.",
+ "capabilities_read_utc": "2026-12-30T09:13:17Z",
+ "rules_of_the_device": {
+  "atoms": 256,
+  "area": {
+   "height": 7.6e-05,
+   "width": 7.5e-05
+  },
+  "geometry": {
+   "numberSitesMax": 256,
+   "positionResolution": 1e-08,
+   "spacingRadialMin": 4e-06,
+   "spacingVerticalMin": 4e-06
+  },
+  "c6": 5.42e-24,
+  "drive": {
+   "detuningRange": [
+    -125000000.0,
+    125000000.0
+   ],
+   "detuningResolution": 0.2,
+   "detuningSlewRateMax": 6000000000000000.0,
+   "phaseRange": [
+    -99.0,
+    99.0
+   ],
+   "phaseResolution": 5e-07,
+   "rabiFrequencyRange": [
+    0.0,
+    15800000.0
+   ],
+   "rabiFrequencyResolution": 400.0,
+   "rabiFrequencySlewRateMax": 400000000000000.0,
+   "timeDeltaMin": 5e-08,
+   "timeMax": 2e-05,
+   "timeMin": 0.0,
+   "timeResolution": 1e-09
+  },
+  "shots": [
+   1,
+   1000
+  ],
+  "cost": {
+   "price": 0.01,
+   "unit": "shot"
+  }
+ },
+ "tuning": {
+  "rule": "the ratio with the highest mean raw optimal share over the tuning instances, the lowest of equals",
+  "instances": 24,
+  "without_a_layout_in_rows": [],
+  "shots": 2000,
+  "best_ratio": 2.0,
+  "ratio_of_e11": 1.5,
+  "curve": [
+   {
+    "ratio": 1.0,
+    "raw_optimal": {
+     "mean": 0.5097708333333334,
+     "ci95": 0.11453216436825447,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.9848958333333333,
+     "ci95": 0.010408473804615856,
+     "n": 24
+    }
+   },
+   {
+    "ratio": 1.5,
+    "raw_optimal": {
+     "mean": 0.7644166666666666,
+     "ci95": 0.09854718722421787,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.9511875,
+     "ci95": 0.041721558775460264,
+     "n": 24
+    }
+   },
+   {
+    "ratio": 2.0,
+    "raw_optimal": {
+     "mean": 0.8109999999999999,
+     "ci95": 0.09288059749714965,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.8839583333333333,
+     "ci95": 0.08613347573402569,
+     "n": 24
+    }
+   },
+   {
+    "ratio": 3.0,
+    "raw_optimal": {
+     "mean": 0.6849999999999999,
+     "ci95": 0.1506423663711456,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.7233333333333333,
+     "ci95": 0.15696732844555986,
+     "n": 24
+    }
+   },
+   {
+    "ratio": 4.0,
+    "raw_optimal": {
+     "mean": 0.6040625,
+     "ci95": 0.17176289135114933,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.6318750000000001,
+     "ci95": 0.17873504734095094,
+     "n": 24
+    }
+   },
+   {
+    "ratio": 6.0,
+    "raw_optimal": {
+     "mean": 0.5173125000000001,
+     "ci95": 0.16603526656260176,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.5454375,
+     "ci95": 0.17459584426380553,
+     "n": 24
+    }
+   },
+   {
+    "ratio": 8.0,
+    "raw_optimal": {
+     "mean": 0.4705,
+     "ci95": 0.15106677172844152,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.5121875,
+     "ci95": 0.1640780020944798,
+     "n": 24
+    }
+   },
+   {
+    "ratio": 12.0,
+    "raw_optimal": {
+     "mean": 0.4437291666666667,
+     "ci95": 0.14285256607586608,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.4974791666666667,
+     "ci95": 0.1532425393638529,
+     "n": 24
+    }
+   }
+  ],
+  "cells": {
+   "1.0": [
+    [
+     0.0205,
+     0.982
+    ],
+    [
+     0.796,
+     0.9975
+    ],
+    [
+     0.8355,
+     0.9855
+    ],
+    [
+     0.3645,
+     1.0
+    ],
+    [
+     0.535,
+     0.9975
+    ],
+    [
+     0.0035,
+     0.895
+    ],
+    [
+     0.6085,
+     1.0
+    ],
+    [
+     0.7785,
+     0.9715
+    ],
+    [
+     0.872,
+     0.997
+    ],
+    [
+     0.3935,
+     1.0
+    ],
+    [
+     0.432,
+     0.9965
+    ],
+    [
+     0.321,
+     0.9515
+    ],
+    [
+     0.437,
+     0.998
+    ],
+    [
+     0.2585,
+     0.9635
+    ],
+    [
+     0.77,
+     0.9995
+    ],
+    [
+     0.528,
+     0.999
+    ],
+    [
+     0.5535,
+     0.997
+    ],
+    [
+     0.6095,
+     0.964
+    ],
+    [
+     0.783,
+     1.0
+    ],
+    [
+     0.402,
+     0.9555
+    ],
+    [
+     0.848,
+     1.0
+    ],
+    [
+     0.0375,
+     0.9985
+    ],
+    [
+     0.2535,
+     0.995
+    ],
+    [
+     0.7935,
+     0.9935
+    ]
+   ],
+   "1.5": [
+    [
+     0.2265,
+     0.9955
+    ],
+    [
+     0.954,
+     0.9995
+    ],
+    [
+     0.916,
+     0.9925
+    ],
+    [
+     0.674,
+     1.0
+    ],
+    [
+     0.8945,
+     0.964
+    ],
+    [
+     0.0555,
+     0.5855
+    ],
+    [
+     0.8715,
+     0.996
+    ],
+    [
+     0.919,
+     0.9345
+    ],
+    [
+     0.979,
+     0.9945
+    ],
+    [
+     0.767,
+     0.9995
+    ],
+    [
+     0.89,
+     0.991
+    ],
+    [
+     0.638,
+     0.7475
+    ],
+    [
+     0.7,
+     0.921
+    ],
+    [
+     0.785,
+     0.9635
+    ],
+    [
+     0.8955,
+     0.9995
+    ],
+    [
+     0.8915,
+     1.0
+    ],
+    [
+     0.9125,
+     1.0
+    ],
+    [
+     0.7625,
+     0.831
+    ],
+    [
+     0.8995,
+     0.9995
+    ],
+    [
+     0.8055,
+     0.9375
+    ],
+    [
+     0.863,
+     0.999
+    ],
+    [
+     0.385,
+     0.998
+    ],
+    [
+     0.727,
+     0.997
+    ],
+    [
+     0.934,
+     0.9825
+    ]
+   ],
+   "2.0": [
+    [
+     0.6675,
+     0.9985
+    ],
+    [
+     0.986,
+     0.9995
+    ],
+    [
+     0.9725,
+     0.9855
+    ],
+    [
+     0.9375,
+     0.999
+    ],
+    [
+     0.882,
+     0.9065
+    ],
+    [
+     0.121,
+     0.3465
+    ],
+    [
+     0.965,
+     0.9975
+    ],
+    [
+     0.594,
+     0.598
+    ],
+    [
+     0.9925,
+     0.9985
+    ],
+    [
+     0.872,
+     0.997
+    ],
+    [
+     0.9755,
+     0.995
+    ],
+    [
+     0.367,
+     0.3945
+    ],
+    [
+     0.715,
+     0.74
+    ],
+    [
+     0.9535,
+     0.9945
+    ],
+    [
+     0.896,
+     0.9985
+    ],
+    [
+     0.8985,
+     0.9995
+    ],
+    [
+     0.9755,
+     0.998
+    ],
+    [
+     0.52,
+     0.539
+    ],
+    [
+     0.921,
+     0.9965
+    ],
+    [
+     0.7965,
+     0.8315
+    ],
+    [
+     0.911,
+     0.9945
+    ],
+    [
+     0.7225,
+     0.993
+    ],
+    [
+     0.925,
+     0.999
+    ],
+    [
+     0.897,
+     0.915
+    ]
+   ],
+   "3.0": [
+    [
+     0.9375,
+     0.9995
+    ],
+    [
+     0.995,
+     0.9995
+    ],
+    [
+     0.9675,
+     0.996
+    ],
+    [
+     0.9135,
+     0.998
+    ],
+    [
+     0.2555,
+     0.2575
+    ],
+    [
+     0.115,
+     0.2065
+    ],
+    [
+     0.9625,
+     0.9935
+    ],
+    [
+     0.142,
+     0.143
+    ],
+    [
+     0.9915,
+     0.996
+    ],
+    [
+     0.8655,
+     0.9635
+    ],
+    [
+     0.864,
+     0.87
+    ],
+    [
+     0.0885,
+     0.091
+    ],
+    [
+     0.1775,
+     0.1895
+    ],
+    [
+     0.9195,
+     0.932
+    ],
+    [
+     0.9075,
+     1.0
+    ],
+    [
+     0.9155,
+     1.0
+    ],
+    [
+     0.994,
+     0.998
+    ],
+    [
+     0.172,
+     0.176
+    ],
+    [
+     0.9045,
+     0.993
+    ],
+    [
+     0.3035,
+     0.3065
+    ],
+    [
+     0.914,
+     0.9995
+    ],
+    [
+     0.7955,
+     0.907
+    ],
+    [
+     0.991,
+     0.9965
+    ],
+    [
+     0.3475,
+     0.348
+    ]
+   ],
+   "4.0": [
+    [
+     0.9305,
+     0.9985
+    ],
+    [
+     0.933,
+     0.938
+    ],
+    [
+     0.9585,
+     0.9925
+    ],
+    [
+     0.8335,
+     0.9595
+    ],
+    [
+     0.031,
+     0.0315
+    ],
+    [
+     0.152,
+     0.1975
+    ],
+    [
+     0.931,
+     0.966
+    ],
+    [
+     0.0245,
+     0.0245
+    ],
+    [
+     0.911,
+     0.917
+    ],
+    [
+     0.8415,
+     0.9115
+    ],
+    [
+     0.661,
+     0.6645
+    ],
+    [
+     0.0245,
+     0.025
+    ],
+    [
+     0.0665,
+     0.069
+    ],
+    [
+     0.6545,
+     0.6625
+    ],
+    [
+     0.9365,
+     0.9995
+    ],
+    [
+     0.951,
+     1.0
+    ],
+    [
+     0.997,
+     0.997
+    ],
+    [
+     0.0535,
+     0.0565
+    ],
+    [
+     0.9255,
+     0.9755
+    ],
+    [
+     0.045,
+     0.0455
+    ],
+    [
+     0.937,
+     0.9905
+    ],
+    [
+     0.6355,
+     0.6765
+    ],
+    [
+     0.995,
+     0.998
+    ],
+    [
+     0.0685,
+     0.0685
+    ]
+   ],
+   "6.0": [
+    [
+     0.7905,
+     0.9905
+    ],
+    [
+     0.672,
+     0.685
+    ],
+    [
+     0.97,
+     0.9945
+    ],
+    [
+     0.638,
+     0.7575
+    ],
+    [
+     0.001,
+     0.001
+    ],
+    [
+     0.188,
+     0.2125
+    ],
+    [
+     0.849,
+     0.888
+    ],
+    [
+     0.0175,
+     0.0175
+    ],
+    [
+     0.582,
+     0.591
+    ],
+    [
+     0.7875,
+     0.851
+    ],
+    [
+     0.4525,
+     0.457
+    ],
+    [
+     0.014,
+     0.0145
+    ],
+    [
+     0.027,
+     0.036
+    ],
+    [
+     0.1715,
+     0.177
+    ],
+    [
+     0.972,
+     0.995
+    ],
+    [
+     0.93,
+     0.9965
+    ],
+    [
+     0.9795,
+     0.9815
+    ],
+    [
+     0.101,
+     0.1025
+    ],
+    [
+     0.922,
+     0.937
+    ],
+    [
+     0.006,
+     0.006
+    ],
+    [
+     0.906,
+     0.938
+    ],
+    [
+     0.459,
+     0.4615
+    ],
+    [
+     0.971,
+     0.991
+    ],
+    [
+     0.0085,
+     0.0085
+    ]
+   ],
+   "8.0": [
+    [
+     0.661,
+     0.9565
+    ],
+    [
+     0.566,
+     0.5695
+    ],
+    [
+     0.964,
+     0.9855
+    ],
+    [
+     0.482,
+     0.6425
+    ],
+    [
+     0.012,
+     0.013
+    ],
+    [
+     0.2185,
+     0.234
+    ],
+    [
+     0.763,
+     0.8095
+    ],
+    [
+     0.0365,
+     0.0365
+    ],
+    [
+     0.46,
+     0.465
+    ],
+    [
+     0.782,
+     0.873
+    ],
+    [
+     0.3765,
+     0.38
+    ],
+    [
+     0.0475,
+     0.049
+    ],
+    [
+     0.0475,
+     0.0665
+    ],
+    [
+     0.082,
+     0.105
+    ],
+    [
+     0.933,
+     0.987
+    ],
+    [
+     0.869,
+     0.9805
+    ],
+    [
+     0.819,
+     0.8195
+    ],
+    [
+     0.1485,
+     0.1505
+    ],
+    [
+     0.828,
+     0.8775
+    ],
+    [
+     0.015,
+     0.015
+    ],
+    [
+     0.8625,
+     0.9135
+    ],
+    [
+     0.349,
+     0.356
+    ],
+    [
+     0.9265,
+     0.9645
+    ],
+    [
+     0.043,
+     0.043
+    ]
+   ],
+   "12.0": [
+    [
+     0.4665,
+     0.826
+    ],
+    [
+     0.5325,
+     0.538
+    ],
+    [
+     0.9615,
+     0.978
+    ],
+    [
+     0.251,
+     0.4435
+    ],
+    [
+     0.015,
+     0.015
+    ],
+    [
+     0.2325,
+     0.2475
+    ],
+    [
+     0.774,
+     0.815
+    ],
+    [
+     0.039,
+     0.04
+    ],
+    [
+     0.4705,
+     0.481
+    ],
+    [
+     0.7505,
+     0.8455
+    ],
+    [
+     0.3855,
+     0.3905
+    ],
+    [
+     0.048,
+     0.0485
+    ],
+    [
+     0.1,
+     0.1595
+    ],
+    [
+     0.134,
+     0.232
+    ],
+    [
+     0.934,
+     0.986
+    ],
+    [
+     0.886,
+     0.9875
+    ],
+    [
+     0.598,
+     0.601
+    ],
+    [
+     0.135,
+     0.1375
+    ],
+    [
+     0.838,
+     0.8835
+    ],
+    [
+     0.046,
+     0.047
+    ],
+    [
+     0.867,
+     0.9205
+    ],
+    [
+     0.3415,
+     0.351
+    ],
+    [
+     0.802,
+     0.924
+    ],
+    [
+     0.0415,
+     0.0415
+    ]
+   ]
+  }
+ },
+ "sha256_of_the_programs": {
+  "i00_static": "ba9855099c327359743977f5c21f490f47b796d20d4048c037c86e1080eb0c4b",
+  "i00_tuned": "c657b9a9bad40a2a1dd12528e132c0c969ed4414c73b34a4d0a31929e924ab16",
+  "i00_e11ratio": "46934ef8591ceb15a5c772439318e318e32a1d2881c0e7bde4bc98d4c4ed657b",
+  "i01_static": "c628449de79cba1967beeb2238914ac1258c942cee3c878a6ba766fbc6628efb",
+  "i01_tuned": "57c8954ecb49747e9dc668195e926416ce5bdbd05e174cb4c5bc66e0a3a74e7b",
+  "i01_e11ratio": "b86b54552d17fe77331c55e0426785c3c6481f7572dba591e1595ac18564d4eb",
+  "i02_static": "43c2257a3d011d03212d001c79d4944dac2576c78b45defcb9b4434ff0962cb4",
+  "i02_tuned": "60f9e0242f8c23c46633dd88b5a6fe20b764f36cc29e2788256e695a2cbcd57b",
+  "i02_e11ratio": "d877350db26be8634dc317ad979b052db3b17cddecdb40e1e55b32396540ffc9",
+  "i03_static": "0c9b2447d9d187c0df0581496bd19f60b13c37a5e6cd5aa250c785b499e89db0",
+  "i03_tuned": "44069ce4ea3227496893968bd7b5fad9d1defda8c37cf7a7b39105220f8dd1ab",
+  "i03_e11ratio": "e8725192d77d1f1819d6b0ed617cf4d1eb4b54e524f654e438c2785878677cc9",
+  "i04_static": "9ae0f460c6355fad66e444e71618968df199da6e7053fa81aa6f1a88281216e6",
+  "i04_tuned": "35334fae0fa27739c7e51d740cc5b16844084abf9a200fad2369185e3a301b2a",
+  "i04_e11ratio": "54a65a262d10d0e35fa7e14c3d29fe58e51f3d477c4d06e6a241fef241502f4b",
+  "i05_static": "0d6940661d362f89faf4a0356f2b49de24df5a150ee7b2c73fcaf1c363fedd5c",
+  "i05_tuned": "f990da1375fdc85c3672f21f694ce729e139178de11727dc65d17a0142d92e8b",
+  "i05_e11ratio": "44b45f1ac9da2a86d1f4f6d4081cd56c1b889f8f820a64734e699f17a1a64e0e",
+  "i06_static": "09e3086f976032de9a466bc084751eb212d3df05089d8138345f353368a59c28",
+  "i06_tuned": "b183365f82f237f9f3b4b0c60caa4fe0b56cda2da0f877defdd45ea5a804796a",
+  "i06_e11ratio": "0e1959df0790214853623bdc1ac2747f41e86d996682966412d6e20babdcde11",
+  "i07_static": "0966af5b1d64c59eedd95d279ca0eb9dd1d0dc049371b823325dde44df4820e6",
+  "i07_tuned": "b18f79bb1c3c5dd26ed9432e4cec856efb061ed5fea96aa218837da39a6807ed",
+  "i07_e11ratio": "a31765170693d2d4261ad123e4ba5f0a08bc2244b5cfb47cca0602a7423f887c",
+  "i08_static": "e9c4e060938c848f95e87965efa2a648a404a507b425970bf6432d42f521204b",
+  "i08_tuned": "ded81dbab63c449740401745721dc7c1213032529c49d62f1a7bbdcf8329e865",
+  "i08_e11ratio": "c4bc0b9aab08f43355962a1dd64a2628d650b0c87ec7ce19b9e32cd2100c5595",
+  "i09_static": "89ae0f3c71e3d780add6f81037c2cecfc528d55527fb7af911f840827055ff57",
+  "i09_tuned": "8732d63dc879043e854c803299f714476def7535610b22834c673a1cd70d722c",
+  "i09_e11ratio": "0b1c9d9753be4181b7072db26c6d3fac9c359b8c657841e8990e3242706cbdd7",
+  "i10_static": "d49edf3ad72f5944356a028687b3dd96990c6c1f3f50aa0b82201cac180b3c08",
+  "i10_tuned": "6612f87b65e7a0f90579d6cb1eb6997340fdfa141ad7c626989cf2024ca25367",
+  "i10_e11ratio": "347fa9f20ee02d96e0e63941c68cc8c94095e8467bf799b8c9e2620a974105e2",
+  "i11_static": "e503403375fe52c192abc19d8978fcf34095c2485763da15a2d4d4194258cbde",
+  "i11_tuned": "9d72c2506e6e868a26916a204ecd50f9438468947854188ee9d46e3957e12085",
+  "i11_e11ratio": "9cfaf4d209d4b678ae7c4d8631e08ccb29bcc1344b7be567512a2f9ce355e136",
+  "i12_static": "152c49180b45b1e5a8a86e885980c89fa56bf761b2ad20b9225ee01b1247b979",
+  "i12_tuned": "300458f2b9b7c80f73400b44106bf8dae6b678fc537de7c498e94552a14315e3",
+  "i12_e11ratio": "b0786b8ce3a1c20cbb919b7c8cf5be94389d378931da82314d08172aea034d2e",
+  "i13_static": "b2abce10d677936215fb44cd40cfe683001c3dc83cddc6086a72d28b8e088ea2",
+  "i13_tuned": "45949b9a2aa5fd3735a2001a0d0ae3a135d6894599ae84f0322d5f8eb9d0ccda",
+  "i13_e11ratio": "1f8224c31af155df4182b4309c296011a89f65422e1dc1baf2a38c01d50d2e32",
+  "i14_static": "a1203e225db16fd6be84a240162a27612b0c26d8ebfbaeab963201a76093bc6e",
+  "i14_tuned": "c506d548c4a784858a4eee43fbef52a5143c7017a53ce72a36e891f4bb80ffd5",
+  "i14_e11ratio": "6d17a26ba55c452f18ad254480331f42c146f15d347c5f07cba86180b3039ab2",
+  "i15_static": "6e2de15dc226741e5a4610441b6d6197b5f82063f79c37f60f48b4401072a082",
+  "i15_tuned": "e96786feecca9554fe67e38a50c410b74624b928e1c5757a06bdbc7c6fdd6c97",
+  "i15_e11ratio": "3515ca88555e0dca524c3e6acbdf36adaddb73057c0552cf32c66016f81f02ee",
+  "i16_static": "cc19df8b81bdc19d520ee21fbe57dc8311774e800f7dc30adce904886c584cd8",
+  "i16_tuned": "1e7f2fe22df7ac3f4faec0934af70c06e9476cb00825d502a634463271f2654f",
+  "i16_e11ratio": "33aa1feff67d6b958760139bcb82ec4ef4ce040ba4418d67992d0dd5eff7852b",
+  "i17_static": "2bb47a22e297cf9534ad6a7373b54627ec14acc023cf9674118ce6cb424f3145",
+  "i17_tuned": "1e02fb1d76e1f82a169a343ab62ba674ee4bd2ebfe5c1a4b3c4eca4d4d32eff2",
+  "i17_e11ratio": "a245117bc23a2eaa280c4d3638e2925cafb605fd757e46780d702c40cc16c320",
+  "i18_static": "717b934b34dcebc29ddd0ca48244f6a6b385772f16df04f5e285de2f44bed944",
+  "i18_tuned": "c6b0c7b58c25a42570102db02752f6d84eb29c167df055958fd9955289e4e16a",
+  "i18_e11ratio": "54d487e7b99c7f939e4c245a3075c5db5746d112709afeecf35c4b9e267ea32a",
+  "i19_static": "dce3da684fb310ffe75ebd84eaa6db6d7f574bd3d3b7fd04c67c62feb3bbfa0e",
+  "i19_tuned": "586971aa7e015602403e77bd1ee3edc6b4a1525a8b36eeae06f43ff9517ec781",
+  "i19_e11ratio": "69ad093d13e72ea6eede17ab99a203c9dc8bfdb5ab186dc953c14e198743e49a",
+  "i20_static": "85223d85dba3be3a8743c55626a3042f295bbe013e0b0cb1665caf4342af7401",
+  "i20_tuned": "1897fb43690f3648cef303edb6077eed27da85e138d94ddb62ba30f5435083a6",
+  "i20_e11ratio": "7f95d831bb1ba74731e4eefbe29c901705af9c043efa7924ddbd27833c089ec2",
+  "i21_static": "579ccfe15272f8aa32f39b6d06679f2350a5080271b91caa48ee0d76fabaf041",
+  "i21_tuned": "cc3fd40ae680dc1b025a0b641324d8e9a834861a55c7f63707e2c6f699597310",
+  "i21_e11ratio": "46a6753cb9602f712bde88e1955aadc76828c6a4322d4466dcb54363cd9c0cb2",
+  "i22_static": "7eea3963b83c3925db10671e4287535899a1dc4978d39ddc182a2881ad17387b",
+  "i22_tuned": "cf573fb607c6dce15aa2613e7455ae38911ec3695135e26f6f9d816c84ea3f44",
+  "i22_e11ratio": "761840888c9effc8937c184ede670b1e5c136d912d702e9a091a55cb570d7d99",
+  "i23_static": "221ad761c83d66ceeacbcc7b2cc646f1d5a6dc943e754bc056e60ee5e1af5bca",
+  "i23_tuned": "6a8e073c83844fdfc3d77e54738a2d8847907a4f23815c10878abcb9640f2d80",
+  "i23_e11ratio": "1f493a2fd6939abe68c5c6f6fedc1637363f9863073121ee951c53de981ae894",
+  "fill_a": "ed996d07a57680e89dec3222e2aa32a94a0b9a079229f559380fc36ef263c047",
+  "fill_b": "f53a953bbf82e98957fc234da7cea4f9e0713333c3b566aa6754225bdae77ca7",
+  "pi_pulse": "9860bea98cc69294f73cf06923a4cb4c478faf3e1c3efcefc8cf755f21d619fe"
+ },
+ "order_of_the_tasks": [
+  [
+   "fill_a",
+   "fill_a",
+   100
+  ],
+  [
+   "fill_b",
+   "fill_b",
+   100
+  ],
+  [
+   "pi_pulse",
+   "pi_pulse",
+   100
+  ],
+  [
+   "i00_static",
+   "i00_static",
+   200
+  ],
+  [
+   "i00_tuned",
+   "i00_tuned",
+   200
+  ],
+  [
+   "i00_e11ratio",
+   "i00_e11ratio",
+   200
+  ],
+  [
+   "i01_tuned",
+   "i01_tuned",
+   200
+  ],
+  [
+   "i01_e11ratio",
+   "i01_e11ratio",
+   200
+  ],
+  [
+   "i01_static",
+   "i01_static",
+   200
+  ],
+  [
+   "i02_e11ratio",
+   "i02_e11ratio",
+   200
+  ],
+  [
+   "i02_static",
+   "i02_static",
+   200
+  ],
+  [
+   "i02_tuned",
+   "i02_tuned",
+   200
+  ],
+  [
+   "i03_static",
+   "i03_static",
+   200
+  ],
+  [
+   "i03_tuned",
+   "i03_tuned",
+   200
+  ],
+  [
+   "i03_e11ratio",
+   "i03_e11ratio",
+   200
+  ],
+  [
+   "i04_tuned",
+   "i04_tuned",
+   200
+  ],
+  [
+   "i04_e11ratio",
+   "i04_e11ratio",
+   200
+  ],
+  [
+   "i04_static",
+   "i04_static",
+   200
+  ],
+  [
+   "i05_e11ratio",
+   "i05_e11ratio",
+   200
+  ],
+  [
+   "i05_static",
+   "i05_static",
+   200
+  ],
+  [
+   "i05_tuned",
+   "i05_tuned",
+   200
+  ],
+  [
+   "i06_static",
+   "i06_static",
+   200
+  ],
+  [
+   "i06_tuned",
+   "i06_tuned",
+   200
+  ],
+  [
+   "i06_e11ratio",
+   "i06_e11ratio",
+   200
+  ],
+  [
+   "i07_tuned",
+   "i07_tuned",
+   200
+  ],
+  [
+   "i07_e11ratio",
+   "i07_e11ratio",
+   200
+  ],
+  [
+   "i07_static",
+   "i07_static",
+   200
+  ],
+  [
+   "i08_e11ratio",
+   "i08_e11ratio",
+   200
+  ],
+  [
+   "i08_static",
+   "i08_static",
+   200
+  ],
+  [
+   "i08_tuned",
+   "i08_tuned",
+   200
+  ],
+  [
+   "i09_static",
+   "i09_static",
+   200
+  ],
+  [
+   "i09_tuned",
+   "i09_tuned",
+   200
+  ],
+  [
+   "i09_e11ratio",
+   "i09_e11ratio",
+   200
+  ],
+  [
+   "i10_tuned",
+   "i10_tuned",
+   200
+  ],
+  [
+   "i10_e11ratio",
+   "i10_e11ratio",
+   200
+  ],
+  [
+   "i10_static",
+   "i10_static",
+   200
+  ],
+  [
+   "i11_e11ratio",
+   "i11_e11ratio",
+   200
+  ],
+  [
+   "i11_static",
+   "i11_static",
+   200
+  ],
+  [
+   "i11_tuned",
+   "i11_tuned",
+   200
+  ],
+  [
+   "i12_static",
+   "i12_static",
+   200
+  ],
+  [
+   "i12_tuned",
+   "i12_tuned",
+   200
+  ],
+  [
+   "i12_e11ratio",
+   "i12_e11ratio",
+   200
+  ],
+  [
+   "i13_tuned",
+   "i13_tuned",
+   200
+  ],
+  [
+   "i13_e11ratio",
+   "i13_e11ratio",
+   200
+  ],
+  [
+   "i13_static",
+   "i13_static",
+   200
+  ],
+  [
+   "i14_e11ratio",
+   "i14_e11ratio",
+   200
+  ],
+  [
+   "i14_static",
+   "i14_static",
+   200
+  ],
+  [
+   "i14_tuned",
+   "i14_tuned",
+   200
+  ],
+  [
+   "i15_static",
+   "i15_static",
+   200
+  ],
+  [
+   "i15_tuned",
+   "i15_tuned",
+   200
+  ],
+  [
+   "i15_e11ratio",
+   "i15_e11ratio",
+   200
+  ],
+  [
+   "i16_tuned",
+   "i16_tuned",
+   200
+  ],
+  [
+   "i16_e11ratio",
+   "i16_e11ratio",
+   200
+  ],
+  [
+   "i16_static",
+   "i16_static",
+   200
+  ],
+  [
+   "i17_e11ratio",
+   "i17_e11ratio",
+   200
+  ],
+  [
+   "i17_static",
+   "i17_static",
+   200
+  ],
+  [
+   "i17_tuned",
+   "i17_tuned",
+   200
+  ],
+  [
+   "i18_static",
+   "i18_static",
+   200
+  ],
+  [
+   "i18_tuned",
+   "i18_tuned",
+   200
+  ],
+  [
+   "i18_e11ratio",
+   "i18_e11ratio",
+   200
+  ],
+  [
+   "i19_tuned",
+   "i19_tuned",
+   200
+  ],
+  [
+   "i19_e11ratio",
+   "i19_e11ratio",
+   200
+  ],
+  [
+   "i19_static",
+   "i19_static",
+   200
+  ],
+  [
+   "i20_e11ratio",
+   "i20_e11ratio",
+   200
+  ],
+  [
+   "i20_static",
+   "i20_static",
+   200
+  ],
+  [
+   "i20_tuned",
+   "i20_tuned",
+   200
+  ],
+  [
+   "i21_static",
+   "i21_static",
+   200
+  ],
+  [
+   "i21_tuned",
+   "i21_tuned",
+   200
+  ],
+  [
+   "i21_e11ratio",
+   "i21_e11ratio",
+   200
+  ],
+  [
+   "i22_tuned",
+   "i22_tuned",
+   200
+  ],
+  [
+   "i22_e11ratio",
+   "i22_e11ratio",
+   200
+  ],
+  [
+   "i22_static",
+   "i22_static",
+   200
+  ],
+  [
+   "i23_e11ratio",
+   "i23_e11ratio",
+   200
+  ],
+  [
+   "i23_static",
+   "i23_static",
+   200
+  ],
+  [
+   "i23_tuned",
+   "i23_tuned",
+   200
+  ],
+  [
+   "i00_static_repeat",
+   "i00_static",
+   200
+  ],
+  [
+   "i00_tuned_repeat",
+   "i00_tuned",
+   200
+  ],
+  [
+   "i00_e11ratio_repeat",
+   "i00_e11ratio",
+   200
+  ],
+  [
+   "i01_tuned_repeat",
+   "i01_tuned",
+   200
+  ],
+  [
+   "i01_e11ratio_repeat",
+   "i01_e11ratio",
+   200
+  ],
+  [
+   "i01_static_repeat",
+   "i01_static",
+   200
+  ],
+  [
+   "i02_e11ratio_repeat",
+   "i02_e11ratio",
+   200
+  ],
+  [
+   "i02_static_repeat",
+   "i02_static",
+   200
+  ],
+  [
+   "i02_tuned_repeat",
+   "i02_tuned",
+   200
+  ],
+  [
+   "i03_static_repeat",
+   "i03_static",
+   200
+  ],
+  [
+   "i03_tuned_repeat",
+   "i03_tuned",
+   200
+  ],
+  [
+   "i03_e11ratio_repeat",
+   "i03_e11ratio",
+   200
+  ]
+ ],
+ "layouts_as_they_are": {
+  "within_the_limits": 0,
+  "break_the_row_rule": 48
+ },
+ "instances": [
+  {
+   "index": 0,
+   "spacing_km": 10.99572647802886,
+   "points_km": [
+    [
+     20.72795734899149,
+     28.821932367549543
+    ],
+    [
+     5.650858867827666,
+     28.673776365866388
+    ],
+    [
+     2.9673072515701193,
+     16.762813532719093
+    ],
+    [
+     39.13575440510121,
+     34.6390464961231
+    ],
+    [
+     14.528478479572877,
+     10.653279049490628
+    ],
+    [
+     26.755832508169718,
+     4.684517609149221
+    ],
+    [
+     9.471686319882577,
+     0.45333919096115505
+    ],
+    [
+     28.621552471012556,
+     11.060659833939127
+    ]
+   ],
+   "conflicts": [
+    [
+     5,
+     7
+    ]
+   ],
+   "optimum": 7,
+   "greedy": 7,
+   "uniform_random_subsets": {
+    "raw_independent": 0.75,
+    "raw_optimal": 0.0078125
+   },
+   "static": {
+    "label": "i00_static",
+    "sha256": "ba9855099c327359743977f5c21f490f47b796d20d4048c037c86e1080eb0c4b",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      11.2,
+      24.6
+     ],
+     [
+      0.0,
+      19.9
+     ],
+     [
+      1.7,
+      10.1
+     ],
+     [
+      22.9,
+      34.5
+     ],
+     [
+      12.1,
+      10.1
+     ],
+     [
+      23.0,
+      10.1
+     ],
+     [
+      11.5,
+      0.0
+     ],
+     [
+      22.4,
+      14.1
+     ]
+    ],
+    "radius_um": 7.0,
+    "turned_deg": 22.5,
+    "largest_move_um": 0.8708,
+    "gap_around_the_radius": 1.4209,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 46069239.85754235,
+    "simulator": {
+     "seed": 2749179582,
+     "after": {
+      "10010001": 2,
+      "10001001": 1,
+      "10000100": 16,
+      "10000001": 5,
+      "01010001": 2,
+      "01000101": 1,
+      "01000100": 20,
+      "01000001": 14,
+      "00100100": 23,
+      "00100001": 20,
+      "00010101": 1,
+      "00010100": 10,
+      "00010001": 10,
+      "00001101": 2,
+      "00001100": 24,
+      "00001001": 32,
+      "00000111": 1,
+      "00000110": 15,
+      "00000101": 66,
+      "00000100": 871,
+      "00000011": 11,
+      "00000001": 853
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.862,
+     "raw_independent": 1.0,
+     "mean_excited": 6.857
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.39818355526125015,
+     "raw_independent": 0.9565087499999998
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.835,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i00_tuned",
+    "sha256": "c657b9a9bad40a2a1dd12528e132c0c969ed4414c73b34a4d0a31929e924ab16",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      11.1,
+      27.9
+     ],
+     [
+      0.0,
+      20.2
+     ],
+     [
+      5.3,
+      8.2
+     ],
+     [
+      21.2,
+      43.5
+     ],
+     [
+      17.6,
+      12.2
+     ],
+     [
+      30.3,
+      16.2
+     ],
+     [
+      20.1,
+      0.0
+     ],
+     [
+      27.8,
+      20.2
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 39.5,
+    "largest_move_um": 1.2747,
+    "gap_around_the_radius": 1.4885,
+    "rabi_rad_s": 15799999.999999959,
+    "final_detuning_rad_s": 31599999.999999918,
+    "simulator": {
+     "seed": 2586686737,
+     "after": {
+      "10001001": 1,
+      "10000100": 18,
+      "10000001": 13,
+      "01100100": 1,
+      "01100001": 1,
+      "01010100": 1,
+      "01000101": 1,
+      "01000100": 15,
+      "01000001": 22,
+      "00110001": 1,
+      "00101100": 1,
+      "00100110": 1,
+      "00100101": 1,
+      "00100100": 15,
+      "00100001": 18,
+      "00010100": 11,
+      "00010001": 14,
+      "00001100": 21,
+      "00001001": 28,
+      "00000110": 12,
+      "00000101": 36,
+      "00000100": 821,
+      "00000011": 11,
+      "00000001": 936
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.8785,
+     "raw_independent": 1.0,
+     "mean_excited": 6.874
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4049392119300001,
+     "raw_independent": 0.9558074999999995
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.81,
+     "raw_independent": 1.0
+    }
+   },
+   "e11ratio": {
+    "label": "i00_e11ratio",
+    "sha256": "46934ef8591ceb15a5c772439318e318e32a1d2881c0e7bde4bc98d4c4ed657b",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      11.1,
+      27.9
+     ],
+     [
+      0.0,
+      20.2
+     ],
+     [
+      5.3,
+      8.2
+     ],
+     [
+      21.2,
+      43.5
+     ],
+     [
+      17.6,
+      12.2
+     ],
+     [
+      30.3,
+      16.2
+     ],
+     [
+      20.1,
+      0.0
+     ],
+     [
+      27.8,
+      20.2
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 39.5,
+    "largest_move_um": 1.2747,
+    "gap_around_the_radius": 1.4885,
+    "rabi_rad_s": 15799999.999999959,
+    "final_detuning_rad_s": 23699999.99999994,
+    "simulator": {
+     "seed": 3182830680,
+     "after": {
+      "10000100": 9,
+      "10000001": 8,
+      "01000100": 12,
+      "01000001": 13,
+      "00100100": 10,
+      "00100001": 12,
+      "00010110": 1,
+      "00010100": 3,
+      "00010001": 2,
+      "00001100": 10,
+      "00001001": 13,
+      "00000110": 10,
+      "00000101": 93,
+      "00000100": 880,
+      "00000011": 15,
+      "00000001": 909
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.8945,
+     "raw_independent": 1.0,
+     "mean_excited": 6.894
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4126553415900001,
+     "raw_independent": 0.9569762499999979
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.885,
+     "raw_independent": 1.0
+    }
+   }
+  },
+  {
+   "index": 1,
+   "spacing_km": 11.601772317790143,
+   "points_km": [
+    [
+     18.308725147126857,
+     27.374865459492565
+    ],
+    [
+     16.42147118615322,
+     9.016841588155259
+    ],
+    [
+     20.839091510681538,
+     4.637543027564246
+    ],
+    [
+     39.81551970597426,
+     22.601048705433307
+    ],
+    [
+     18.859783783837365,
+     39.61678912138297
+    ],
+    [
+     8.856042557618133,
+     38.84232531180045
+    ],
+    [
+     2.2470801145254615,
+     2.6499164573936396
+    ],
+    [
+     15.273804530823437,
+     17.95964110001838
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     7
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     7
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "optimum": 5,
+   "greedy": 5,
+   "uniform_random_subsets": {
+    "raw_independent": 0.375,
+    "raw_optimal": 0.0234375
+   },
+   "static": {
+    "label": "i01_static",
+    "sha256": "c628449de79cba1967beeb2238914ac1258c942cee3c878a6ba766fbc6628efb",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      7.8,
+      8.8
+     ],
+     [
+      19.6,
+      8.8
+     ],
+     [
+      21.6,
+      12.8
+     ],
+     [
+      7.5,
+      20.4
+     ],
+     [
+      0.0,
+      4.8
+     ],
+     [
+      2.0,
+      0.0
+     ],
+     [
+      25.7,
+      0.0
+     ],
+     [
+      14.1,
+      8.8
+     ]
+    ],
+    "radius_um": 7.1306,
+    "turned_deg": 103.5,
+    "largest_move_um": 1.5439,
+    "gap_around_the_radius": 1.1318,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 41233928.69157572,
+    "simulator": {
+     "seed": 1575845733,
+     "after": {
+      "11100100": 1,
+      "11001010": 2,
+      "11001001": 21,
+      "11001000": 86,
+      "11000100": 18,
+      "10101001": 1,
+      "01101001": 8,
+      "01011001": 5,
+      "01001101": 13,
+      "01001011": 8,
+      "01001001": 1537,
+      "01000101": 114,
+      "00101101": 2,
+      "00101001": 178,
+      "00100101": 6
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9695,
+     "raw_independent": 1.0,
+     "mean_excited": 4.97
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5005408406568749,
+     "raw_independent": 0.8712170346874968
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.96,
+     "raw_independent": 0.99
+    }
+   },
+   "tuned": {
+    "label": "i01_tuned",
+    "sha256": "57c8954ecb49747e9dc668195e926416ce5bdbd05e174cb4c5bc66e0a3a74e7b",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      10.8,
+      22.2
+     ],
+     [
+      17.6,
+      10.1
+     ],
+     [
+      22.2,
+      10.1
+     ],
+     [
+      26.1,
+      30.2
+     ],
+     [
+      5.8,
+      30.2
+     ],
+     [
+      0.0,
+      26.2
+     ],
+     [
+      11.6,
+      0.0
+     ],
+     [
+      13.0,
+      15.1
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 35.0,
+    "largest_move_um": 0.8741,
+    "gap_around_the_radius": 1.1256,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 3463246262,
+     "after": {
+      "11001100": 2,
+      "11001001": 1,
+      "11001000": 360,
+      "11000101": 4,
+      "11000100": 280,
+      "11000001": 1,
+      "11000000": 87,
+      "01101000": 1,
+      "01001100": 2,
+      "01001001": 374,
+      "01001000": 427,
+      "01000101": 160,
+      "01000100": 172,
+      "01000001": 47,
+      "01000000": 32,
+      "00101001": 36,
+      "00100101": 11,
+      "00100001": 3
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.6105,
+     "raw_independent": 0.614,
+     "mean_excited": 5.396
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.35364686821875024,
+     "raw_independent": 0.5980193103125013
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.365,
+     "raw_independent": 0.365
+    }
+   },
+   "e11ratio": {
+    "label": "i01_e11ratio",
+    "sha256": "b86b54552d17fe77331c55e0426785c3c6481f7572dba591e1595ac18564d4eb",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      10.8,
+      22.2
+     ],
+     [
+      17.6,
+      10.1
+     ],
+     [
+      22.2,
+      10.1
+     ],
+     [
+      26.1,
+      30.2
+     ],
+     [
+      5.8,
+      30.2
+     ],
+     [
+      0.0,
+      26.2
+     ],
+     [
+      11.6,
+      0.0
+     ],
+     [
+      13.0,
+      15.1
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 35.0,
+    "largest_move_um": 0.8741,
+    "gap_around_the_radius": 1.1256,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 2446049620,
+     "after": {
+      "11101000": 4,
+      "11100100": 6,
+      "11011000": 1,
+      "11010100": 1,
+      "11001100": 6,
+      "11001001": 19,
+      "11001000": 502,
+      "11000110": 1,
+      "11000101": 11,
+      "11000100": 387,
+      "11000000": 2,
+      "10100101": 1,
+      "01101101": 1,
+      "01101001": 2,
+      "01100101": 1,
+      "01011001": 3,
+      "01010101": 1,
+      "01001101": 21,
+      "01001100": 1,
+      "01001001": 683,
+      "01001000": 57,
+      "01000101": 192,
+      "01000100": 7,
+      "01000001": 7,
+      "01000000": 1,
+      "00101101": 1,
+      "00101001": 47,
+      "00100101": 33,
+      "00100001": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.922,
+     "raw_independent": 0.962,
+     "mean_excited": 4.997
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.47955735984093784,
+     "raw_independent": 0.8435985132812491
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.74,
+     "raw_independent": 0.78
+    }
+   }
+  },
+  {
+   "index": 2,
+   "spacing_km": 10.422217513949505,
+   "points_km": [
+    [
+     3.348507978716504,
+     4.458071333138767
+    ],
+    [
+     23.545223981880824,
+     22.24407951032186
+    ],
+    [
+     21.87704408925342,
+     12.962686315706913
+    ],
+    [
+     9.808829078568442,
+     36.78528757372056
+    ],
+    [
+     37.225312525300886,
+     16.182334637868795
+    ],
+    [
+     31.138699427098217,
+     13.779774128561089
+    ],
+    [
+     24.276304925093477,
+     28.206883250815817
+    ],
+    [
+     9.464963030609264,
+     12.065195537500571
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     7
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "optimum": 5,
+   "greedy": 5,
+   "uniform_random_subsets": {
+    "raw_independent": 0.3046875,
+    "raw_optimal": 0.0078125
+   },
+   "static": {
+    "label": "i02_static",
+    "sha256": "43c2257a3d011d03212d001c79d4944dac2576c78b45defcb9b4434ff0962cb4",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      22.1,
+      14.6
+     ],
+     [
+      4.3,
+      14.6
+     ],
+     [
+      9.1,
+      18.6
+     ],
+     [
+      4.8,
+      0.0
+     ],
+     [
+      0.0,
+      22.6
+     ],
+     [
+      4.2,
+      22.6
+     ],
+     [
+      1.3,
+      10.6
+     ],
+     [
+      15.7,
+      14.6
+     ]
+    ],
+    "radius_um": 7.0048,
+    "turned_deg": 139.0,
+    "largest_move_um": 1.178,
+    "gap_around_the_radius": 1.0945,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 45878435.509231426,
+    "simulator": {
+     "seed": 604531480,
+     "after": {
+      "11101000": 2,
+      "11000101": 5,
+      "11000100": 6,
+      "10100110": 1,
+      "01100101": 22,
+      "01010101": 6,
+      "01001111": 1,
+      "01001101": 20,
+      "01000111": 17,
+      "01000101": 1920
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.963,
+     "raw_independent": 1.0,
+     "mean_excited": 4.963
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4914515420887499,
+     "raw_independent": 0.8630076114453126
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.945,
+     "raw_independent": 0.99
+    }
+   },
+   "tuned": {
+    "label": "i02_tuned",
+    "sha256": "60f9e0242f8c23c46633dd88b5a6fe20b764f36cc29e2788256e695a2cbcd57b",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      15.2,
+      0.0
+     ],
+     [
+      15.9,
+      21.4
+     ],
+     [
+      20.4,
+      15.3
+     ],
+     [
+      0.0,
+      21.4
+     ],
+     [
+      26.9,
+      25.8
+     ],
+     [
+      25.0,
+      21.4
+     ],
+     [
+      12.9,
+      25.8
+     ],
+     [
+      14.1,
+      7.6
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 46.5,
+    "largest_move_um": 0.4742,
+    "gap_around_the_radius": 1.0876,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 558691218,
+     "after": {
+      "11101000": 1,
+      "11100100": 1,
+      "11001000": 2,
+      "11000101": 1,
+      "11000100": 288,
+      "10100110": 1,
+      "01101000": 5,
+      "01100101": 1,
+      "01100100": 11,
+      "01010100": 2,
+      "01001101": 2,
+      "01001100": 2,
+      "01001001": 1,
+      "01001000": 4,
+      "01000111": 2,
+      "01000101": 569,
+      "01000100": 1099,
+      "00100110": 1,
+      "00000111": 2,
+      "00000110": 5
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.4285,
+     "raw_independent": 0.433,
+     "mean_excited": 5.55
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.2769414484781251,
+     "raw_independent": 0.47028615354062586
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.39,
+     "raw_independent": 0.395
+    }
+   },
+   "e11ratio": {
+    "label": "i02_e11ratio",
+    "sha256": "d877350db26be8634dc317ad979b052db3b17cddecdb40e1e55b32396540ffc9",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      15.2,
+      0.0
+     ],
+     [
+      15.9,
+      21.4
+     ],
+     [
+      20.4,
+      15.3
+     ],
+     [
+      0.0,
+      21.4
+     ],
+     [
+      26.9,
+      25.8
+     ],
+     [
+      25.0,
+      21.4
+     ],
+     [
+      12.9,
+      25.8
+     ],
+     [
+      14.1,
+      7.6
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 46.5,
+    "largest_move_um": 0.4742,
+    "gap_around_the_radius": 1.0876,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 1807699365,
+     "after": {
+      "11101000": 5,
+      "11100110": 1,
+      "11100100": 6,
+      "11010100": 3,
+      "11001101": 1,
+      "11001100": 1,
+      "11000110": 3,
+      "11000101": 9,
+      "11000100": 444,
+      "10100110": 2,
+      "01101001": 10,
+      "01101000": 7,
+      "01100101": 9,
+      "01100100": 8,
+      "01010101": 4,
+      "01001101": 6,
+      "01001001": 2,
+      "01001000": 1,
+      "01000111": 5,
+      "01000101": 1099,
+      "01000100": 351,
+      "00101011": 5,
+      "00101010": 3,
+      "00100111": 9,
+      "00100110": 3,
+      "00000111": 3
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.7715,
+     "raw_independent": 0.811,
+     "mean_excited": 5.136
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4123905240009376,
+     "raw_independent": 0.7318756240000018
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.79,
+     "raw_independent": 0.825
+    }
+   }
+  },
+  {
+   "index": 3,
+   "spacing_km": 16.37108213570753,
+   "points_km": [
+    [
+     13.579035499439179,
+     10.43380782909967
+    ],
+    [
+     24.69864871820605,
+     29.597355246042646
+    ],
+    [
+     23.276026384654557,
+     6.89154329617355
+    ],
+    [
+     1.7553539099186377,
+     8.410333816705462
+    ],
+    [
+     34.641773221529384,
+     27.81739622099989
+    ],
+    [
+     5.015334731921133,
+     29.326488480216838
+    ],
+    [
+     15.818650648956574,
+     23.050020047189875
+    ],
+    [
+     30.149429786566145,
+     9.203128730258507
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     5,
+     6
+    ]
+   ],
+   "optimum": 4,
+   "greedy": 4,
+   "uniform_random_subsets": {
+    "raw_independent": 0.234375,
+    "raw_optimal": 0.03125
+   },
+   "static": {
+    "label": "i03_static",
+    "sha256": "0c9b2447d9d187c0df0581496bd19f60b13c37a5e6cd5aa250c785b499e89db0",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      13.1,
+      9.5
+     ],
+     [
+      5.2,
+      0.0
+     ],
+     [
+      8.1,
+      13.5
+     ],
+     [
+      19.7,
+      9.5
+     ],
+     [
+      0.0,
+      4.0
+     ],
+     [
+      16.0,
+      0.0
+     ],
+     [
+      10.6,
+      4.0
+     ],
+     [
+      4.1,
+      13.5
+     ]
+    ],
+    "radius_um": 8.0595,
+    "turned_deg": 170.5,
+    "largest_move_um": 1.0889,
+    "gap_around_the_radius": 1.1993,
+    "rabi_rad_s": 9888545.82952942,
+    "final_detuning_rad_s": 19777091.65905884,
+    "simulator": {
+     "seed": 1494742929,
+     "after": {
+      "11110100": 1,
+      "11110010": 16,
+      "11101010": 9,
+      "11100111": 1,
+      "11100110": 14,
+      "11100101": 3,
+      "11100100": 32,
+      "11100011": 2,
+      "11100010": 606,
+      "11010101": 2,
+      "11010011": 4,
+      "11001011": 3,
+      "11000111": 16,
+      "11000101": 19,
+      "11000011": 671,
+      "10111010": 15,
+      "10101110": 15,
+      "10101011": 1,
+      "10101010": 352,
+      "10011011": 1,
+      "10001011": 173,
+      "01110110": 8,
+      "01110010": 31,
+      "00111110": 1,
+      "00111010": 3,
+      "00001011": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9435,
+     "raw_independent": 0.9995,
+     "mean_excited": 3.944
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5165322025204688,
+     "raw_independent": 0.829757161742186
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.985,
+     "raw_independent": 0.995
+    }
+   },
+   "tuned": {
+    "label": "i03_tuned",
+    "sha256": "44069ce4ea3227496893968bd7b5fad9d1defda8c37cf7a7b39105220f8dd1ab",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      13.6,
+      9.9
+     ],
+     [
+      5.5,
+      0.0
+     ],
+     [
+      8.4,
+      13.9
+     ],
+     [
+      20.4,
+      9.9
+     ],
+     [
+      0.0,
+      4.0
+     ],
+     [
+      16.6,
+      0.0
+     ],
+     [
+      11.1,
+      4.0
+     ],
+     [
+      4.3,
+      13.9
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 170.5,
+    "largest_move_um": 1.0557,
+    "gap_around_the_radius": 1.21,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 2790060434,
+     "after": {
+      "11110010": 1,
+      "11101010": 13,
+      "11100110": 1,
+      "11100100": 96,
+      "11100011": 7,
+      "11100010": 712,
+      "11100001": 1,
+      "11000101": 47,
+      "11000011": 389,
+      "10101110": 1,
+      "10101011": 4,
+      "10101010": 420,
+      "10100010": 6,
+      "10001011": 134,
+      "10000011": 3,
+      "01111010": 2,
+      "01110010": 120,
+      "01110000": 1,
+      "01100010": 2,
+      "00111010": 39,
+      "00101010": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9785,
+     "raw_independent": 0.993,
+     "mean_excited": 3.992
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5341414850625001,
+     "raw_independent": 0.8242623756562486
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.945,
+     "raw_independent": 0.95
+    }
+   },
+   "e11ratio": {
+    "label": "i03_e11ratio",
+    "sha256": "e8725192d77d1f1819d6b0ed617cf4d1eb4b54e524f654e438c2785878677cc9",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      13.6,
+      9.9
+     ],
+     [
+      5.5,
+      0.0
+     ],
+     [
+      8.4,
+      13.9
+     ],
+     [
+      20.4,
+      9.9
+     ],
+     [
+      0.0,
+      4.0
+     ],
+     [
+      16.6,
+      0.0
+     ],
+     [
+      11.1,
+      4.0
+     ],
+     [
+      4.3,
+      13.9
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 170.5,
+    "largest_move_um": 1.0557,
+    "gap_around_the_radius": 1.21,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 3145865463,
+     "after": {
+      "11111010": 1,
+      "11110100": 1,
+      "11110011": 1,
+      "11110010": 3,
+      "11101100": 1,
+      "11101010": 17,
+      "11100110": 11,
+      "11100100": 73,
+      "11100011": 4,
+      "11100010": 737,
+      "11010101": 1,
+      "11010011": 5,
+      "11001011": 9,
+      "11000111": 3,
+      "11000101": 45,
+      "11000011": 426,
+      "11000001": 1,
+      "10111010": 3,
+      "10101110": 1,
+      "10101011": 3,
+      "10101010": 388,
+      "10001011": 137,
+      "01111010": 1,
+      "01110010": 50,
+      "01100010": 1,
+      "00111010": 77
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9665,
+     "raw_independent": 0.999,
+     "mean_excited": 3.967
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5280411671153129,
+     "raw_independent": 0.8290063530234385
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.94,
+     "raw_independent": 0.995
+    }
+   }
+  },
+  {
+   "index": 4,
+   "spacing_km": 8.770326129644584,
+   "points_km": [
+    [
+     27.23078346411661,
+     37.64726310092276
+    ],
+    [
+     13.366708901549348,
+     7.630493566193164
+    ],
+    [
+     2.7019652509616954,
+     1.9717935431694977
+    ],
+    [
+     37.35587667783614,
+     2.6149344691807386
+    ],
+    [
+     9.554375341619368,
+     12.422275595265027
+    ],
+    [
+     38.99320110068019,
+     21.374938219877897
+    ],
+    [
+     14.068356634497086,
+     30.517249500515735
+    ],
+    [
+     29.209981478335564,
+     26.504371110439372
+    ]
+   ],
+   "conflicts": [
+    [
+     1,
+     4
+    ]
+   ],
+   "optimum": 7,
+   "greedy": 7,
+   "uniform_random_subsets": {
+    "raw_independent": 0.75,
+    "raw_optimal": 0.0078125
+   },
+   "static": {
+    "label": "i04_static",
+    "sha256": "9ae0f460c6355fad66e444e71618968df199da6e7053fa81aa6f1a88281216e6",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      0.0,
+      32.5
+     ],
+     [
+      19.7,
+      10.2
+     ],
+     [
+      21.0,
+      0.0
+     ],
+     [
+      31.1,
+      28.5
+     ],
+     [
+      14.7,
+      10.2
+     ],
+     [
+      16.6,
+      36.5
+     ],
+     [
+      1.8,
+      17.8
+     ],
+     [
+      9.5,
+      28.5
+     ]
+    ],
+    "radius_um": 7.0,
+    "turned_deg": 69.0,
+    "largest_move_um": 1.1096,
+    "gap_around_the_radius": 1.4,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 46069239.85754235,
+    "simulator": {
+     "seed": 2871605699,
+     "after": {
+      "11000010": 1,
+      "11000000": 14,
+      "10001000": 8,
+      "01110000": 1,
+      "01100100": 2,
+      "01100010": 1,
+      "01100000": 13,
+      "01011000": 1,
+      "01010010": 1,
+      "01010001": 2,
+      "01010000": 18,
+      "01001000": 58,
+      "01000100": 21,
+      "01000010": 22,
+      "01000001": 33,
+      "01000000": 1227,
+      "00111000": 1,
+      "00101000": 9,
+      "00011000": 9,
+      "00001100": 6,
+      "00001010": 3,
+      "00001001": 16,
+      "00001000": 533
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.88,
+     "raw_independent": 1.0,
+     "mean_excited": 6.875
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4058500509562502,
+     "raw_independent": 0.9562537500000023
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.825,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i04_tuned",
+    "sha256": "35334fae0fa27739c7e51d740cc5b16844084abf9a200fad2369185e3a301b2a",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      0.0,
+      19.6
+     ],
+     [
+      32.3,
+      11.3
+     ],
+     [
+      39.5,
+      0.0
+     ],
+     [
+      34.0,
+      34.7
+     ],
+     [
+      28.0,
+      7.3
+     ],
+     [
+      14.8,
+      34.7
+     ],
+     [
+      9.1,
+      7.3
+     ],
+     [
+      11.0,
+      23.6
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 98.0,
+    "largest_move_um": 1.0288,
+    "gap_around_the_radius": 1.399,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 2550291051,
+     "after": {
+      "11010000": 1,
+      "11001000": 1,
+      "11000000": 17,
+      "10001000": 22,
+      "01101000": 2,
+      "01100000": 19,
+      "01010010": 1,
+      "01010001": 1,
+      "01010000": 19,
+      "01001100": 1,
+      "01001010": 1,
+      "01001001": 1,
+      "01001000": 48,
+      "01000110": 1,
+      "01000100": 20,
+      "01000011": 1,
+      "01000010": 9,
+      "01000001": 20,
+      "01000000": 850,
+      "00101000": 17,
+      "00011000": 14,
+      "00001100": 15,
+      "00001011": 1,
+      "00001010": 19,
+      "00001001": 23,
+      "00001000": 876
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.863,
+     "raw_independent": 1.0,
+     "mean_excited": 6.857
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.3983660576775,
+     "raw_independent": 0.9561475000000002
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.855,
+     "raw_independent": 1.0
+    }
+   },
+   "e11ratio": {
+    "label": "i04_e11ratio",
+    "sha256": "54a65a262d10d0e35fa7e14c3d29fe58e51f3d477c4d06e6a241fef241502f4b",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      0.0,
+      19.6
+     ],
+     [
+      32.3,
+      11.3
+     ],
+     [
+      39.5,
+      0.0
+     ],
+     [
+      34.0,
+      34.7
+     ],
+     [
+      28.0,
+      7.3
+     ],
+     [
+      14.8,
+      34.7
+     ],
+     [
+      9.1,
+      7.3
+     ],
+     [
+      11.0,
+      23.6
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 98.0,
+    "largest_move_um": 1.0288,
+    "gap_around_the_radius": 1.399,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 1114355207,
+     "after": {
+      "11000100": 1,
+      "11000000": 15,
+      "10001100": 1,
+      "10001000": 10,
+      "01100000": 9,
+      "01010000": 6,
+      "01001000": 110,
+      "01000101": 1,
+      "01000100": 12,
+      "01000011": 1,
+      "01000010": 8,
+      "01000001": 16,
+      "01000000": 891,
+      "00101000": 17,
+      "00011000": 4,
+      "00001100": 19,
+      "00001010": 11,
+      "00001001": 9,
+      "00001000": 859
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.875,
+     "raw_independent": 1.0,
+     "mean_excited": 6.873
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.404415545715,
+     "raw_independent": 0.9573375000000004
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.9,
+     "raw_independent": 1.0
+    }
+   }
+  },
+  {
+   "index": 5,
+   "spacing_km": 23.35509391218239,
+   "points_km": [
+    [
+     15.853213855136277,
+     39.78377907856419
+    ],
+    [
+     2.085953898619999,
+     9.103680926017997
+    ],
+    [
+     25.79529458062975,
+     37.41381754294058
+    ],
+    [
+     37.37151918659988,
+     13.33103462152458
+    ],
+    [
+     28.407062197077067,
+     3.97758902847535
+    ],
+    [
+     33.20341671354184,
+     25.331544598832547
+    ],
+    [
+     11.740197160353244,
+     20.896216462523476
+    ],
+    [
+     2.7048176650866473,
+     26.9815909867041
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     1,
+     7
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     6,
+     7
+    ]
+   ],
+   "optimum": 3,
+   "greedy": 3,
+   "uniform_random_subsets": {
+    "raw_independent": 0.1171875,
+    "raw_optimal": 0.0234375
+   },
+   "static": {
+    "label": "i05_static",
+    "sha256": "0d6940661d362f89faf4a0356f2b49de24df5a150ee7b2c73fcaf1c363fedd5c",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      1.7,
+      0.0
+     ],
+     [
+      14.5,
+      4.0
+     ],
+     [
+      0.0,
+      4.0
+     ],
+     [
+      4.2,
+      13.2
+     ],
+     [
+      9.3,
+      13.2
+     ],
+     [
+      1.7,
+      8.9
+     ],
+     [
+      8.5,
+      4.0
+     ],
+     [
+      9.0,
+      0.0
+     ]
+    ],
+    "radius_um": 9.0789,
+    "turned_deg": 130.5,
+    "largest_move_um": 0.3404,
+    "gap_around_the_radius": 1.0172,
+    "rabi_rad_s": 4839117.105990779,
+    "final_detuning_rad_s": 9678234.211981557,
+    "simulator": {
+     "seed": 575310029,
+     "after": {
+      "11111110": 1,
+      "11111101": 2,
+      "11111011": 1,
+      "11111010": 2,
+      "11110111": 1,
+      "11110110": 5,
+      "11110101": 1,
+      "11101111": 7,
+      "11101110": 22,
+      "11101101": 19,
+      "11011110": 2,
+      "11010111": 22,
+      "11010110": 7,
+      "11001111": 7,
+      "11001110": 1,
+      "10111111": 1,
+      "10111011": 4,
+      "10110111": 4,
+      "10101111": 25,
+      "10011111": 38,
+      "10010111": 277,
+      "10001111": 79,
+      "01111111": 1,
+      "01110111": 9,
+      "01101111": 14,
+      "00111111": 52,
+      "00111011": 19,
+      "00110111": 238,
+      "00110011": 3,
+      "00101111": 1136
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.869,
+     "raw_independent": 0.989,
+     "mean_excited": 2.874
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5022714879982811,
+     "raw_independent": 0.7804050067839071
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.84,
+     "raw_independent": 0.99
+    }
+   },
+   "tuned": {
+    "label": "i05_tuned",
+    "sha256": "f990da1375fdc85c3672f21f694ce729e139178de11727dc65d17a0142d92e8b",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      1.8,
+      0.0
+     ],
+     [
+      14.5,
+      4.0
+     ],
+     [
+      0.0,
+      4.0
+     ],
+     [
+      4.4,
+      13.2
+     ],
+     [
+      9.5,
+      13.2
+     ],
+     [
+      1.8,
+      8.9
+     ],
+     [
+      8.6,
+      4.0
+     ],
+     [
+      9.0,
+      0.0
+     ]
+    ],
+    "radius_um": 9.0789,
+    "turned_deg": 130.0,
+    "largest_move_um": 0.3973,
+    "gap_around_the_radius": 1.0182,
+    "rabi_rad_s": 9678234.211981557,
+    "final_detuning_rad_s": 19356468.423963115,
+    "simulator": {
+     "seed": 4207743675,
+     "after": {
+      "11111010": 2,
+      "11111001": 1,
+      "11110110": 1,
+      "11110101": 5,
+      "11110010": 7,
+      "11101110": 1,
+      "11010111": 3,
+      "11010110": 11,
+      "11001110": 1,
+      "11001101": 1,
+      "10111011": 1,
+      "10110011": 17,
+      "10101111": 1,
+      "10010111": 86,
+      "10001111": 71,
+      "01110011": 1,
+      "01101111": 2,
+      "00111111": 14,
+      "00111011": 92,
+      "00110111": 689,
+      "00110011": 407,
+      "00101111": 586
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.722,
+     "raw_independent": 0.737,
+     "mean_excited": 3.188
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.42555833377187496,
+     "raw_independent": 0.6052792475445317
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.86,
+     "raw_independent": 0.865
+    }
+   },
+   "e11ratio": {
+    "label": "i05_e11ratio",
+    "sha256": "44b45f1ac9da2a86d1f4f6d4081cd56c1b889f8f820a64734e699f17a1a64e0e",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      1.8,
+      0.0
+     ],
+     [
+      14.5,
+      4.0
+     ],
+     [
+      0.0,
+      4.0
+     ],
+     [
+      4.4,
+      13.2
+     ],
+     [
+      9.5,
+      13.2
+     ],
+     [
+      1.8,
+      8.9
+     ],
+     [
+      8.6,
+      4.0
+     ],
+     [
+      9.0,
+      0.0
+     ]
+    ],
+    "radius_um": 9.0789,
+    "turned_deg": 130.0,
+    "largest_move_um": 0.3973,
+    "gap_around_the_radius": 1.0182,
+    "rabi_rad_s": 9678234.211981557,
+    "final_detuning_rad_s": 14517351.317972336,
+    "simulator": {
+     "seed": 2037724138,
+     "after": {
+      "11111101": 2,
+      "11110110": 26,
+      "11110101": 4,
+      "11110010": 14,
+      "11101110": 8,
+      "11101101": 4,
+      "11011110": 1,
+      "11011101": 1,
+      "11010111": 11,
+      "11010110": 21,
+      "11001111": 7,
+      "11001110": 11,
+      "10111111": 2,
+      "10111011": 25,
+      "10110111": 21,
+      "10110011": 40,
+      "10101111": 28,
+      "10011111": 7,
+      "10010111": 199,
+      "10001111": 146,
+      "01111011": 1,
+      "01110111": 40,
+      "01110011": 2,
+      "01101111": 11,
+      "00111111": 48,
+      "00111011": 77,
+      "00110111": 653,
+      "00110011": 50,
+      "00101111": 540
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.785,
+     "raw_independent": 0.9075,
+     "mean_excited": 2.9
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4557625101679686,
+     "raw_independent": 0.7267084761976561
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.835,
+     "raw_independent": 0.935
+    }
+   }
+  },
+  {
+   "index": 6,
+   "spacing_km": 15.924723274454845,
+   "points_km": [
+    [
+     16.966166283308016,
+     39.10070378588937
+    ],
+    [
+     0.8237305966431085,
+     19.017699022556954
+    ],
+    [
+     6.7091514582752065,
+     11.47435516347354
+    ],
+    [
+     29.05731528085719,
+     18.993107328858613
+    ],
+    [
+     10.414703958211998,
+     33.47901262386392
+    ],
+    [
+     8.165313831063191,
+     3.678271951362899
+    ],
+    [
+     38.33634986788206,
+     25.793243496833025
+    ],
+    [
+     26.484181540275724,
+     2.44739077518203
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3,
+     6
+    ]
+   ],
+   "optimum": 5,
+   "greedy": 5,
+   "uniform_random_subsets": {
+    "raw_independent": 0.3515625,
+    "raw_optimal": 0.015625
+   },
+   "static": {
+    "label": "i06_static",
+    "sha256": "09e3086f976032de9a466bc084751eb212d3df05089d8138345f353368a59c28",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      7.7,
+      0.0
+     ],
+     [
+      18.9,
+      5.1
+     ],
+     [
+      17.5,
+      10.2
+     ],
+     [
+      5.6,
+      10.2
+     ],
+     [
+      11.8,
+      0.0
+     ],
+     [
+      18.2,
+      14.2
+     ],
+     [
+      0.0,
+      10.2
+     ],
+     [
+      9.9,
+      18.2
+     ]
+    ],
+    "radius_um": 7.0,
+    "turned_deg": 159.0,
+    "largest_move_um": 0.7598,
+    "gap_around_the_radius": 1.2488,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 46069239.85754235,
+    "simulator": {
+     "seed": 2445275807,
+     "after": {
+      "10111000": 9,
+      "10110001": 1,
+      "10110000": 19,
+      "01111001": 1,
+      "01111000": 18,
+      "01011100": 1,
+      "00111100": 26,
+      "00111010": 7,
+      "00111001": 10,
+      "00111000": 1868,
+      "00101110": 1,
+      "00101011": 1,
+      "00101010": 38
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9625,
+     "raw_independent": 1.0,
+     "mean_excited": 4.962
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.49426662921750003,
+     "raw_independent": 0.8672600978156261
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.945,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i06_tuned",
+    "sha256": "b183365f82f237f9f3b4b0c60caa4fe0b56cda2da0f877defdd45ea5a804796a",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      1.4,
+      21.1
+     ],
+     [
+      0.0,
+      5.4
+     ],
+     [
+      5.5,
+      5.4
+     ],
+     [
+      14.2,
+      15.7
+     ],
+     [
+      0.0,
+      15.7
+     ],
+     [
+      8.8,
+      0.0
+     ],
+     [
+      16.6,
+      21.1
+     ],
+     [
+      18.4,
+      5.4
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 33.5,
+    "largest_move_um": 1.0519,
+    "gap_around_the_radius": 1.2311,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 4207790015,
+     "after": {
+      "11110000": 6,
+      "11100010": 3,
+      "10111000": 2,
+      "10110100": 2,
+      "10110001": 1,
+      "10110000": 279,
+      "10100010": 99,
+      "01111000": 7,
+      "01101010": 2,
+      "00111100": 13,
+      "00111010": 1,
+      "00111001": 3,
+      "00111000": 1205,
+      "00110000": 6,
+      "00101110": 1,
+      "00101011": 1,
+      "00101010": 367,
+      "00100010": 2
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.975,
+     "raw_independent": 0.996,
+     "mean_excited": 4.983
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5004733236075,
+     "raw_independent": 0.8642258777843747
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.97,
+     "raw_independent": 0.985
+    }
+   },
+   "e11ratio": {
+    "label": "i06_e11ratio",
+    "sha256": "0e1959df0790214853623bdc1ac2747f41e86d996682966412d6e20babdcde11",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      1.4,
+      21.1
+     ],
+     [
+      0.0,
+      5.4
+     ],
+     [
+      5.5,
+      5.4
+     ],
+     [
+      14.2,
+      15.7
+     ],
+     [
+      0.0,
+      15.7
+     ],
+     [
+      8.8,
+      0.0
+     ],
+     [
+      16.6,
+      21.1
+     ],
+     [
+      18.4,
+      5.4
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 33.5,
+    "largest_move_um": 1.0519,
+    "gap_around_the_radius": 1.2311,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 1929512786,
+     "after": {
+      "11110000": 14,
+      "11100010": 1,
+      "10111000": 4,
+      "10110100": 2,
+      "10110010": 5,
+      "10110000": 309,
+      "10101010": 2,
+      "10100110": 1,
+      "10100010": 99,
+      "01111000": 5,
+      "01101010": 2,
+      "01011000": 1,
+      "01001110": 2,
+      "00111100": 5,
+      "00111010": 13,
+      "00111001": 1,
+      "00111000": 1127,
+      "00101110": 5,
+      "00101010": 401,
+      "00101000": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.968,
+     "raw_independent": 0.999,
+     "mean_excited": 4.97
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.49706571411,
+     "raw_independent": 0.8666795950968763
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.955,
+     "raw_independent": 1.0
+    }
+   }
+  },
+  {
+   "index": 7,
+   "spacing_km": 12.421157678914012,
+   "points_km": [
+    [
+     4.380684218313937,
+     11.777696378768848
+    ],
+    [
+     11.519300852807435,
+     17.235731437672026
+    ],
+    [
+     14.401557010350654,
+     10.982167548139753
+    ],
+    [
+     18.90639148836069,
+     31.63427759899534
+    ],
+    [
+     23.992806186119733,
+     27.81697837809425
+    ],
+    [
+     5.486466964550898,
+     5.76245542002265
+    ],
+    [
+     2.0067710969148855,
+     21.937054821807802
+    ],
+    [
+     28.952299012728243,
+     9.753323787384565
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "optimum": 4,
+   "greedy": 4,
+   "uniform_random_subsets": {
+    "raw_independent": 0.2109375,
+    "raw_optimal": 0.0234375
+   },
+   "static": {
+    "label": "i07_static",
+    "sha256": "0966af5b1d64c59eedd95d279ca0eb9dd1d0dc049371b823325dde44df4820e6",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      16.6,
+      4.3
+     ],
+     [
+      10.7,
+      4.3
+     ],
+     [
+      11.8,
+      8.7
+     ],
+     [
+      1.0,
+      0.0
+     ],
+     [
+      0.0,
+      4.3
+     ],
+     [
+      18.4,
+      8.7
+     ],
+     [
+      13.5,
+      0.0
+     ],
+     [
+      4.9,
+      15.3
+     ]
+    ],
+    "radius_um": 7.6582,
+    "turned_deg": 141.0,
+    "largest_move_um": 1.0508,
+    "gap_around_the_radius": 1.1575,
+    "rabi_rad_s": 13434606.259324027,
+    "final_detuning_rad_s": 26869212.518648054,
+    "simulator": {
+     "seed": 888820642,
+     "after": {
+      "11111000": 4,
+      "11110001": 1,
+      "11110000": 786,
+      "11101100": 1,
+      "11101010": 2,
+      "11101001": 5,
+      "11101000": 1116,
+      "11010110": 1,
+      "11010100": 10,
+      "11001101": 1,
+      "11001100": 24,
+      "10110110": 1,
+      "10110010": 20,
+      "10101010": 28
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.992,
+     "raw_independent": 1.0,
+     "mean_excited": 3.992
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5396767540862496,
+     "raw_independent": 0.8278207127703148
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.99,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i07_tuned",
+    "sha256": "b18f79bb1c3c5dd26ed9432e4cec856efb061ed5fea96aa218837da39a6807ed",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      18.1,
+      4.9
+     ],
+     [
+      11.7,
+      4.9
+     ],
+     [
+      12.8,
+      9.7
+     ],
+     [
+      1.2,
+      0.0
+     ],
+     [
+      0.0,
+      4.9
+     ],
+     [
+      20.1,
+      9.7
+     ],
+     [
+      14.9,
+      0.0
+     ],
+     [
+      5.2,
+      16.8
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 142.0,
+    "largest_move_um": 1.0029,
+    "gap_around_the_radius": 1.1461,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 3363451841,
+     "after": {
+      "11111000": 5,
+      "11110100": 2,
+      "11110000": 575,
+      "11101100": 6,
+      "11101001": 1,
+      "11101000": 848,
+      "11100000": 2,
+      "11010101": 1,
+      "11010100": 145,
+      "11010001": 1,
+      "11010000": 63,
+      "11001110": 1,
+      "11001100": 210,
+      "11001000": 78,
+      "11000000": 1,
+      "10110010": 28,
+      "10101110": 1,
+      "10101010": 30,
+      "10100010": 1,
+      "00101110": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.918,
+     "raw_independent": 0.9265,
+     "mean_excited": 4.064
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5072102343634375,
+     "raw_independent": 0.7784609661109408
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.79,
+     "raw_independent": 0.8
+    }
+   },
+   "e11ratio": {
+    "label": "i07_e11ratio",
+    "sha256": "a31765170693d2d4261ad123e4ba5f0a08bc2244b5cfb47cca0602a7423f887c",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      18.1,
+      4.9
+     ],
+     [
+      11.7,
+      4.9
+     ],
+     [
+      12.8,
+      9.7
+     ],
+     [
+      1.2,
+      0.0
+     ],
+     [
+      0.0,
+      4.9
+     ],
+     [
+      20.1,
+      9.7
+     ],
+     [
+      14.9,
+      0.0
+     ],
+     [
+      5.2,
+      16.8
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 142.0,
+    "largest_move_um": 1.0029,
+    "gap_around_the_radius": 1.1461,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 1271387291,
+     "after": {
+      "11111000": 6,
+      "11110100": 6,
+      "11110010": 9,
+      "11110001": 1,
+      "11110000": 738,
+      "11101100": 16,
+      "11101010": 4,
+      "11101001": 1,
+      "11101000": 770,
+      "11011100": 1,
+      "11010100": 156,
+      "11010000": 3,
+      "11001100": 163,
+      "11001000": 6,
+      "10111010": 2,
+      "10110011": 1,
+      "10110010": 38,
+      "10110000": 4,
+      "10101011": 1,
+      "10101010": 65,
+      "10101000": 3,
+      "01110110": 3,
+      "01101110": 3
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.965,
+     "raw_independent": 0.992,
+     "mean_excited": 3.981
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5264045998034378,
+     "raw_independent": 0.8224828031625037
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.955,
+     "raw_independent": 0.97
+    }
+   }
+  },
+  {
+   "index": 8,
+   "spacing_km": 11.870146262236556,
+   "points_km": [
+    [
+     1.8200616096486755,
+     32.785706485794506
+    ],
+    [
+     13.524981639922773,
+     0.983834316901917
+    ],
+    [
+     5.350436632149336,
+     4.04567199413115
+    ],
+    [
+     8.050533913951362,
+     36.3953803932021
+    ],
+    [
+     38.78002739064631,
+     34.08530925624164
+    ],
+    [
+     17.65699503752065,
+     36.89554482809208
+    ],
+    [
+     22.54646658609829,
+     26.139041569141213
+    ],
+    [
+     31.737458406466583,
+     15.199260119281007
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     5,
+     6
+    ]
+   ],
+   "optimum": 5,
+   "greedy": 5,
+   "uniform_random_subsets": {
+    "raw_independent": 0.375,
+    "raw_optimal": 0.0234375
+   },
+   "static": {
+    "label": "i08_static",
+    "sha256": "e9c4e060938c848f95e87965efa2a648a404a507b425970bf6432d42f521204b",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      0.0,
+      15.7
+     ],
+     [
+      8.0,
+      0.0
+     ],
+     [
+      3.4,
+      0.0
+     ],
+     [
+      3.3,
+      19.7
+     ],
+     [
+      20.4,
+      19.7
+     ],
+     [
+      8.6,
+      19.7
+     ],
+     [
+      11.8,
+      15.7
+     ],
+     [
+      17.4,
+      7.4
+     ]
+    ],
+    "radius_um": 7.2328,
+    "turned_deg": 5.0,
+    "largest_move_um": 1.3864,
+    "gap_around_the_radius": 1.2988,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 37857371.60092668,
+    "simulator": {
+     "seed": 881428371,
+     "after": {
+      "11010010": 6,
+      "11000100": 5,
+      "10110100": 1,
+      "10110010": 4,
+      "10100100": 4,
+      "01110100": 1,
+      "01110010": 7,
+      "01010110": 22,
+      "01010101": 1,
+      "01010100": 195,
+      "01010010": 1084,
+      "00111010": 3,
+      "00110110": 16,
+      "00110100": 92,
+      "00110010": 559
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9695,
+     "raw_independent": 1.0,
+     "mean_excited": 4.97
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4985624612475002,
+     "raw_independent": 0.868493470000001
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.985,
+     "raw_independent": 0.995
+    }
+   },
+   "tuned": {
+    "label": "i08_tuned",
+    "sha256": "ded81dbab63c449740401745721dc7c1213032529c49d62f1a7bbdcf8329e865",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      0.0,
+      18.0
+     ],
+     [
+      10.8,
+      0.0
+     ],
+     [
+      5.3,
+      0.0
+     ],
+     [
+      3.6,
+      22.7
+     ],
+     [
+      23.3,
+      22.7
+     ],
+     [
+      9.6,
+      22.7
+     ],
+     [
+      13.8,
+      18.0
+     ],
+     [
+      20.8,
+      9.9
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 9.5,
+    "largest_move_um": 1.065,
+    "gap_around_the_radius": 1.2668,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 3417352540,
+     "after": {
+      "11010100": 1,
+      "11010010": 5,
+      "11000110": 1,
+      "11000100": 45,
+      "10110010": 1,
+      "10100110": 3,
+      "10100100": 32,
+      "01110010": 1,
+      "01011010": 1,
+      "01010110": 12,
+      "01010101": 2,
+      "01010100": 344,
+      "01010011": 3,
+      "01010010": 703,
+      "00111100": 1,
+      "00111010": 1,
+      "00110110": 9,
+      "00110101": 3,
+      "00110100": 285,
+      "00110010": 547
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.978,
+     "raw_independent": 1.0,
+     "mean_excited": 4.978
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5028421065806252,
+     "raw_independent": 0.868698272187502
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.655,
+     "raw_independent": 0.68
+    }
+   },
+   "e11ratio": {
+    "label": "i08_e11ratio",
+    "sha256": "c4bc0b9aab08f43355962a1dd64a2628d650b0c87ec7ce19b9e32cd2100c5595",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      0.0,
+      18.0
+     ],
+     [
+      10.8,
+      0.0
+     ],
+     [
+      5.3,
+      0.0
+     ],
+     [
+      3.6,
+      22.7
+     ],
+     [
+      23.3,
+      22.7
+     ],
+     [
+      9.6,
+      22.7
+     ],
+     [
+      13.8,
+      18.0
+     ],
+     [
+      20.8,
+      9.9
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 9.5,
+    "largest_move_um": 1.065,
+    "gap_around_the_radius": 1.2668,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 2417156844,
+     "after": {
+      "11110100": 1,
+      "11100100": 1,
+      "11010010": 6,
+      "11000110": 18,
+      "11000100": 62,
+      "10110110": 1,
+      "10110100": 2,
+      "10110010": 4,
+      "10100110": 8,
+      "10100100": 45,
+      "01110100": 8,
+      "01110010": 6,
+      "01011110": 1,
+      "01011100": 2,
+      "01010110": 12,
+      "01010100": 374,
+      "01010010": 631,
+      "00111100": 1,
+      "00111010": 2,
+      "00110110": 13,
+      "00110101": 1,
+      "00110100": 293,
+      "00110011": 1,
+      "00110010": 507
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.956,
+     "raw_independent": 1.0,
+     "mean_excited": 4.955
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.49249068192281265,
+     "raw_independent": 0.8693210910937522
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.945,
+     "raw_independent": 0.985
+    }
+   }
+  },
+  {
+   "index": 9,
+   "spacing_km": 11.819263075096746,
+   "points_km": [
+    [
+     30.692597322589805,
+     37.06799992505065
+    ],
+    [
+     4.988823055602185,
+     12.54652706015769
+    ],
+    [
+     15.122962308223777,
+     11.417566308468587
+    ],
+    [
+     0.8303184955274645,
+     6.058688170301489
+    ],
+    [
+     8.716051755646262,
+     0.35544133088943664
+    ],
+    [
+     34.44505888600057,
+     11.282296441845325
+    ],
+    [
+     11.601550757466214,
+     33.96532864663827
+    ],
+    [
+     18.83757477777223,
+     23.049961645347047
+    ]
+   ],
+   "conflicts": [
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "optimum": 6,
+   "greedy": 6,
+   "uniform_random_subsets": {
+    "raw_independent": 0.5,
+    "raw_optimal": 0.01171875
+   },
+   "static": {
+    "label": "i09_static",
+    "sha256": "89ae0f3c71e3d780add6f81037c2cecfc528d55527fb7af911f840827055ff57",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      6.3,
+      25.5
+     ],
+     [
+      7.6,
+      4.0
+     ],
+     [
+      12.2,
+      8.0
+     ],
+     [
+      9.0,
+      0.0
+     ],
+     [
+      14.9,
+      0.0
+     ],
+     [
+      20.2,
+      19.1
+     ],
+     [
+      0.0,
+      15.1
+     ],
+     [
+      8.2,
+      15.1
+     ]
+    ],
+    "radius_um": 7.0,
+    "turned_deg": 49.5,
+    "largest_move_um": 1.1689,
+    "gap_around_the_radius": 1.1483,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 46069239.85754235,
+    "simulator": {
+     "seed": 3007615150,
+     "after": {
+      "11110000": 2,
+      "11010000": 3,
+      "11001000": 1,
+      "10111000": 1,
+      "10110010": 1,
+      "10110000": 10,
+      "01110001": 6,
+      "01110000": 82,
+      "01101001": 1,
+      "01101000": 19,
+      "01011001": 2,
+      "01011000": 6,
+      "01010100": 1,
+      "01010011": 1,
+      "01010010": 6,
+      "01010001": 62,
+      "01010000": 194,
+      "01001100": 1,
+      "01001010": 2,
+      "01001001": 43,
+      "01001000": 167,
+      "00111001": 1,
+      "00111000": 26,
+      "00110101": 1,
+      "00110100": 12,
+      "00110011": 2,
+      "00110010": 47,
+      "00110001": 55,
+      "00110000": 1245
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.803,
+     "raw_independent": 1.0,
+     "mean_excited": 5.794
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.393916351584375,
+     "raw_independent": 0.910606
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.58,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i09_tuned",
+    "sha256": "8732d63dc879043e854c803299f714476def7535610b22834c673a1cd70d722c",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      7.1,
+      30.0
+     ],
+     [
+      9.5,
+      4.0
+     ],
+     [
+      14.9,
+      8.9
+     ],
+     [
+      11.4,
+      0.0
+     ],
+     [
+      18.4,
+      0.0
+     ],
+     [
+      24.0,
+      21.4
+     ],
+     [
+      0.0,
+      17.4
+     ],
+     [
+      9.8,
+      17.4
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 51.5,
+    "largest_move_um": 1.0098,
+    "gap_around_the_radius": 1.143,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 3549001478,
+     "after": {
+      "11010000": 4,
+      "11001000": 1,
+      "10111000": 1,
+      "10110000": 5,
+      "01111000": 1,
+      "01110010": 2,
+      "01110000": 30,
+      "01101000": 2,
+      "01011010": 1,
+      "01011001": 1,
+      "01011000": 16,
+      "01010100": 4,
+      "01010010": 7,
+      "01010001": 14,
+      "01010000": 529,
+      "01001010": 3,
+      "01001001": 11,
+      "01001000": 118,
+      "01000001": 1,
+      "01000000": 18,
+      "00111000": 10,
+      "00110100": 9,
+      "00110010": 15,
+      "00110001": 26,
+      "00110000": 1000,
+      "00011001": 1,
+      "00011000": 3,
+      "00010010": 1,
+      "00010001": 8,
+      "00010000": 158
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.8235,
+     "raw_independent": 0.905,
+     "mean_excited": 6.003
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.40971400473937497,
+     "raw_independent": 0.8410887500000106
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.695,
+     "raw_independent": 0.765
+    }
+   },
+   "e11ratio": {
+    "label": "i09_e11ratio",
+    "sha256": "0b1c9d9753be4181b7072db26c6d3fac9c359b8c657841e8990e3242706cbdd7",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      7.1,
+      30.0
+     ],
+     [
+      9.5,
+      4.0
+     ],
+     [
+      14.9,
+      8.9
+     ],
+     [
+      11.4,
+      0.0
+     ],
+     [
+      18.4,
+      0.0
+     ],
+     [
+      24.0,
+      21.4
+     ],
+     [
+      0.0,
+      17.4
+     ],
+     [
+      9.8,
+      17.4
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 51.5,
+    "largest_move_um": 1.0098,
+    "gap_around_the_radius": 1.143,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 2697086252,
+     "after": {
+      "11010000": 3,
+      "11001000": 1,
+      "10110000": 7,
+      "01110001": 2,
+      "01110000": 111,
+      "01101000": 27,
+      "01100000": 1,
+      "01011001": 5,
+      "01011000": 18,
+      "01010100": 3,
+      "01010011": 1,
+      "01010010": 6,
+      "01010001": 64,
+      "01010000": 579,
+      "01001100": 1,
+      "01001010": 3,
+      "01001001": 11,
+      "01001000": 122,
+      "01000000": 1,
+      "00111010": 1,
+      "00111000": 31,
+      "00110100": 3,
+      "00110010": 15,
+      "00110001": 77,
+      "00110000": 904,
+      "00010000": 3
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.8025,
+     "raw_independent": 0.9975,
+     "mean_excited": 5.803
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.3950242603959375,
+     "raw_independent": 0.9104891249999946
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.74,
+     "raw_independent": 0.98
+    }
+   }
+  },
+  {
+   "index": 10,
+   "spacing_km": 10.729482675032196,
+   "points_km": [
+    [
+     24.16458690123047,
+     17.658217797796937
+    ],
+    [
+     15.967697024341039,
+     15.375615211288318
+    ],
+    [
+     14.060356871168139,
+     29.788978085173255
+    ],
+    [
+     30.684126731349398,
+     7.480103405747256
+    ],
+    [
+     3.5279295541594724,
+     6.777767143456872
+    ],
+    [
+     39.675574481879366,
+     12.593852812738993
+    ],
+    [
+     33.49188557369248,
+     31.081286998681822
+    ],
+    [
+     34.094717845976305,
+     37.12615801151954
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     1
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     6,
+     7
+    ]
+   ],
+   "optimum": 5,
+   "greedy": 5,
+   "uniform_random_subsets": {
+    "raw_independent": 0.421875,
+    "raw_optimal": 0.03125
+   },
+   "static": {
+    "label": "i10_static",
+    "sha256": "d49edf3ad72f5944356a028687b3dd96990c6c1f3f50aa0b82201cac180b3c08",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      12.9,
+      13.4
+     ],
+     [
+      14.4,
+      8.1
+     ],
+     [
+      4.9,
+      8.1
+     ],
+     [
+      19.5,
+      19.9
+     ],
+     [
+      20.2,
+      0.0
+     ],
+     [
+      16.2,
+      23.9
+     ],
+     [
+      4.0,
+      19.9
+     ],
+     [
+      0.0,
+      19.9
+     ]
+    ],
+    "radius_um": 7.3481,
+    "turned_deg": 90.5,
+    "largest_move_um": 1.0876,
+    "gap_around_the_radius": 1.2607,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 34431735.4420004,
+    "simulator": {
+     "seed": 387626481,
+     "after": {
+      "11100110": 1,
+      "11010011": 1,
+      "11010010": 33,
+      "11010001": 11,
+      "11000110": 19,
+      "11000101": 12,
+      "10110010": 3,
+      "10100110": 1,
+      "10100101": 1,
+      "10011001": 1,
+      "10010110": 3,
+      "10010011": 1,
+      "10010010": 414,
+      "10010001": 157,
+      "10001110": 1,
+      "10000110": 189,
+      "10000101": 88,
+      "01110010": 2,
+      "01100110": 1,
+      "01010110": 9,
+      "01010101": 2,
+      "01010011": 1,
+      "01010010": 705,
+      "01010001": 166,
+      "01000111": 1,
+      "01000110": 133,
+      "01000101": 44
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.948,
+     "raw_independent": 1.0,
+     "mean_excited": 4.947
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4911804803025003,
+     "raw_independent": 0.8728258879531219
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.965,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i10_tuned",
+    "sha256": "6612f87b65e7a0f90579d6cb1eb6997340fdfa141ad7c626989cf2024ca25367",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      15.9,
+      13.3
+     ],
+     [
+      18.9,
+      8.0
+     ],
+     [
+      8.6,
+      4.0
+     ],
+     [
+      22.3,
+      21.9
+     ],
+     [
+      27.2,
+      0.0
+     ],
+     [
+      17.1,
+      25.9
+     ],
+     [
+      4.5,
+      17.9
+     ],
+     [
+      0.0,
+      17.9
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 102.5,
+    "largest_move_um": 1.1459,
+    "gap_around_the_radius": 1.2753,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 2782735403,
+     "after": {
+      "11010101": 1,
+      "11010010": 6,
+      "11010001": 5,
+      "11000110": 4,
+      "11000101": 5,
+      "11000010": 1,
+      "10110010": 1,
+      "10110001": 2,
+      "10010101": 1,
+      "10010010": 286,
+      "10010001": 188,
+      "10001101": 1,
+      "10000110": 242,
+      "10000101": 179,
+      "10000010": 1,
+      "10000001": 1,
+      "01010110": 4,
+      "01010101": 1,
+      "01010010": 440,
+      "01010001": 238,
+      "01000111": 2,
+      "01000110": 244,
+      "01000101": 140,
+      "01000010": 3,
+      "01000001": 4
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9785,
+     "raw_independent": 0.995,
+     "mean_excited": 4.987
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5054768117774998,
+     "raw_independent": 0.8680815136093755
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.395,
+     "raw_independent": 0.415
+    }
+   },
+   "e11ratio": {
+    "label": "i10_e11ratio",
+    "sha256": "347fa9f20ee02d96e0e63941c68cc8c94095e8467bf799b8c9e2620a974105e2",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      15.9,
+      13.3
+     ],
+     [
+      18.9,
+      8.0
+     ],
+     [
+      8.6,
+      4.0
+     ],
+     [
+      22.3,
+      21.9
+     ],
+     [
+      27.2,
+      0.0
+     ],
+     [
+      17.1,
+      25.9
+     ],
+     [
+      4.5,
+      17.9
+     ],
+     [
+      0.0,
+      17.9
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 102.5,
+    "largest_move_um": 1.1459,
+    "gap_around_the_radius": 1.2753,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 2970584293,
+     "after": {
+      "11010010": 11,
+      "11010001": 13,
+      "11000110": 20,
+      "11000101": 5,
+      "10011001": 1,
+      "10010110": 3,
+      "10010101": 4,
+      "10010011": 1,
+      "10010010": 298,
+      "10010001": 195,
+      "10000111": 3,
+      "10000110": 226,
+      "10000101": 186,
+      "10000010": 2,
+      "01010110": 1,
+      "01010101": 1,
+      "01010011": 2,
+      "01010010": 410,
+      "01010001": 226,
+      "01001101": 1,
+      "01000110": 247,
+      "01000101": 143,
+      "01000010": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9655,
+     "raw_independent": 0.9985,
+     "mean_excited": 4.968
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.49944233916000025,
+     "raw_independent": 0.8711776803124981
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.67,
+     "raw_independent": 0.685
+    }
+   }
+  },
+  {
+   "index": 11,
+   "spacing_km": 14.168645334039091,
+   "points_km": [
+    [
+     10.932533584192043,
+     18.524592606061134
+    ],
+    [
+     4.070289811298493,
+     37.444008803811116
+    ],
+    [
+     30.625413053811158,
+     12.966834144984233
+    ],
+    [
+     8.96165735431611,
+     7.441132493411873
+    ],
+    [
+     5.731902251617238,
+     15.18480428410227
+    ],
+    [
+     22.928526618778406,
+     26.54070810981041
+    ],
+    [
+     32.15620529648935,
+     21.44734378130658
+    ],
+    [
+     7.278257308600797,
+     27.51614492070354
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     1,
+     7
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     4,
+     7
+    ],
+    [
+     5,
+     6
+    ]
+   ],
+   "optimum": 4,
+   "greedy": 4,
+   "uniform_random_subsets": {
+    "raw_independent": 0.1953125,
+    "raw_optimal": 0.015625
+   },
+   "static": {
+    "label": "i11_static",
+    "sha256": "e503403375fe52c192abc19d8978fcf34095c2485763da15a2d4d4194258cbde",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      12.1,
+      6.1
+     ],
+     [
+      0.0,
+      10.9
+     ],
+     [
+      23.4,
+      10.9
+     ],
+     [
+      16.6,
+      0.0
+     ],
+     [
+      11.5,
+      0.0
+     ],
+     [
+      13.5,
+      15.4
+     ],
+     [
+      20.0,
+      15.4
+     ],
+     [
+      6.2,
+      6.1
+     ]
+    ],
+    "radius_um": 8.6786,
+    "turned_deg": 47.5,
+    "largest_move_um": 1.1543,
+    "gap_around_the_radius": 1.074,
+    "rabi_rad_s": 6342767.962190949,
+    "final_detuning_rad_s": 12685535.924381899,
+    "simulator": {
+     "seed": 1736668092,
+     "after": {
+      "11101100": 2,
+      "11101010": 1,
+      "11011110": 1,
+      "11011011": 1,
+      "11011010": 6,
+      "11010011": 16,
+      "11001111": 1,
+      "11001110": 5,
+      "11001011": 26,
+      "11001010": 70,
+      "10111011": 1,
+      "10110101": 9,
+      "10110011": 16,
+      "10101101": 14,
+      "10101011": 18,
+      "10011011": 28,
+      "10010111": 19,
+      "10010011": 784,
+      "10001111": 39,
+      "10001110": 1,
+      "10001011": 903,
+      "01011111": 1,
+      "00111101": 1,
+      "00011111": 12,
+      "00011011": 24,
+      "00001011": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.8905,
+     "raw_independent": 0.999,
+     "mean_excited": 3.889
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4868428103276561,
+     "raw_independent": 0.8265625399101536
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.86,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i11_tuned",
+    "sha256": "9d72c2506e6e868a26916a204ecd50f9438468947854188ee9d46e3957e12085",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      12.1,
+      6.1
+     ],
+     [
+      0.0,
+      11.0
+     ],
+     [
+      23.3,
+      11.0
+     ],
+     [
+      16.6,
+      0.0
+     ],
+     [
+      11.5,
+      0.0
+     ],
+     [
+      13.5,
+      15.4
+     ],
+     [
+      19.9,
+      15.4
+     ],
+     [
+      6.2,
+      6.1
+     ]
+    ],
+    "radius_um": 8.6786,
+    "turned_deg": 48.0,
+    "largest_move_um": 1.1252,
+    "gap_around_the_radius": 1.074,
+    "rabi_rad_s": 12685535.924381899,
+    "final_detuning_rad_s": 25371071.848763797,
+    "simulator": {
+     "seed": 2464467498,
+     "after": {
+      "11010010": 2,
+      "11001110": 2,
+      "11001011": 5,
+      "11001010": 242,
+      "10101011": 1,
+      "10101010": 4,
+      "10011011": 2,
+      "10011010": 2,
+      "10010011": 118,
+      "10001111": 4,
+      "10001110": 7,
+      "10001011": 780,
+      "10001010": 794,
+      "00111101": 1,
+      "00011011": 26,
+      "00001011": 10
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.583,
+     "raw_independent": 0.5905,
+     "mean_excited": 4.394
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.36193286094906235,
+     "raw_independent": 0.5548877085124997
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.97,
+     "raw_independent": 1.0
+    }
+   },
+   "e11ratio": {
+    "label": "i11_e11ratio",
+    "sha256": "9cfaf4d209d4b678ae7c4d8631e08ccb29bcc1344b7be567512a2f9ce355e136",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      12.1,
+      6.1
+     ],
+     [
+      0.0,
+      11.0
+     ],
+     [
+      23.3,
+      11.0
+     ],
+     [
+      16.6,
+      0.0
+     ],
+     [
+      11.5,
+      0.0
+     ],
+     [
+      13.5,
+      15.4
+     ],
+     [
+      19.9,
+      15.4
+     ],
+     [
+      6.2,
+      6.1
+     ]
+    ],
+    "radius_um": 8.6786,
+    "turned_deg": 48.0,
+    "largest_move_um": 1.1252,
+    "gap_around_the_radius": 1.074,
+    "rabi_rad_s": 12685535.924381899,
+    "final_detuning_rad_s": 19028303.88657285,
+    "simulator": {
+     "seed": 3477693472,
+     "after": {
+      "11101100": 1,
+      "11101011": 1,
+      "11101010": 3,
+      "11011110": 1,
+      "11011010": 4,
+      "11010011": 8,
+      "11010010": 12,
+      "11001110": 12,
+      "11001011": 10,
+      "11001010": 329,
+      "10110101": 1,
+      "10110011": 1,
+      "10101101": 1,
+      "10101100": 1,
+      "10101011": 15,
+      "10101010": 1,
+      "10011011": 4,
+      "10011010": 3,
+      "10010111": 5,
+      "10010011": 233,
+      "10001111": 14,
+      "10001110": 9,
+      "10001011": 1062,
+      "10001010": 213,
+      "00111101": 2,
+      "00011011": 41,
+      "00010011": 1,
+      "00001111": 2,
+      "00001011": 10
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.8325,
+     "raw_independent": 0.874,
+     "mean_excited": 4.069
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.465424880991406,
+     "raw_independent": 0.7426542301585913
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.915,
+     "raw_independent": 0.995
+    }
+   }
+  },
+  {
+   "index": 12,
+   "spacing_km": 14.10821115153061,
+   "points_km": [
+    [
+     17.60787639808738,
+     27.353627184470923
+    ],
+    [
+     22.50717890843935,
+     39.77467738809449
+    ],
+    [
+     6.003335418301252,
+     19.69634419869234
+    ],
+    [
+     11.29918689397801,
+     35.62784062954244
+    ],
+    [
+     38.43792751862002,
+     26.63797390732839
+    ],
+    [
+     39.81414311125475,
+     4.32010417389316
+    ],
+    [
+     33.17958319984266,
+     19.851527611588416
+    ],
+    [
+     34.44951777504191,
+     8.63220744755862
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     6,
+     7
+    ]
+   ],
+   "optimum": 4,
+   "greedy": 4,
+   "uniform_random_subsets": {
+    "raw_independent": 0.21875,
+    "raw_optimal": 0.0234375
+   },
+   "static": {
+    "label": "i12_static",
+    "sha256": "152c49180b45b1e5a8a86e885980c89fa56bf761b2ad20b9225ee01b1247b979",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      5.9,
+      7.8
+     ],
+     [
+      0.0,
+      13.4
+     ],
+     [
+      7.8,
+      0.0
+     ],
+     [
+      0.1,
+      7.8
+     ],
+     [
+      10.3,
+      21.4
+     ],
+     [
+      22.8,
+      17.4
+     ],
+     [
+      13.0,
+      17.4
+     ],
+     [
+      19.4,
+      13.4
+     ]
+    ],
+    "radius_um": 8.8871,
+    "turned_deg": 70.5,
+    "largest_move_um": 1.2694,
+    "gap_around_the_radius": 1.0925,
+    "rabi_rad_s": 5500629.069267168,
+    "final_detuning_rad_s": 11001258.138534335,
+    "simulator": {
+     "seed": 2397178555,
+     "after": {
+      "11010110": 2,
+      "11010011": 2,
+      "11001110": 2,
+      "11001101": 1,
+      "11001011": 2,
+      "11001001": 2,
+      "11000111": 6,
+      "11000110": 45,
+      "11000011": 114,
+      "10011110": 21,
+      "10011101": 16,
+      "10011011": 53,
+      "10011001": 54,
+      "10010111": 23,
+      "10010110": 389,
+      "10010011": 1265,
+      "01110011": 3
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9345,
+     "raw_independent": 1.0,
+     "mean_excited": 3.934
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5106646765659376,
+     "raw_independent": 0.8284665581281256
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.88,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i12_tuned",
+    "sha256": "300458f2b9b7c80f73400b44106bf8dae6b678fc537de7c498e94552a14315e3",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      7.8,
+      4.7
+     ],
+     [
+      0.0,
+      4.7
+     ],
+     [
+      14.4,
+      0.0
+     ],
+     [
+      4.6,
+      0.0
+     ],
+     [
+      3.7,
+      16.1
+     ],
+     [
+      15.5,
+      24.1
+     ],
+     [
+      8.5,
+      16.1
+     ],
+     [
+      14.3,
+      20.1
+     ]
+    ],
+    "radius_um": 8.8871,
+    "turned_deg": 111.5,
+    "largest_move_um": 1.2931,
+    "gap_around_the_radius": 1.0968,
+    "rabi_rad_s": 11001258.138534335,
+    "final_detuning_rad_s": 22002516.27706867,
+    "simulator": {
+     "seed": 1235733534,
+     "after": {
+      "11100110": 2,
+      "11100011": 5,
+      "11011001": 1,
+      "11010110": 5,
+      "11010011": 22,
+      "11001001": 12,
+      "11000110": 32,
+      "11000011": 119,
+      "11000010": 1,
+      "10111001": 1,
+      "10011101": 3,
+      "10011011": 4,
+      "10011001": 306,
+      "10010111": 5,
+      "10010110": 233,
+      "10010011": 1237,
+      "10010001": 1,
+      "01110011": 2,
+      "01010110": 1,
+      "01010011": 6,
+      "00110011": 1,
+      "00010110": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9695,
+     "raw_independent": 0.9945,
+     "mean_excited": 3.977
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5277537915487507,
+     "raw_independent": 0.8237325095843756
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.96,
+     "raw_independent": 0.99
+    }
+   },
+   "e11ratio": {
+    "label": "i12_e11ratio",
+    "sha256": "b0786b8ce3a1c20cbb919b7c8cf5be94389d378931da82314d08172aea034d2e",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      7.8,
+      4.7
+     ],
+     [
+      0.0,
+      4.7
+     ],
+     [
+      14.4,
+      0.0
+     ],
+     [
+      4.6,
+      0.0
+     ],
+     [
+      3.7,
+      16.1
+     ],
+     [
+      15.5,
+      24.1
+     ],
+     [
+      8.5,
+      16.1
+     ],
+     [
+      14.3,
+      20.1
+     ]
+    ],
+    "radius_um": 8.8871,
+    "turned_deg": 111.5,
+    "largest_move_um": 1.2931,
+    "gap_around_the_radius": 1.0968,
+    "rabi_rad_s": 11001258.138534335,
+    "final_detuning_rad_s": 16501887.207801502,
+    "simulator": {
+     "seed": 49495747,
+     "after": {
+      "11110011": 1,
+      "11101001": 3,
+      "11100110": 2,
+      "11100011": 12,
+      "11011001": 7,
+      "11010110": 13,
+      "11010011": 43,
+      "11001011": 1,
+      "11001001": 28,
+      "11000110": 40,
+      "11000011": 135,
+      "10111001": 4,
+      "10110110": 2,
+      "10110011": 7,
+      "10011110": 2,
+      "10011011": 9,
+      "10011001": 281,
+      "10010111": 3,
+      "10010110": 287,
+      "10010011": 1115,
+      "01110011": 2,
+      "01011001": 1,
+      "01010011": 1,
+      "00010011": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.943,
+     "raw_independent": 0.9985,
+     "mean_excited": 3.945
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5146161374914067,
+     "raw_independent": 0.8271009141281266
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.94,
+     "raw_independent": 1.0
+    }
+   }
+  },
+  {
+   "index": 13,
+   "spacing_km": 10.183586507464096,
+   "points_km": [
+    [
+     20.309853721265767,
+     18.654735659402558
+    ],
+    [
+     0.3350193220805586,
+     32.07638965356925
+    ],
+    [
+     1.156943131459971,
+     25.311496294361966
+    ],
+    [
+     24.68989338646248,
+     6.639234919749555
+    ],
+    [
+     14.133460881452269,
+     15.10335968531319
+    ],
+    [
+     15.826356629809135,
+     39.763867212981246
+    ],
+    [
+     25.24263507092574,
+     26.407697947651037
+    ],
+    [
+     31.94938954338965,
+     17.780791395448233
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "optimum": 6,
+   "greedy": 6,
+   "uniform_random_subsets": {
+    "raw_independent": 0.46875,
+    "raw_optimal": 0.0078125
+   },
+   "static": {
+    "label": "i13_static",
+    "sha256": "b2abce10d677936215fb44cd40cfe683001c3dc83cddc6086a72d28b8e088ea2",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      15.1,
+      11.9
+     ],
+     [
+      2.3,
+      0.0
+     ],
+     [
+      7.0,
+      0.0
+     ],
+     [
+      24.0,
+      11.9
+     ],
+     [
+      16.4,
+      6.1
+     ],
+     [
+      0.0,
+      11.9
+     ],
+     [
+      10.8,
+      15.9
+     ],
+     [
+      17.9,
+      19.9
+     ]
+    ],
+    "radius_um": 7.0,
+    "turned_deg": 74.5,
+    "largest_move_um": 0.7075,
+    "gap_around_the_radius": 1.1642,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 46069239.85754235,
+    "simulator": {
+     "seed": 2442241497,
+     "after": {
+      "11100000": 27,
+      "11010001": 1,
+      "11010000": 7,
+      "11001010": 1,
+      "11001000": 8,
+      "11000100": 7,
+      "11000010": 33,
+      "11000001": 33,
+      "11000000": 654,
+      "10110010": 1,
+      "10110000": 25,
+      "10101100": 1,
+      "10101010": 1,
+      "10101000": 22,
+      "10100100": 19,
+      "10100010": 55,
+      "10100001": 43,
+      "10100000": 1062
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.858,
+     "raw_independent": 1.0,
+     "mean_excited": 5.856
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.41802539615999995,
+     "raw_independent": 0.9085589912499967
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.705,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i13_tuned",
+    "sha256": "45949b9a2aa5fd3735a2001a0d0ae3a135d6894599ae84f0322d5f8eb9d0ccda",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      9.4,
+      18.1
+     ],
+     [
+      23.3,
+      4.0
+     ],
+     [
+      23.8,
+      9.3
+     ],
+     [
+      7.9,
+      28.7
+     ],
+     [
+      15.0,
+      22.1
+     ],
+     [
+      9.4,
+      0.0
+     ],
+     [
+      4.0,
+      13.3
+     ],
+     [
+      0.0,
+      22.1
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 168.0,
+    "largest_move_um": 1.1177,
+    "gap_around_the_radius": 1.1553,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 4008450738,
+     "after": {
+      "11100000": 18,
+      "11011000": 1,
+      "11010000": 41,
+      "11001000": 15,
+      "11000100": 3,
+      "11000010": 24,
+      "11000001": 37,
+      "11000000": 894,
+      "10111000": 1,
+      "10110000": 23,
+      "10101000": 13,
+      "10100100": 7,
+      "10100010": 13,
+      "10100001": 33,
+      "10100000": 869,
+      "01001010": 5,
+      "01001000": 1,
+      "00101010": 2
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.8815,
+     "raw_independent": 0.9995,
+     "mean_excited": 5.881
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4285461856500001,
+     "raw_independent": 0.9077338962499991
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.925,
+     "raw_independent": 1.0
+    }
+   },
+   "e11ratio": {
+    "label": "i13_e11ratio",
+    "sha256": "1f8224c31af155df4182b4309c296011a89f65422e1dc1baf2a38c01d50d2e32",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      9.4,
+      18.1
+     ],
+     [
+      23.3,
+      4.0
+     ],
+     [
+      23.8,
+      9.3
+     ],
+     [
+      7.9,
+      28.7
+     ],
+     [
+      15.0,
+      22.1
+     ],
+     [
+      9.4,
+      0.0
+     ],
+     [
+      4.0,
+      13.3
+     ],
+     [
+      0.0,
+      22.1
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 168.0,
+    "largest_move_um": 1.1177,
+    "gap_around_the_radius": 1.1553,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 3020239180,
+     "after": {
+      "11110000": 1,
+      "11100000": 8,
+      "11011000": 1,
+      "11010010": 1,
+      "11010001": 1,
+      "11010000": 64,
+      "11001010": 2,
+      "11001001": 2,
+      "11001000": 33,
+      "11000010": 32,
+      "11000001": 49,
+      "11000000": 764,
+      "10111000": 1,
+      "10110001": 1,
+      "10110000": 50,
+      "10101000": 38,
+      "10100100": 1,
+      "10100011": 2,
+      "10100010": 30,
+      "10100001": 71,
+      "10100000": 827,
+      "01001011": 1,
+      "01001010": 9,
+      "00101010": 11
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.7955,
+     "raw_independent": 1.0,
+     "mean_excited": 5.789
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.388929245878125,
+     "raw_independent": 0.9078524606250005
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.83,
+     "raw_independent": 0.99
+    }
+   }
+  },
+  {
+   "index": 14,
+   "spacing_km": 14.381611910220405,
+   "points_km": [
+    [
+     39.721338783490864,
+     9.49086357942492
+    ],
+    [
+     11.047078114296237,
+     5.462285698238434
+    ],
+    [
+     17.841548229487792,
+     32.14320207283821
+    ],
+    [
+     35.64863802019788,
+     0.8722618923397452
+    ],
+    [
+     16.111403092352376,
+     13.349739373391198
+    ],
+    [
+     17.744719878597532,
+     23.199836719934943
+    ],
+    [
+     23.136076036285917,
+     15.329065526013368
+    ],
+    [
+     29.972411364297685,
+     30.67969409190017
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     6
+    ],
+    [
+     5,
+     7
+    ]
+   ],
+   "optimum": 4,
+   "greedy": 4,
+   "uniform_random_subsets": {
+    "raw_independent": 0.19921875,
+    "raw_optimal": 0.015625
+   },
+   "static": {
+    "label": "i14_static",
+    "sha256": "a1203e225db16fd6be84a240162a27612b0c26d8ebfbaeab963201a76093bc6e",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      14.4,
+      16.9
+     ],
+     [
+      13.9,
+      0.0
+     ],
+     [
+      0.0,
+      8.0
+     ],
+     [
+      18.7,
+      12.9
+     ],
+     [
+      10.0,
+      4.0
+     ],
+     [
+      4.9,
+      8.0
+     ],
+     [
+      9.7,
+      8.0
+     ],
+     [
+      2.0,
+      12.9
+     ]
+    ],
+    "radius_um": 8.2038,
+    "turned_deg": 80.0,
+    "largest_move_um": 1.3371,
+    "gap_around_the_radius": 1.1014,
+    "rabi_rad_s": 8889659.934253084,
+    "final_detuning_rad_s": 17779319.868506167,
+    "simulator": {
+     "seed": 1642433238,
+     "after": {
+      "11101110": 1,
+      "11101100": 7,
+      "11100111": 1,
+      "11100110": 8,
+      "11001111": 2,
+      "11001101": 15,
+      "11000111": 8,
+      "10101111": 1,
+      "10101110": 269,
+      "10101101": 2,
+      "10101100": 64,
+      "10101011": 23,
+      "10011111": 6,
+      "10011101": 4,
+      "10001111": 365,
+      "10001101": 237,
+      "01111100": 2,
+      "01111011": 5,
+      "01110111": 1,
+      "01110110": 4,
+      "01011111": 1,
+      "01011101": 7,
+      "01010111": 15,
+      "00111110": 219,
+      "00111101": 6,
+      "00111100": 38,
+      "00111011": 35,
+      "00101110": 1,
+      "00101011": 1,
+      "00011111": 428,
+      "00011101": 223,
+      "00001101": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.281,
+     "raw_independent": 0.9985,
+     "mean_excited": 3.274
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.1720777775412499,
+     "raw_independent": 0.826625105681096
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.095,
+     "raw_independent": 0.965
+    }
+   },
+   "tuned": {
+    "label": "i14_tuned",
+    "sha256": "c506d548c4a784858a4eee43fbef52a5143c7017a53ce72a36e891f4bb80ffd5",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      14.5,
+      17.1
+     ],
+     [
+      14.1,
+      0.0
+     ],
+     [
+      0.0,
+      8.0
+     ],
+     [
+      18.9,
+      13.1
+     ],
+     [
+      10.2,
+      4.0
+     ],
+     [
+      4.9,
+      8.0
+     ],
+     [
+      9.8,
+      8.0
+     ],
+     [
+      1.9,
+      13.1
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 80.5,
+    "largest_move_um": 1.3573,
+    "gap_around_the_radius": 1.0855,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 1281647078,
+     "after": {
+      "11101100": 2,
+      "11100110": 3,
+      "10111100": 5,
+      "10101110": 24,
+      "10101101": 12,
+      "10101100": 317,
+      "10101011": 3,
+      "10011101": 11,
+      "10001111": 28,
+      "10001101": 659,
+      "01110111": 1,
+      "01110110": 2,
+      "01011101": 4,
+      "01010111": 1,
+      "00111110": 20,
+      "00111101": 7,
+      "00111100": 277,
+      "00111011": 1,
+      "00011111": 46,
+      "00011101": 577
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.915,
+     "raw_independent": 1.0,
+     "mean_excited": 3.914
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4976181848556248,
+     "raw_independent": 0.8249249879388291
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.7,
+     "raw_independent": 0.875
+    }
+   },
+   "e11ratio": {
+    "label": "i14_e11ratio",
+    "sha256": "6d17a26ba55c452f18ad254480331f42c146f15d347c5f07cba86180b3039ab2",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      14.5,
+      17.1
+     ],
+     [
+      14.1,
+      0.0
+     ],
+     [
+      0.0,
+      8.0
+     ],
+     [
+      18.9,
+      13.1
+     ],
+     [
+      10.2,
+      4.0
+     ],
+     [
+      4.9,
+      8.0
+     ],
+     [
+      9.8,
+      8.0
+     ],
+     [
+      1.9,
+      13.1
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 80.5,
+    "largest_move_um": 1.3573,
+    "gap_around_the_radius": 1.0855,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 430994489,
+     "after": {
+      "11111100": 1,
+      "11101110": 2,
+      "11101100": 6,
+      "11101011": 1,
+      "11100110": 4,
+      "11001111": 1,
+      "11001101": 5,
+      "11000111": 6,
+      "10111110": 2,
+      "10101111": 3,
+      "10101110": 139,
+      "10101101": 25,
+      "10101100": 261,
+      "10101011": 11,
+      "10101010": 1,
+      "10011101": 3,
+      "10001111": 138,
+      "10001101": 425,
+      "01111100": 5,
+      "01111011": 1,
+      "01110111": 1,
+      "01110110": 2,
+      "01011101": 6,
+      "01010111": 8,
+      "00111111": 1,
+      "00111110": 128,
+      "00111101": 27,
+      "00111100": 227,
+      "00111011": 13,
+      "00101110": 1,
+      "00011111": 131,
+      "00011110": 1,
+      "00011101": 414
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.6635,
+     "raw_independent": 0.9985,
+     "mean_excited": 3.659
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.3687826663324999,
+     "raw_independent": 0.8256215005461758
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.325,
+     "raw_independent": 0.875
+    }
+   }
+  },
+  {
+   "index": 15,
+   "spacing_km": 9.874076824830395,
+   "points_km": [
+    [
+     18.95356277179701,
+     8.527814662037393
+    ],
+    [
+     23.45320907498065,
+     29.071452932008306
+    ],
+    [
+     26.387308010718517,
+     10.030242531926286
+    ],
+    [
+     14.380666915576562,
+     12.985587359664684
+    ],
+    [
+     23.794596323210282,
+     4.444648661884889
+    ],
+    [
+     33.05494864058825,
+     9.266449341354267
+    ],
+    [
+     16.010973650505473,
+     30.904656743926072
+    ],
+    [
+     4.865956487465084,
+     37.196268048446875
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     2,
+     4
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "optimum": 5,
+   "greedy": 5,
+   "uniform_random_subsets": {
+    "raw_independent": 0.28125,
+    "raw_optimal": 0.0078125
+   },
+   "static": {
+    "label": "i15_static",
+    "sha256": "6e2de15dc226741e5a4610441b6d6197b5f82063f79c37f60f48b4401072a082",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      11.0,
+      4.4
+     ],
+     [
+      14.5,
+      20.8
+     ],
+     [
+      16.8,
+      4.4
+     ],
+     [
+      7.4,
+      8.4
+     ],
+     [
+      14.8,
+      0.0
+     ],
+     [
+      22.0,
+      4.4
+     ],
+     [
+      8.7,
+      20.8
+     ],
+     [
+      0.0,
+      25.7
+     ]
+    ],
+    "radius_um": 7.0,
+    "turned_deg": 0.0,
+    "largest_move_um": 0.8875,
+    "gap_around_the_radius": 1.204,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 46069239.85754235,
+    "simulator": {
+     "seed": 2163975290,
+     "after": {
+      "11110000": 1,
+      "11101000": 2,
+      "11100100": 6,
+      "11100010": 9,
+      "11100001": 1,
+      "11100000": 172,
+      "10110110": 1,
+      "10110010": 3,
+      "10101010": 36,
+      "10100110": 31,
+      "10100011": 5,
+      "10100010": 1728,
+      "10100000": 2,
+      "10011110": 1,
+      "00100010": 2
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.95,
+     "raw_independent": 0.998,
+     "mean_excited": 4.953
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.48538688056312485,
+     "raw_independent": 0.8617265364062497
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.905,
+     "raw_independent": 0.995
+    }
+   },
+   "tuned": {
+    "label": "i15_tuned",
+    "sha256": "e96786feecca9554fe67e38a50c410b74624b928e1c5757a06bdbc7c6fdd6c97",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      13.4,
+      5.2
+     ],
+     [
+      17.4,
+      24.7
+     ],
+     [
+      20.3,
+      5.2
+     ],
+     [
+      9.1,
+      9.2
+     ],
+     [
+      18.0,
+      0.0
+     ],
+     [
+      26.6,
+      5.2
+     ],
+     [
+      10.5,
+      24.7
+     ],
+     [
+      0.0,
+      30.5
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 0.5,
+    "largest_move_um": 0.8673,
+    "gap_around_the_radius": 1.2012,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 231429567,
+     "after": {
+      "11110000": 3,
+      "11101000": 4,
+      "11100100": 3,
+      "11100010": 6,
+      "11100001": 1,
+      "11100000": 713,
+      "11001100": 1,
+      "10101010": 8,
+      "10100110": 4,
+      "10100010": 1192,
+      "10100000": 52,
+      "10001110": 3,
+      "01100000": 2,
+      "00111010": 6,
+      "00100010": 2
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9525,
+     "raw_independent": 0.972,
+     "mean_excited": 5.008
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.48841679760749984,
+     "raw_independent": 0.8433046431249976
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.805,
+     "raw_independent": 0.825
+    }
+   },
+   "e11ratio": {
+    "label": "i15_e11ratio",
+    "sha256": "3515ca88555e0dca524c3e6acbdf36adaddb73057c0552cf32c66016f81f02ee",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      13.4,
+      5.2
+     ],
+     [
+      17.4,
+      24.7
+     ],
+     [
+      20.3,
+      5.2
+     ],
+     [
+      9.1,
+      9.2
+     ],
+     [
+      18.0,
+      0.0
+     ],
+     [
+      26.6,
+      5.2
+     ],
+     [
+      10.5,
+      24.7
+     ],
+     [
+      0.0,
+      30.5
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 0.5,
+    "largest_move_um": 0.8673,
+    "gap_around_the_radius": 1.2012,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 1792447383,
+     "after": {
+      "11101000": 7,
+      "11100100": 3,
+      "11100010": 6,
+      "11100001": 4,
+      "11100000": 700,
+      "11001100": 1,
+      "10101010": 16,
+      "10101000": 1,
+      "10100110": 4,
+      "10100011": 11,
+      "10100010": 1228,
+      "10100001": 1,
+      "10100000": 15,
+      "10001110": 1,
+      "01111000": 1,
+      "00111110": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.964,
+     "raw_independent": 0.9915,
+     "mean_excited": 4.979
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4925105094993749,
+     "raw_independent": 0.8570707256875018
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.925,
+     "raw_independent": 0.985
+    }
+   }
+  },
+  {
+   "index": 16,
+   "spacing_km": 15.63034829596532,
+   "points_km": [
+    [
+     12.844913615808249,
+     22.05709584243735
+    ],
+    [
+     13.048278396729316,
+     36.89931100566868
+    ],
+    [
+     33.34124491111449,
+     3.135257572637564
+    ],
+    [
+     22.504479539318176,
+     18.704281388144427
+    ],
+    [
+     38.043165833665526,
+     18.71445950152616
+    ],
+    [
+     1.5841235469923909,
+     18.556681325657326
+    ],
+    [
+     26.18303916527321,
+     8.021341129386176
+    ],
+    [
+     4.917156666192337,
+     8.07927002618352
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     5,
+     7
+    ]
+   ],
+   "optimum": 4,
+   "greedy": 4,
+   "uniform_random_subsets": {
+    "raw_independent": 0.234375,
+    "raw_optimal": 0.03125
+   },
+   "static": {
+    "label": "i16_static",
+    "sha256": "cc19df8b81bdc19d520ee21fbe57dc8311774e800f7dc30adce904886c584cd8",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      10.3,
+      6.3
+     ],
+     [
+      7.8,
+      0.0
+     ],
+     [
+      4.6,
+      19.9
+     ],
+     [
+      6.7,
+      11.9
+     ],
+     [
+      0.0,
+      11.9
+     ],
+     [
+      15.8,
+      6.3
+     ],
+     [
+      6.8,
+      15.9
+     ],
+     [
+      16.0,
+      11.9
+     ]
+    ],
+    "radius_um": 7.2679,
+    "turned_deg": 159.5,
+    "largest_move_um": 1.2841,
+    "gap_around_the_radius": 1.0723,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 36772900.16263454,
+    "simulator": {
+     "seed": 3559378809,
+     "after": {
+      "11100011": 1,
+      "11011110": 1,
+      "11010011": 2,
+      "11001110": 1,
+      "10111100": 2,
+      "10111001": 3,
+      "10110110": 1,
+      "10110100": 16,
+      "10110011": 2,
+      "10110001": 3,
+      "10101011": 1,
+      "10011110": 9,
+      "10011011": 1,
+      "10010111": 4,
+      "10010110": 1685,
+      "10010011": 222,
+      "10010010": 10,
+      "10001110": 14,
+      "10001011": 8,
+      "01010110": 14
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.981,
+     "raw_independent": 0.9945,
+     "mean_excited": 3.99
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5372875913640629,
+     "raw_independent": 0.8277786083750003
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.815,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i16_tuned",
+    "sha256": "1e7f2fe22df7ac3f4faec0934af70c06e9476cb00825d502a634463271f2654f",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      7.8,
+      5.0
+     ],
+     [
+      0.0,
+      5.0
+     ],
+     [
+      18.4,
+      15.3
+     ],
+     [
+      9.9,
+      11.3
+     ],
+     [
+      10.2,
+      19.3
+     ],
+     [
+      9.4,
+      0.0
+     ],
+     [
+      15.6,
+      11.3
+     ],
+     [
+      15.1,
+      0.0
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 87.5,
+    "largest_move_um": 0.8998,
+    "gap_around_the_radius": 1.0451,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 733147960,
+     "after": {
+      "11010110": 1,
+      "10110110": 4,
+      "10110100": 85,
+      "10110011": 2,
+      "10110001": 4,
+      "10101110": 2,
+      "10100110": 20,
+      "10100011": 2,
+      "10011110": 8,
+      "10010111": 1,
+      "10010110": 701,
+      "10010011": 49,
+      "10010010": 5,
+      "10001110": 242,
+      "10001011": 32,
+      "10000111": 1,
+      "10000110": 558,
+      "10000011": 53,
+      "10000010": 3,
+      "01110100": 2,
+      "01010110": 27,
+      "00110110": 2,
+      "00110101": 1,
+      "00110100": 9,
+      "00010111": 3,
+      "00010110": 183
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.571,
+     "raw_independent": 0.58,
+     "mean_excited": 4.398
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.3578053279746873,
+     "raw_independent": 0.5502461971718752
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.46,
+     "raw_independent": 0.47
+    }
+   },
+   "e11ratio": {
+    "label": "i16_e11ratio",
+    "sha256": "33aa1feff67d6b958760139bcb82ec4ef4ce040ba4418d67992d0dd5eff7852b",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      7.8,
+      5.0
+     ],
+     [
+      0.0,
+      5.0
+     ],
+     [
+      18.4,
+      15.3
+     ],
+     [
+      9.9,
+      11.3
+     ],
+     [
+      10.2,
+      19.3
+     ],
+     [
+      9.4,
+      0.0
+     ],
+     [
+      15.6,
+      11.3
+     ],
+     [
+      15.1,
+      0.0
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 87.5,
+    "largest_move_um": 0.8998,
+    "gap_around_the_radius": 1.0451,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 2765688816,
+     "after": {
+      "11110001": 1,
+      "11010110": 1,
+      "11010011": 2,
+      "11000011": 1,
+      "10111001": 2,
+      "10110111": 1,
+      "10110110": 38,
+      "10110100": 167,
+      "10110011": 3,
+      "10110001": 44,
+      "10101110": 6,
+      "10100110": 16,
+      "10100011": 2,
+      "10011110": 33,
+      "10011011": 8,
+      "10010110": 949,
+      "10010011": 130,
+      "10001110": 263,
+      "10001011": 52,
+      "10000110": 179,
+      "10000011": 25,
+      "01110110": 4,
+      "01110100": 10,
+      "01011110": 1,
+      "01010111": 1,
+      "01010110": 27,
+      "00110111": 1,
+      "00110101": 1,
+      "00110100": 3,
+      "00010111": 1,
+      "00010110": 28
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.821,
+     "raw_independent": 0.8715,
+     "mean_excited": 4.066
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.46362898624437554,
+     "raw_independent": 0.7455078448203133
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.775,
+     "raw_independent": 0.835
+    }
+   }
+  },
+  {
+   "index": 17,
+   "spacing_km": 10.973483258425302,
+   "points_km": [
+    [
+     10.688719016741226,
+     22.586723300221347
+    ],
+    [
+     3.3648353660146313,
+     11.385865211404242
+    ],
+    [
+     26.527199341794766,
+     7.951040929920814
+    ],
+    [
+     16.246507304164165,
+     27.546382501267463
+    ],
+    [
+     17.158285279284836,
+     39.168046176440164
+    ],
+    [
+     29.114254181444267,
+     24.640245484507997
+    ],
+    [
+     18.285217820643524,
+     21.770436293608064
+    ],
+    [
+     24.35865299821679,
+     19.047837757409447
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     5,
+     7
+    ],
+    [
+     6,
+     7
+    ]
+   ],
+   "optimum": 5,
+   "greedy": 5,
+   "uniform_random_subsets": {
+    "raw_independent": 0.34375,
+    "raw_optimal": 0.01953125
+   },
+   "static": {
+    "label": "i17_static",
+    "sha256": "2bb47a22e297cf9534ad6a7373b54627ec14acc023cf9674118ce6cb424f3145",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      12.2,
+      5.9
+     ],
+     [
+      22.1,
+      10.2
+     ],
+     [
+      11.2,
+      22.1
+     ],
+     [
+      6.6,
+      5.9
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.0,
+      14.9
+     ],
+     [
+      8.4,
+      10.2
+     ],
+     [
+      6.5,
+      14.9
+     ]
+    ],
+    "radius_um": 7.0,
+    "turned_deg": 136.5,
+    "largest_move_um": 1.0495,
+    "gap_around_the_radius": 1.2198,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 46069239.85754235,
+    "simulator": {
+     "seed": 2197528945,
+     "after": {
+      "10010101": 1,
+      "10010011": 18,
+      "10010001": 88,
+      "10000011": 56,
+      "01010011": 5,
+      "00111011": 1,
+      "00110011": 6,
+      "00011011": 4,
+      "00010111": 8,
+      "00010110": 23,
+      "00010011": 1790
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9785,
+     "raw_independent": 1.0,
+     "mean_excited": 4.978
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5051502999070312,
+     "raw_independent": 0.8715587315625005
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.96,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i17_tuned",
+    "sha256": "1e02fb1d76e1f82a169a343ab62ba674ee4bd2ebfe5c1a4b3c4eca4d4d32eff2",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      14.6,
+      7.2
+     ],
+     [
+      26.3,
+      12.3
+     ],
+     [
+      13.2,
+      26.5
+     ],
+     [
+      7.8,
+      7.2
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.1,
+      17.8
+     ],
+     [
+      10.1,
+      12.3
+     ],
+     [
+      7.7,
+      17.8
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 137.0,
+    "largest_move_um": 1.196,
+    "gap_around_the_radius": 1.2301,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 3683725707,
+     "after": {
+      "10110001": 1,
+      "10010110": 3,
+      "10010101": 2,
+      "10010011": 20,
+      "10010001": 275,
+      "10000110": 51,
+      "10000011": 303,
+      "10000001": 3,
+      "01010011": 2,
+      "00110011": 2,
+      "00010111": 1,
+      "00010110": 155,
+      "00010011": 1156,
+      "00010010": 8,
+      "00010001": 9,
+      "00000011": 9
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.97,
+     "raw_independent": 0.9855,
+     "mean_excited": 4.999
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5016256179890625,
+     "raw_independent": 0.8606849100000041
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.965,
+     "raw_independent": 0.985
+    }
+   },
+   "e11ratio": {
+    "label": "i17_e11ratio",
+    "sha256": "a245117bc23a2eaa280c4d3638e2925cafb605fd757e46780d702c40cc16c320",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      14.6,
+      7.2
+     ],
+     [
+      26.3,
+      12.3
+     ],
+     [
+      13.2,
+      26.5
+     ],
+     [
+      7.8,
+      7.2
+     ],
+     [
+      0.0,
+      0.0
+     ],
+     [
+      1.1,
+      17.8
+     ],
+     [
+      10.1,
+      12.3
+     ],
+     [
+      7.7,
+      17.8
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 137.0,
+    "largest_move_um": 1.196,
+    "gap_around_the_radius": 1.2301,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 3936140631,
+     "after": {
+      "11000110": 1,
+      "11000011": 1,
+      "10010011": 11,
+      "10010001": 264,
+      "10000111": 6,
+      "10000110": 56,
+      "10000011": 354,
+      "01010110": 2,
+      "01010011": 2,
+      "00110011": 1,
+      "00011011": 1,
+      "00010111": 11,
+      "00010110": 148,
+      "00010011": 1139,
+      "00010010": 2,
+      "00000011": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9805,
+     "raw_independent": 0.9985,
+     "mean_excited": 4.984
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.505659808434375,
+     "raw_independent": 0.8696890662499989
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.97,
+     "raw_independent": 0.995
+    }
+   }
+  },
+  {
+   "index": 18,
+   "spacing_km": 16.486099730672393,
+   "points_km": [
+    [
+     3.674755219282151,
+     36.64447219579175
+    ],
+    [
+     30.32492782194629,
+     25.926392929367985
+    ],
+    [
+     2.7160533682727372,
+     13.702502461874246
+    ],
+    [
+     20.53473517114564,
+     29.524499369988476
+    ],
+    [
+     34.50342668285829,
+     13.420801074319169
+    ],
+    [
+     26.320582498491486,
+     5.700812589044575
+    ],
+    [
+     19.578348782998056,
+     9.028763084009812
+    ],
+    [
+     30.32415841145822,
+     34.03248943044536
+    ]
+   ],
+   "conflicts": [
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     7
+    ],
+    [
+     3,
+     7
+    ],
+    [
+     4,
+     5
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     6
+    ]
+   ],
+   "optimum": 4,
+   "greedy": 4,
+   "uniform_random_subsets": {
+    "raw_independent": 0.234375,
+    "raw_optimal": 0.03125
+   },
+   "static": {
+    "label": "i18_static",
+    "sha256": "717b934b34dcebc29ddd0ca48244f6a6b385772f16df04f5e285de2f44bed944",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      4.5,
+      0.0
+     ],
+     [
+      4.0,
+      15.3
+     ],
+     [
+      15.9,
+      4.5
+     ],
+     [
+      4.3,
+      9.8
+     ],
+     [
+      9.2,
+      20.0
+     ],
+     [
+      14.7,
+      20.0
+     ],
+     [
+      14.5,
+      15.3
+     ],
+     [
+      0.0,
+      15.3
+     ]
+    ],
+    "radius_um": 8.7733,
+    "turned_deg": 114.0,
+    "largest_move_um": 1.2071,
+    "gap_around_the_radius": 1.1173,
+    "rabi_rad_s": 5942654.979029881,
+    "final_detuning_rad_s": 11885309.958059762,
+    "simulator": {
+     "seed": 2892218702,
+     "after": {
+      "11111010": 1,
+      "11011100": 3,
+      "11011010": 23,
+      "11010110": 2,
+      "11001011": 1,
+      "11000111": 2,
+      "10011011": 1,
+      "01111110": 2,
+      "01111100": 5,
+      "01111010": 37,
+      "01110110": 2,
+      "01101011": 2,
+      "01011110": 7,
+      "01011100": 108,
+      "01011011": 12,
+      "01011010": 1545,
+      "01010111": 7,
+      "01010110": 75,
+      "01001101": 3,
+      "01001011": 14,
+      "01000111": 4,
+      "00111011": 1,
+      "00011111": 5,
+      "00011101": 7,
+      "00011011": 131
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9435,
+     "raw_independent": 1.0,
+     "mean_excited": 3.942
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5181352713599999,
+     "raw_independent": 0.832283260671875
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.9,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i18_tuned",
+    "sha256": "c6b0c7b58c25a42570102db02752f6d84eb29c167df055958fd9955289e4e16a",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      4.5,
+      0.0
+     ],
+     [
+      4.0,
+      15.3
+     ],
+     [
+      15.9,
+      4.6
+     ],
+     [
+      4.3,
+      9.8
+     ],
+     [
+      9.2,
+      20.1
+     ],
+     [
+      14.7,
+      20.1
+     ],
+     [
+      14.5,
+      15.3
+     ],
+     [
+      0.0,
+      15.3
+     ]
+    ],
+    "radius_um": 8.7733,
+    "turned_deg": 114.0,
+    "largest_move_um": 1.194,
+    "gap_around_the_radius": 1.1173,
+    "rabi_rad_s": 11885309.958059762,
+    "final_detuning_rad_s": 23770619.916119523,
+    "simulator": {
+     "seed": 2964815706,
+     "after": {
+      "11011100": 1,
+      "11011010": 2,
+      "11001011": 2,
+      "11000111": 1,
+      "01111010": 1,
+      "01101011": 1,
+      "01011111": 1,
+      "01011110": 10,
+      "01011100": 421,
+      "01011011": 5,
+      "01011010": 759,
+      "01011000": 1,
+      "01010111": 17,
+      "01010110": 462,
+      "01010100": 12,
+      "01001111": 2,
+      "01001101": 17,
+      "01001011": 92,
+      "01001010": 1,
+      "01000111": 50,
+      "01000110": 1,
+      "00111101": 1,
+      "00111011": 1,
+      "00011101": 23,
+      "00011011": 116
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.97,
+     "raw_independent": 0.9925,
+     "mean_excited": 3.985
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5318233217549999,
+     "raw_independent": 0.8264795335859398
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.535,
+     "raw_independent": 0.565
+    }
+   },
+   "e11ratio": {
+    "label": "i18_e11ratio",
+    "sha256": "54d487e7b99c7f939e4c245a3075c5db5746d112709afeecf35c4b9e267ea32a",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      4.5,
+      0.0
+     ],
+     [
+      4.0,
+      15.3
+     ],
+     [
+      15.9,
+      4.6
+     ],
+     [
+      4.3,
+      9.8
+     ],
+     [
+      9.2,
+      20.1
+     ],
+     [
+      14.7,
+      20.1
+     ],
+     [
+      14.5,
+      15.3
+     ],
+     [
+      0.0,
+      15.3
+     ]
+    ],
+    "radius_um": 8.7733,
+    "turned_deg": 114.0,
+    "largest_move_um": 1.194,
+    "gap_around_the_radius": 1.1173,
+    "rabi_rad_s": 11885309.958059762,
+    "final_detuning_rad_s": 17827964.937089644,
+    "simulator": {
+     "seed": 80788834,
+     "after": {
+      "11011100": 1,
+      "11011011": 1,
+      "11011010": 3,
+      "11001011": 1,
+      "11000111": 2,
+      "01111100": 1,
+      "01111010": 1,
+      "01011110": 17,
+      "01011101": 12,
+      "01011100": 416,
+      "01011011": 13,
+      "01011010": 811,
+      "01010111": 23,
+      "01010110": 275,
+      "01001111": 2,
+      "01001101": 34,
+      "01001011": 88,
+      "01001010": 1,
+      "01000111": 78,
+      "00111011": 1,
+      "00011101": 66,
+      "00011011": 153
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9605,
+     "raw_independent": 0.9995,
+     "mean_excited": 3.961
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5273443274385936,
+     "raw_independent": 0.8323637028125027
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.86,
+     "raw_independent": 0.935
+    }
+   }
+  },
+  {
+   "index": 19,
+   "spacing_km": 10.712805945275042,
+   "points_km": [
+    [
+     28.723569681167337,
+     8.200384049000554
+    ],
+    [
+     12.51167793624722,
+     17.084003132554656
+    ],
+    [
+     33.54686822538737,
+     0.15552740841538792
+    ],
+    [
+     16.35404316749385,
+     35.31139935984197
+    ],
+    [
+     13.092745854226674,
+     7.277616733374073
+    ],
+    [
+     27.750874653526623,
+     17.389397065343704
+    ],
+    [
+     10.481697477202907,
+     36.878899697642005
+    ],
+    [
+     32.5458125182271,
+     39.78123592720514
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     3,
+     6
+    ]
+   ],
+   "optimum": 5,
+   "greedy": 5,
+   "uniform_random_subsets": {
+    "raw_independent": 0.3515625,
+    "raw_optimal": 0.015625
+   },
+   "static": {
+    "label": "i19_static",
+    "sha256": "dce3da684fb310ffe75ebd84eaa6db6d7f574bd3d3b7fd04c67c62feb3bbfa0e",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      17.6,
+      21.9
+     ],
+     [
+      20.0,
+      9.9
+     ],
+     [
+      19.6,
+      27.3
+     ],
+     [
+      9.1,
+      4.0
+     ],
+     [
+      24.7,
+      13.9
+     ],
+     [
+      13.3,
+      17.9
+     ],
+     [
+      10.8,
+      0.0
+     ],
+     [
+      0.0,
+      9.9
+     ]
+    ],
+    "radius_um": 8.0668,
+    "turned_deg": 130.0,
+    "largest_move_um": 0.4769,
+    "gap_around_the_radius": 1.2936,
+    "rabi_rad_s": 9834743.243028412,
+    "final_detuning_rad_s": 19669486.486056823,
+    "simulator": {
+     "seed": 4272188945,
+     "after": {
+      "11110000": 1,
+      "11011000": 15,
+      "11010100": 7,
+      "11010010": 2,
+      "11010001": 3,
+      "11010000": 1499,
+      "11001010": 2,
+      "11000011": 6,
+      "11000010": 146,
+      "10111000": 1,
+      "10011100": 1,
+      "10011010": 2,
+      "10011000": 271,
+      "10001010": 35,
+      "01110100": 3,
+      "00111100": 6
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9755,
+     "raw_independent": 1.0,
+     "mean_excited": 4.976
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5005260213975002,
+     "raw_independent": 0.8671472341249997
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.985,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i19_tuned",
+    "sha256": "586971aa7e015602403e77bd1ee3edc6b4a1525a8b36eeae06f43ff9517ec781",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      21.8,
+      16.1
+     ],
+     [
+      18.0,
+      5.7
+     ],
+     [
+      26.5,
+      20.4
+     ],
+     [
+      5.2,
+      5.7
+     ],
+     [
+      24.5,
+      5.7
+     ],
+     [
+      15.7,
+      16.1
+     ],
+     [
+      5.0,
+      0.0
+     ],
+     [
+      0.0,
+      16.1
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 101.5,
+    "largest_move_um": 0.9998,
+    "gap_around_the_radius": 1.273,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 4065096199,
+     "after": {
+      "11110000": 1,
+      "11100010": 1,
+      "11011000": 8,
+      "11010100": 2,
+      "11010010": 2,
+      "11010001": 1,
+      "11010000": 1009,
+      "11001010": 4,
+      "11000110": 1,
+      "11000011": 1,
+      "11000010": 447,
+      "10111000": 1,
+      "10011100": 3,
+      "10011010": 1,
+      "10011000": 377,
+      "10010000": 4,
+      "10001110": 4,
+      "10001010": 127,
+      "10000010": 2,
+      "01010000": 2,
+      "01000010": 1,
+      "00011000": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.98,
+     "raw_independent": 0.995,
+     "mean_excited": 4.99
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5030330151375001,
+     "raw_independent": 0.8635761226437529
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 1.0,
+     "raw_independent": 1.0
+    }
+   },
+   "e11ratio": {
+    "label": "i19_e11ratio",
+    "sha256": "69ad093d13e72ea6eede17ab99a203c9dc8bfdb5ab186dc953c14e198743e49a",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      21.8,
+      16.1
+     ],
+     [
+      18.0,
+      5.7
+     ],
+     [
+      26.5,
+      20.4
+     ],
+     [
+      5.2,
+      5.7
+     ],
+     [
+      24.5,
+      5.7
+     ],
+     [
+      15.7,
+      16.1
+     ],
+     [
+      5.0,
+      0.0
+     ],
+     [
+      0.0,
+      16.1
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 101.5,
+    "largest_move_um": 0.9998,
+    "gap_around_the_radius": 1.273,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 1879811157,
+     "after": {
+      "11011000": 8,
+      "11010100": 6,
+      "11010010": 1,
+      "11010001": 2,
+      "11010000": 963,
+      "11001010": 6,
+      "11000011": 4,
+      "11000010": 450,
+      "11000000": 9,
+      "10011010": 2,
+      "10011001": 3,
+      "10011000": 366,
+      "10001010": 171,
+      "10001000": 3,
+      "10000010": 1,
+      "01110100": 2,
+      "01110000": 1,
+      "01100110": 2
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.975,
+     "raw_independent": 0.993,
+     "mean_excited": 4.989
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5007977669925,
+     "raw_independent": 0.8622870129093714
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.95,
+     "raw_independent": 1.0
+    }
+   }
+  },
+  {
+   "index": 20,
+   "spacing_km": 13.352639454211326,
+   "points_km": [
+    [
+     24.02860655791647,
+     21.199930681956833
+    ],
+    [
+     34.757418053230445,
+     26.39610306734104
+    ],
+    [
+     19.238955507111292,
+     38.51076259889674
+    ],
+    [
+     28.541800645303162,
+     35.59516081189082
+    ],
+    [
+     13.72862397107054,
+     25.625666568563755
+    ],
+    [
+     27.485905371365234,
+     29.429167123860385
+    ],
+    [
+     12.92808080957116,
+     13.692135417716308
+    ],
+    [
+     38.29021486925144,
+     31.53920644677428
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     1,
+     7
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     3,
+     7
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     5,
+     7
+    ]
+   ],
+   "optimum": 3,
+   "greedy": 3,
+   "uniform_random_subsets": {
+    "raw_independent": 0.11328125,
+    "raw_optimal": 0.01953125
+   },
+   "static": {
+    "label": "i20_static",
+    "sha256": "85223d85dba3be3a8743c55626a3042f295bbe013e0b0cb1665caf4342af7401",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      7.5,
+      7.3
+     ],
+     [
+      12.2,
+      13.3
+     ],
+     [
+      0.0,
+      17.3
+     ],
+     [
+      6.2,
+      17.3
+     ],
+     [
+      0.3,
+      7.3
+     ],
+     [
+      7.3,
+      13.3
+     ],
+     [
+      3.1,
+      0.0
+     ],
+     [
+      12.9,
+      17.3
+     ]
+    ],
+    "radius_um": 8.7805,
+    "turned_deg": 25.0,
+    "largest_move_um": 0.6376,
+    "gap_around_the_radius": 1.0302,
+    "rabi_rad_s": 5913542.555021621,
+    "final_detuning_rad_s": 11827085.110043243,
+    "simulator": {
+     "seed": 3297797071,
+     "after": {
+      "11111100": 9,
+      "11111001": 2,
+      "11110110": 4,
+      "11101101": 3,
+      "11100111": 3,
+      "11011110": 30,
+      "11011101": 43,
+      "11011100": 1088,
+      "11011001": 4,
+      "11010111": 2,
+      "11010110": 73,
+      "11010100": 1,
+      "10111111": 1,
+      "10111101": 4,
+      "10110111": 2,
+      "10011111": 3,
+      "10011101": 349,
+      "10010111": 17,
+      "01111110": 1,
+      "01111101": 1,
+      "01111100": 3,
+      "01101101": 2,
+      "01011110": 169,
+      "01011101": 4,
+      "01011100": 182
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.848,
+     "raw_independent": 0.9015,
+     "mean_excited": 3.037
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.5001043908083984,
+     "raw_independent": 0.7256822017344896
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.895,
+     "raw_independent": 0.91
+    }
+   },
+   "tuned": {
+    "label": "i20_tuned",
+    "sha256": "1897fb43690f3648cef303edb6077eed27da85e138d94ddb62ba30f5435083a6",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      7.9,
+      7.5
+     ],
+     [
+      12.4,
+      13.7
+     ],
+     [
+      0.0,
+      17.7
+     ],
+     [
+      6.1,
+      17.7
+     ],
+     [
+      0.8,
+      7.5
+     ],
+     [
+      7.4,
+      13.7
+     ],
+     [
+      3.9,
+      0.0
+     ],
+     [
+      12.8,
+      17.7
+     ]
+    ],
+    "radius_um": 8.7805,
+    "turned_deg": 28.0,
+    "largest_move_um": 0.9331,
+    "gap_around_the_radius": 1.0313,
+    "rabi_rad_s": 11827085.110043243,
+    "final_detuning_rad_s": 23654170.220086485,
+    "simulator": {
+     "seed": 17792653,
+     "after": {
+      "11111100": 1,
+      "11110100": 1,
+      "11100101": 2,
+      "11011100": 342,
+      "11011001": 1,
+      "11010110": 41,
+      "11010101": 1,
+      "11010100": 184,
+      "10111101": 1,
+      "10110111": 1,
+      "10110101": 2,
+      "10011101": 30,
+      "10010111": 7,
+      "10010101": 28,
+      "01101101": 1,
+      "01011111": 1,
+      "01011110": 45,
+      "01011101": 2,
+      "01011100": 1309
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.2325,
+     "raw_independent": 0.2345,
+     "mean_excited": 3.759
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.2242892345687498,
+     "raw_independent": 0.30362792591828097
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.22,
+     "raw_independent": 0.23
+    }
+   },
+   "e11ratio": {
+    "label": "i20_e11ratio",
+    "sha256": "7f95d831bb1ba74731e4eefbe29c901705af9c043efa7924ddbd27833c089ec2",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      7.9,
+      7.5
+     ],
+     [
+      12.4,
+      13.7
+     ],
+     [
+      0.0,
+      17.7
+     ],
+     [
+      6.1,
+      17.7
+     ],
+     [
+      0.8,
+      7.5
+     ],
+     [
+      7.4,
+      13.7
+     ],
+     [
+      3.9,
+      0.0
+     ],
+     [
+      12.8,
+      17.7
+     ]
+    ],
+    "radius_um": 8.7805,
+    "turned_deg": 28.0,
+    "largest_move_um": 0.9331,
+    "gap_around_the_radius": 1.0313,
+    "rabi_rad_s": 11827085.110043243,
+    "final_detuning_rad_s": 17740627.665064864,
+    "simulator": {
+     "seed": 2491760201,
+     "after": {
+      "11111001": 3,
+      "11110111": 2,
+      "11110110": 1,
+      "11110011": 2,
+      "11101101": 4,
+      "11011110": 10,
+      "11011101": 4,
+      "11011100": 738,
+      "11011001": 4,
+      "11010111": 1,
+      "11010110": 104,
+      "11010100": 146,
+      "11001101": 1,
+      "10111101": 12,
+      "10110111": 10,
+      "10110101": 9,
+      "10011111": 1,
+      "10011101": 201,
+      "10010111": 25,
+      "10010101": 21,
+      "01111110": 2,
+      "01101101": 3,
+      "01011110": 151,
+      "01011100": 541,
+      "01010110": 2,
+      "00011101": 2
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.6095,
+     "raw_independent": 0.6355,
+     "mean_excited": 3.329
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.3928366296253904,
+     "raw_independent": 0.5565392014785154
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.53,
+     "raw_independent": 0.555
+    }
+   }
+  },
+  {
+   "index": 21,
+   "spacing_km": 11.477278301575506,
+   "points_km": [
+    [
+     7.826289388023047,
+     11.694231937891363
+    ],
+    [
+     34.492779153687,
+     20.903805021496993
+    ],
+    [
+     21.88537701292009,
+     3.236398552017876
+    ],
+    [
+     25.575672038231197,
+     31.10007824051469
+    ],
+    [
+     20.92877580594522,
+     23.582823120448563
+    ],
+    [
+     4.655180311346485,
+     38.63712030772716
+    ],
+    [
+     4.005724042426668,
+     0.8251003255964129
+    ],
+    [
+     14.547432685888339,
+     13.21878710625192
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     7
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "optimum": 6,
+   "greedy": 6,
+   "uniform_random_subsets": {
+    "raw_independent": 0.5625,
+    "raw_optimal": 0.015625
+   },
+   "static": {
+    "label": "i21_static",
+    "sha256": "579ccfe15272f8aa32f39b6d06679f2350a5080271b91caa48ee0d76fabaf041",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      12.7,
+      8.7
+     ],
+     [
+      23.9,
+      25.7
+     ],
+     [
+      24.1,
+      8.7
+     ],
+     [
+      14.7,
+      25.7
+     ],
+     [
+      15.2,
+      21.4
+     ],
+     [
+      0.0,
+      21.4
+     ],
+     [
+      15.0,
+      0.0
+     ],
+     [
+      15.9,
+      12.7
+     ]
+    ],
+    "radius_um": 7.0,
+    "turned_deg": 36.0,
+    "largest_move_um": 1.0981,
+    "gap_around_the_radius": 1.2469,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 46069239.85754235,
+    "simulator": {
+     "seed": 702814891,
+     "after": {
+      "11010000": 2,
+      "11001001": 1,
+      "11001000": 9,
+      "10110000": 2,
+      "10101000": 9,
+      "10011010": 1,
+      "10011001": 1,
+      "10011000": 12,
+      "10010100": 2,
+      "10010010": 1,
+      "10010001": 33,
+      "10010000": 79,
+      "10001100": 3,
+      "10001011": 1,
+      "10001010": 7,
+      "10001001": 36,
+      "10001000": 545,
+      "01010011": 1,
+      "01010001": 5,
+      "01001001": 6,
+      "00110001": 6,
+      "00101001": 8,
+      "00011101": 1,
+      "00011001": 38,
+      "00010101": 5,
+      "00010011": 10,
+      "00010001": 623,
+      "00001101": 6,
+      "00001011": 15,
+      "00001001": 532
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.8895,
+     "raw_independent": 1.0,
+     "mean_excited": 5.886
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.43612433272124984,
+     "raw_independent": 0.9145626218750014
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.9,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i21_tuned",
+    "sha256": "cc3fd40ae680dc1b025a0b641324d8e9a834861a55c7f63707e2c6f699597310",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      15.7,
+      10.6
+     ],
+     [
+      28.5,
+      30.8
+     ],
+     [
+      29.2,
+      10.6
+     ],
+     [
+      17.5,
+      30.8
+     ],
+     [
+      18.3,
+      25.3
+     ],
+     [
+      0.0,
+      25.3
+     ],
+     [
+      18.7,
+      0.0
+     ],
+     [
+      19.3,
+      14.6
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 37.5,
+    "largest_move_um": 1.1506,
+    "gap_around_the_radius": 1.2762,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 2198074747,
+     "after": {
+      "11010000": 4,
+      "11001001": 1,
+      "11001000": 8,
+      "10110000": 3,
+      "10101000": 8,
+      "10011000": 16,
+      "10010100": 5,
+      "10010001": 24,
+      "10010000": 223,
+      "10001100": 3,
+      "10001010": 2,
+      "10001001": 24,
+      "10001000": 364,
+      "01010001": 7,
+      "01001001": 10,
+      "00111001": 1,
+      "00110011": 1,
+      "00110001": 5,
+      "00101001": 3,
+      "00100001": 1,
+      "00011001": 20,
+      "00010101": 5,
+      "00010011": 11,
+      "00010001": 564,
+      "00001101": 7,
+      "00001011": 11,
+      "00001001": 669
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.91,
+     "raw_independent": 0.9995,
+     "mean_excited": 5.909
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.44507689649999993,
+     "raw_independent": 0.9134049750000054
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.655,
+     "raw_independent": 0.75
+    }
+   },
+   "e11ratio": {
+    "label": "i21_e11ratio",
+    "sha256": "46a6753cb9602f712bde88e1955aadc76828c6a4322d4466dcb54363cd9c0cb2",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      15.7,
+      10.6
+     ],
+     [
+      28.5,
+      30.8
+     ],
+     [
+      29.2,
+      10.6
+     ],
+     [
+      17.5,
+      30.8
+     ],
+     [
+      18.3,
+      25.3
+     ],
+     [
+      0.0,
+      25.3
+     ],
+     [
+      18.7,
+      0.0
+     ],
+     [
+      19.3,
+      14.6
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 37.5,
+    "largest_move_um": 1.1506,
+    "gap_around_the_radius": 1.2762,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 2677527567,
+     "after": {
+      "11010000": 3,
+      "11001000": 8,
+      "10110000": 8,
+      "10101000": 9,
+      "10011000": 19,
+      "10010100": 1,
+      "10010010": 3,
+      "10010001": 9,
+      "10010000": 240,
+      "10001100": 5,
+      "10001010": 7,
+      "10001001": 18,
+      "10001000": 419,
+      "01010001": 9,
+      "01001001": 8,
+      "00110011": 1,
+      "00110001": 9,
+      "00101001": 3,
+      "00011001": 28,
+      "00010101": 8,
+      "00010011": 6,
+      "00010001": 565,
+      "00001101": 6,
+      "00001011": 12,
+      "00001001": 596
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.91,
+     "raw_independent": 1.0,
+     "mean_excited": 5.91
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4449783101849999,
+     "raw_independent": 0.9135267374999995
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.89,
+     "raw_independent": 0.96
+    }
+   }
+  },
+  {
+   "index": 22,
+   "spacing_km": 10.996076752681669,
+   "points_km": [
+    [
+     4.507090633509043,
+     31.149759335063578
+    ],
+    [
+     13.135620046745489,
+     25.775799425228282
+    ],
+    [
+     35.57922211944187,
+     19.7511712787718
+    ],
+    [
+     31.797100510128146,
+     1.9886915940617067
+    ],
+    [
+     20.222821467212796,
+     22.818045798198735
+    ],
+    [
+     4.510842193637115,
+     12.030944596188974
+    ],
+    [
+     22.679488756042172,
+     10.138376762481478
+    ],
+    [
+     5.536785055839055,
+     23.833287687232453
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     1,
+     7
+    ]
+   ],
+   "optimum": 6,
+   "greedy": 6,
+   "uniform_random_subsets": {
+    "raw_independent": 0.4375,
+    "raw_optimal": 0.0078125
+   },
+   "static": {
+    "label": "i22_static",
+    "sha256": "7eea3963b83c3925db10671e4287535899a1dc4978d39ddc182a2881ad17387b",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      0.0,
+      12.0
+     ],
+     [
+      6.2,
+      12.0
+     ],
+     [
+      21.0,
+      12.0
+     ],
+     [
+      21.8,
+      0.0
+     ],
+     [
+      11.0,
+      12.0
+     ],
+     [
+      3.3,
+      0.0
+     ],
+     [
+      14.8,
+      4.0
+     ],
+     [
+      1.9,
+      8.0
+     ]
+    ],
+    "radius_um": 7.0,
+    "turned_deg": 16.0,
+    "largest_move_um": 1.3193,
+    "gap_around_the_radius": 1.129,
+    "rabi_rad_s": 15800000.0,
+    "final_detuning_rad_s": 46069239.85754235,
+    "simulator": {
+     "seed": 3361322733,
+     "after": {
+      "11000011": 1,
+      "11000010": 3,
+      "11000001": 9,
+      "11000000": 5,
+      "01110001": 1,
+      "01100011": 2,
+      "01100001": 20,
+      "01010011": 1,
+      "01010001": 84,
+      "01001011": 4,
+      "01001001": 51,
+      "01000111": 1,
+      "01000101": 7,
+      "01000011": 295,
+      "01000001": 1516
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.7605,
+     "raw_independent": 1.0,
+     "mean_excited": 5.755
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.373300647013125,
+     "raw_independent": 0.9080580937499992
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.495,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i22_tuned",
+    "sha256": "cf573fb607c6dce15aa2613e7455ae38911ec3695135e26f6f9d816c84ea3f44",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      0.0,
+      4.0
+     ],
+     [
+      5.0,
+      8.0
+     ],
+     [
+      11.9,
+      24.3
+     ],
+     [
+      25.0,
+      19.5
+     ],
+     [
+      8.0,
+      13.5
+     ],
+     [
+      14.5,
+      0.0
+     ],
+     [
+      17.8,
+      13.5
+     ],
+     [
+      5.7,
+      4.0
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 82.0,
+    "largest_move_um": 1.0262,
+    "gap_around_the_radius": 1.1202,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 1330167767,
+     "after": {
+      "11001000": 3,
+      "11000100": 3,
+      "11000010": 2,
+      "11000001": 16,
+      "11000000": 68,
+      "10001001": 1,
+      "01100001": 24,
+      "01010011": 1,
+      "01010001": 19,
+      "01001011": 3,
+      "01001001": 72,
+      "01000101": 7,
+      "01000011": 123,
+      "01000010": 1,
+      "01000001": 1656,
+      "00001001": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.862,
+     "raw_independent": 0.999,
+     "mean_excited": 5.861
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.41967904062375,
+     "raw_independent": 0.9074905062500015
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.84,
+     "raw_independent": 0.975
+    }
+   },
+   "e11ratio": {
+    "label": "i22_e11ratio",
+    "sha256": "761840888c9effc8937c184ede670b1e5c136d912d702e9a091a55cb570d7d99",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      0.0,
+      4.0
+     ],
+     [
+      5.0,
+      8.0
+     ],
+     [
+      11.9,
+      24.3
+     ],
+     [
+      25.0,
+      19.5
+     ],
+     [
+      8.0,
+      13.5
+     ],
+     [
+      14.5,
+      0.0
+     ],
+     [
+      17.8,
+      13.5
+     ],
+     [
+      5.7,
+      4.0
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 82.0,
+    "largest_move_um": 1.0262,
+    "gap_around_the_radius": 1.1202,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 2261780947,
+     "after": {
+      "11011000": 1,
+      "11010100": 1,
+      "11010001": 1,
+      "11010000": 3,
+      "11001100": 1,
+      "11001010": 1,
+      "11001000": 11,
+      "11000110": 1,
+      "11000100": 1,
+      "11000011": 4,
+      "11000010": 10,
+      "11000001": 19,
+      "11000000": 86,
+      "01101001": 1,
+      "01100011": 2,
+      "01100001": 12,
+      "01010011": 2,
+      "01010001": 26,
+      "01001011": 6,
+      "01001001": 71,
+      "01001000": 1,
+      "01000101": 2,
+      "01000011": 247,
+      "01000010": 1,
+      "01000001": 1487,
+      "00000011": 1,
+      "00000001": 1
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.7865,
+     "raw_independent": 0.998,
+     "mean_excited": 5.779
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.38512197341437493,
+     "raw_independent": 0.9069130375000032
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.81,
+     "raw_independent": 0.975
+    }
+   }
+  },
+  {
+   "index": 23,
+   "spacing_km": 13.26311068156136,
+   "points_km": [
+    [
+     18.055697216727836,
+     15.377038944756993
+    ],
+    [
+     3.7150848583106644,
+     0.5630952733541905
+    ],
+    [
+     6.716536666843171,
+     17.432384683192637
+    ],
+    [
+     27.656695622513247,
+     1.4123657308996274
+    ],
+    [
+     17.003881038483698,
+     33.757355885895905
+    ],
+    [
+     34.37405629758344,
+     26.942225263654578
+    ],
+    [
+     6.333491901456094,
+     30.050875003562474
+    ],
+    [
+     17.257227835987226,
+     22.00885058332988
+    ]
+   ],
+   "conflicts": [
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     7
+    ],
+    [
+     2,
+     6
+    ],
+    [
+     2,
+     7
+    ],
+    [
+     4,
+     6
+    ],
+    [
+     4,
+     7
+    ]
+   ],
+   "optimum": 5,
+   "greedy": 5,
+   "uniform_random_subsets": {
+    "raw_independent": 0.3125,
+    "raw_optimal": 0.015625
+   },
+   "static": {
+    "label": "i23_static",
+    "sha256": "221ad761c83d66ceeacbcc7b2cc646f1d5a6dc943e754bc056e60ee5e1af5bca",
+    "sweep_ratio": null,
+    "positions_um": [
+     [
+      11.0,
+      11.4
+     ],
+     [
+      18.2,
+      0.0
+     ],
+     [
+      8.5,
+      4.8
+     ],
+     [
+      20.3,
+      15.4
+     ],
+     [
+      0.0,
+      11.4
+     ],
+     [
+      6.0,
+      20.9
+     ],
+     [
+      1.0,
+      4.8
+     ],
+     [
+      7.0,
+      11.4
+     ]
+    ],
+    "radius_um": 7.8276,
+    "turned_deg": 79.5,
+    "largest_move_um": 0.6996,
+    "gap_around_the_radius": 1.0437,
+    "rabi_rad_s": 11781319.301947046,
+    "final_detuning_rad_s": 23562638.603894092,
+    "simulator": {
+     "seed": 1030227476,
+     "after": {
+      "11000011": 4,
+      "10101100": 1,
+      "10101010": 4,
+      "10101001": 57,
+      "10101000": 26,
+      "10100011": 34,
+      "10010111": 1,
+      "10010011": 1,
+      "10001001": 2,
+      "10000111": 7,
+      "10000011": 1037,
+      "00111001": 4,
+      "00101011": 2,
+      "00101001": 399,
+      "00100111": 5,
+      "00100011": 413,
+      "00000011": 3
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.9375,
+     "raw_independent": 0.9975,
+     "mean_excited": 4.941
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4818027285871874,
+     "raw_independent": 0.8649474656250002
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": null,
+     "raw_optimal": 0.97,
+     "raw_independent": 1.0
+    }
+   },
+   "tuned": {
+    "label": "i23_tuned",
+    "sha256": "6a8e073c83844fdfc3d77e54738a2d8847907a4f23815c10878abcb9640f2d80",
+    "sweep_ratio": 2.0,
+    "positions_um": [
+     [
+      11.6,
+      13.2
+     ],
+     [
+      18.6,
+      0.0
+     ],
+     [
+      8.6,
+      6.0
+     ],
+     [
+      21.7,
+      17.2
+     ],
+     [
+      0.0,
+      13.2
+     ],
+     [
+      6.8,
+      22.9
+     ],
+     [
+      0.7,
+      6.0
+     ],
+     [
+      7.3,
+      13.2
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 76.5,
+    "largest_move_um": 1.1568,
+    "gap_around_the_radius": 1.0591,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 31599999.99999988,
+    "simulator": {
+     "seed": 3832579503,
+     "after": {
+      "11000011": 1,
+      "10101010": 3,
+      "10101001": 5,
+      "10101000": 19,
+      "10100011": 5,
+      "10100001": 3,
+      "10010011": 2,
+      "10001011": 8,
+      "10001001": 31,
+      "10001000": 1,
+      "10000111": 1,
+      "10000011": 518,
+      "10000001": 4,
+      "00101011": 2,
+      "00101001": 253,
+      "00100111": 3,
+      "00100011": 304,
+      "00100001": 131,
+      "00001011": 5,
+      "00001001": 41,
+      "00000111": 1,
+      "00000011": 656,
+      "00000001": 3
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.547,
+     "raw_independent": 0.562,
+     "mean_excited": 5.404
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.32352223896562493,
+     "raw_independent": 0.5599450999999991
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 2.0,
+     "raw_optimal": 0.72,
+     "raw_independent": 0.745
+    }
+   },
+   "e11ratio": {
+    "label": "i23_e11ratio",
+    "sha256": "1f493a2fd6939abe68c5c6f6fedc1637363f9863073121ee951c53de981ae894",
+    "sweep_ratio": 1.5,
+    "positions_um": [
+     [
+      11.6,
+      13.2
+     ],
+     [
+      18.6,
+      0.0
+     ],
+     [
+      8.6,
+      6.0
+     ],
+     [
+      21.7,
+      17.2
+     ],
+     [
+      0.0,
+      13.2
+     ],
+     [
+      6.8,
+      22.9
+     ],
+     [
+      0.7,
+      6.0
+     ],
+     [
+      7.3,
+      13.2
+     ]
+    ],
+    "radius_um": 8.3668,
+    "turned_deg": 76.5,
+    "largest_move_um": 1.1568,
+    "gap_around_the_radius": 1.0591,
+    "rabi_rad_s": 15799999.99999994,
+    "final_detuning_rad_s": 23699999.99999991,
+    "simulator": {
+     "seed": 1896266998,
+     "after": {
+      "11000011": 3,
+      "10101010": 1,
+      "10101001": 42,
+      "10101000": 56,
+      "10100011": 12,
+      "10100001": 3,
+      "10010011": 1,
+      "10001011": 26,
+      "10001001": 39,
+      "10000111": 1,
+      "10000011": 796,
+      "01100011": 1,
+      "00101011": 8,
+      "00101001": 412,
+      "00100011": 384,
+      "00100001": 8,
+      "00001001": 3,
+      "00000111": 1,
+      "00000011": 203
+     },
+     "shots": 2000,
+     "failed": 0,
+     "site_not_loaded": 0,
+     "counted": 2000,
+     "raw_optimal": 0.824,
+     "raw_independent": 0.8715,
+     "mean_excited": 5.059
+    },
+    "simulator_with_the_listed_readout_errors": {
+     "raw_optimal": 0.4345869804637498,
+     "raw_independent": 0.7772152999999997
+    },
+    "e11_on_its_own_layout": {
+     "sweep_ratio": 1.5,
+     "raw_optimal": 0.885,
+     "raw_independent": 0.96
+    }
+   }
+  }
+ ],
+ "calibration": {
+  "fill_a": {
+   "sha256": "ed996d07a57680e89dec3222e2aa32a94a0b9a079229f559380fc36ef263c047",
+   "shots": 100
+  },
+  "fill_b": {
+   "sha256": "f53a953bbf82e98957fc234da7cea4f9e0713333c3b566aa6754225bdae77ca7",
+   "shots": 100
+  },
+  "pi_pulse": {
+   "sha256": "9860bea98cc69294f73cf06923a4cb4c478faf3e1c3efcefc8cf755f21d619fe",
+   "shots": 100
+  }
+ },
+ "pilot_layout": {
+  "positions_um": [
+   [
+    4.9,
+    13.6
+   ],
+   [
+    8.7,
+    9.6
+   ],
+   [
+    13.8,
+    0.0
+   ],
+   [
+    18.8,
+    0.0
+   ],
+   [
+    19.4,
+    17.6
+   ],
+   [
+    8.4,
+    4.0
+   ],
+   [
+    0.0,
+    9.6
+   ],
+   [
+    10.1,
+    13.6
+   ]
+  ]
+ },
+ "step_zero": {
+  "listed_errors": {
+   "site_not_loaded": 0.008,
+   "ground_read_as_excited": 0.05,
+   "excited_read_as_ground": 0.1
+  },
+  "counted_shots_expected_of_200": 188,
+  "largest_move_um": {
+   "largest": 1.5439,
+   "median": 1.0762999999999998
+  },
+  "gap_around_the_radius": {
+   "smallest": 1.0172,
+   "median": 1.1472
+  },
+  "simulator_on_the_layouts_for_the_device": {
+   "static": {
+    "raw_optimal": {
+     "mean": 0.89125,
+     "ci95": 0.06057251819576756,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.9948958333333332,
+     "ci95": 0.008464509831187362,
+     "n": 24
+    }
+   },
+   "tuned": {
+    "raw_optimal": {
+     "mean": 0.8124166666666667,
+     "ci95": 0.0876304735149649,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.8543333333333334,
+     "ci95": 0.09515500484718489,
+     "n": 24
+    }
+   },
+   "e11ratio": {
+    "raw_optimal": {
+     "mean": 0.8723749999999999,
+     "ci95": 0.0436058243709565,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.9540208333333333,
+     "ci95": 0.03703780727114501,
+     "n": 24
+    }
+   }
+  },
+  "e11_on_its_own_layouts": {
+   "static": {
+    "raw_optimal": {
+     "mean": 0.8424999999999999,
+     "ci95": 0.0856376309466234,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.9929166666666666,
+     "ci95": 0.00811562681489395,
+     "n": 24
+    }
+   },
+   "tuned": {
+    "raw_optimal": {
+     "mean": 0.7285416666666666,
+     "ci95": 0.09589642610069203,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.7762500000000001,
+     "ci95": 0.1029167707049824,
+     "n": 24
+    }
+   },
+   "e11ratio": {
+    "raw_optimal": {
+     "mean": 0.8316666666666667,
+     "ci95": 0.06386863291200524,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.925625,
+     "ci95": 0.04827127069009778,
+     "n": 24
+    }
+   }
+  },
+  "simulator_with_the_listed_readout_errors": {
+   "static": {
+    "raw_optimal": {
+     "mean": 0.46491088250985513,
+     "ci95": 0.0329370628460507,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.8611713930121856,
+     "ci95": 0.021701135442629024,
+     "n": 24
+    }
+   },
+   "tuned": {
+    "raw_optimal": {
+     "mean": 0.43460135001385414,
+     "ci95": 0.03585105611950496,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.7654331867802778,
+     "ci95": 0.07353982250911266,
+     "n": 24
+    }
+   },
+   "e11ratio": {
+    "raw_optimal": {
+     "mean": 0.4578528444505632,
+     "ci95": 0.021899269046636523,
+     "n": 24
+    },
+    "raw_independent": {
+     "mean": 0.8337497810660027,
+     "ci95": 0.037176471178867986,
+     "n": 24
+    }
+   }
+  },
+  "simulator_between_mappings": {
+   "static against tuned": {
+    "raw_optimal": {
+     "pairs": 24,
+     "left_out": 0,
+     "first": {
+      "mean": 0.89125,
+      "ci95": 0.06057251819576756,
+      "n": 24
+     },
+     "second": {
+      "mean": 0.8124166666666667,
+      "ci95": 0.0876304735149649,
+      "n": 24
+     },
+     "difference": {
+      "mean": 0.07883333333333332,
+      "ci95": 0.10801984099042537,
+      "n": 24
+     },
+     "wilcoxon_p": 0.6475516032505511,
+     "rejects": false,
+     "first_higher": 10,
+     "ties": 0,
+     "second_higher": 14
+    },
+    "raw_independent": {
+     "pairs": 24,
+     "left_out": 0,
+     "first": {
+      "mean": 0.9948958333333332,
+      "ci95": 0.008464509831187362,
+      "n": 24
+     },
+     "second": {
+      "mean": 0.8543333333333334,
+      "ci95": 0.09515500484718489,
+      "n": 24
+     },
+     "difference": {
+      "mean": 0.1405625,
+      "ci95": 0.0901597389508226,
+      "n": 24
+     },
+     "wilcoxon_p": 0.00010616005694608957,
+     "rejects": true,
+     "first_higher": 20,
+     "ties": 3,
+     "second_higher": 1
+    }
+   },
+   "static against e11ratio": {
+    "raw_optimal": {
+     "pairs": 24,
+     "left_out": 0,
+     "first": {
+      "mean": 0.89125,
+      "ci95": 0.06057251819576756,
+      "n": 24
+     },
+     "second": {
+      "mean": 0.8723749999999999,
+      "ci95": 0.0436058243709565,
+      "n": 24
+     },
+     "difference": {
+      "mean": 0.018875000000000003,
+      "ci95": 0.04748804732050153,
+      "n": 24
+     },
+     "wilcoxon_p": 0.3313102346622693,
+     "rejects": false,
+     "first_higher": 13,
+     "ties": 0,
+     "second_higher": 11
+    },
+    "raw_independent": {
+     "pairs": 24,
+     "left_out": 0,
+     "first": {
+      "mean": 0.9948958333333332,
+      "ci95": 0.008464509831187362,
+      "n": 24
+     },
+     "second": {
+      "mean": 0.9540208333333333,
+      "ci95": 0.03703780727114501,
+      "n": 24
+     },
+     "difference": {
+      "mean": 0.04087499999999999,
+      "ci95": 0.03066149334923163,
+      "n": 24
+     },
+     "wilcoxon_p": 0.00019506589130048005,
+     "rejects": true,
+     "first_higher": 18,
+     "ties": 6,
+     "second_higher": 0
+    }
+   },
+   "tuned against e11ratio": {
+    "raw_optimal": {
+     "pairs": 24,
+     "left_out": 0,
+     "first": {
+      "mean": 0.8124166666666667,
+      "ci95": 0.0876304735149649,
+      "n": 24
+     },
+     "second": {
+      "mean": 0.8723749999999999,
+      "ci95": 0.0436058243709565,
+      "n": 24
+     },
+     "difference": {
+      "mean": -0.05995833333333333,
+      "ci95": 0.06572898981455404,
+      "n": 24
+     },
+     "wilcoxon_p": 0.29400484203924937,
+     "rejects": false,
+     "first_higher": 11,
+     "ties": 1,
+     "second_higher": 12
+    },
+    "raw_independent": {
+     "pairs": 24,
+     "left_out": 0,
+     "first": {
+      "mean": 0.8543333333333334,
+      "ci95": 0.09515500484718489,
+      "n": 24
+     },
+     "second": {
+      "mean": 0.9540208333333333,
+      "ci95": 0.03703780727114501,
+      "n": 24
+     },
+     "difference": {
+      "mean": -0.0996875,
+      "ci95": 0.061634635220205736,
+      "n": 24
+     },
+     "wilcoxon_p": 0.00032105789100351064,
+     "rejects": true,
+     "first_higher": 3,
+     "ties": 3,
+     "second_higher": 18
+    }
+   }
+  },
+  "chance_that_a_test_rejects_with_the_listed_readout_errors": {
+   "T1a": 1.0,
+   "T1b": 1.0,
+   "T2": 0.008,
+   "T3": 0.608
+  }
+ }
+}

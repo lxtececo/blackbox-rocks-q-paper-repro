@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-# Sentinel for "no time window" — a full day.
+# Sentinel for "no time window" - a full day.
 DAY_START_MIN = 0
 DAY_END_MIN = 24 * 60
 
@@ -93,6 +93,9 @@ class Vehicle:
     available: bool = True
     # Trimmed by ``driver_out_of_hours``.
     max_route_minutes: Optional[float] = None
+    # Set while a day is replanned: the point of the distance oracle from which
+    # a truck that is already out goes on, with its shift start as the clock.
+    start_at: Optional[str] = None
 
     @property
     def shift_minutes(self) -> float:
@@ -224,6 +227,11 @@ class Route:
     cost: float = 0.0
     feasible: bool = True
     violations: List[str] = field(default_factory=list)
+    # When the truck leaves and when it is back.
+    start_min: float = 0.0
+    end_min: float = 0.0
+    # Where and when a truck dropped out of its trip.
+    stopped_at: Optional[Dict[str, float]] = None
 
     @property
     def stop_ids(self) -> List[str]:
@@ -245,6 +253,9 @@ class Route:
             "cost": _round(self.cost),
             "feasible": self.feasible,
             "violations": list(self.violations),
+            "start_min": _round(self.start_min, 2),
+            "end_min": _round(self.end_min, 2),
+            **({"stopped_at": self.stopped_at} if self.stopped_at else {}),
         }
 
 
@@ -254,6 +265,7 @@ class FleetSolution:
 
     routes: List[Route] = field(default_factory=list)
     unassigned_stop_ids: List[str] = field(default_factory=list)
+    unassigned_reasons: Dict[str, str] = field(default_factory=dict)
     method: str = "classical"
     platform: str = "cpu"
     execution_mode: str = "classical"
@@ -273,6 +285,7 @@ class FleetSolution:
             "objective": _round(self.objective),
             "routes": [r.to_dict() for r in self.active_routes],
             "unassigned_stop_ids": list(self.unassigned_stop_ids),
+            "unassigned_reasons": dict(self.unassigned_reasons),
             "metrics": self.metrics,
             "diagnostics": self.diagnostics,
         }

@@ -1,0 +1,795 @@
+{
+  "provenance": {
+    "commit": "1e927118",
+    "uncommitted_changes": [],
+    "untracked_sources": [],
+    "python": "3.12.16",
+    "machine": "x86_64",
+    "libraries": {
+      "numpy": "2.4.1",
+      "scipy": "1.17.0",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.8.0",
+      "networkx": "3.6.1",
+      "qiskit": "2.5.2",
+      "qiskit-aer": "0.17.2",
+      "qiskit-algorithms": "0.4.0",
+      "qiskit-addon-sqd": "0.13.1",
+      "qiskit-fermions": "0.1.0",
+      "qiskit-ibm-runtime": "0.45.0",
+      "qiskit-ionq": "1.0.2",
+      "amazon-braket-sdk": "1.117.1",
+      "amazon-braket-default-simulator": "1.39.1",
+      "pyscf": "2.14.0",
+      "dimod": "0.12.21",
+      "dwave-samplers": "1.7.0",
+      "pyportfolioopt": "1.5.6",
+      "cvxpy": "1.7.5",
+      "clarabel": "0.11.1",
+      "ecos": "2.0.14",
+      "osqp": "1.0.5",
+      "scs": "3.2.11",
+      "pyvrp": "0.14.1"
+    }
+  },
+  "design": "E42 - Statistics corrected after the review of 31 December 2026. Stored results only, no run.\n\nA review of the whole study asked for figures the stored results had not given in this form. Each part\nbelow reads result files and changes none of them. Every part was written after the data had been seen:\nwhere a part looks at a planned test again, the planned test stays the result and the part is marked\nas a sensitivity.\n\n  budgets      E2: more annealing, compared with the same seed at the default budget. The paper had\n               compared each budget with the heuristic, which answers another question.\n  blocks       E31 A and E32: the six sizes of one scenario seed share their first assets and tasks.\n               The planned test takes all pairs as independent. Here each seed gives one value: the mean\n               over its sizes, and the two larger sizes against the four smaller ones.\n  stages       How good is the best valid answer before any repair? E2, E3, E11, E31 A.\n  display      E24: weights equal within the planned tolerance, as printed, and exactly.\n  differences  The interval of each difference where a test did not reject: E10, E11, E14 C, E27, E28,\n               E33. A p-value above the threshold is no proof that two methods are equal.\n  bell         E41: chance that both pairs pass, with the settings balanced and the control in the\n               price; the error of S averaged over two pairs that share their shots; whether a pair was\n               flagged. And how often a boundary case with a dependence between the sides passes.\n  counts       E13: the valid shots of the third nitrogen job as an integer.\n  producers    Results whose recorded commit does not hold the script that wrote them.",
+  "budgets": {
+    "unit": "one sampler seed; ten per budget, the same as at the default",
+    "scenario": "metro_5of12",
+    "arms": {
+      "dwave|readsx10": {
+        "budget_minus_default_pct": {
+          "mean": -0.24323021179732277,
+          "ci95": 0.6402395688804988,
+          "n": 10,
+          "low": -0.8834697806778216,
+          "high": 0.3970093570831761
+        },
+        "signed_rank_p": 0.75,
+        "lower": 2,
+        "higher": 1
+      },
+      "numpy|sweepsx4": {
+        "budget_minus_default_pct": {
+          "mean": 0.07600048093423464,
+          "ci95": 1.211362725723897,
+          "n": 10,
+          "low": -1.1353622447896623,
+          "high": 1.2873632066581318
+        },
+        "signed_rank_p": 0.90625,
+        "lower": 4,
+        "higher": 3
+      },
+      "numpy|sweepsx16": {
+        "budget_minus_default_pct": {
+          "mean": -0.5034176946836609,
+          "ci95": 1.425011359248257,
+          "n": 10,
+          "low": -1.928429053931918,
+          "high": 0.921593664564596
+        },
+        "signed_rank_p": 0.375,
+        "lower": 4,
+        "higher": 3
+      }
+    }
+  },
+  "blocks": {
+    "status": "sensitivity, chosen after the data were seen; the planned tests stay the result",
+    "unit": "one scenario seed: the mean over its six sizes",
+    "equal_reads_E31A": {
+      "mean_by_size": {
+        "4x12": -0.004816568979233148,
+        "6x18": -0.19144088439751764,
+        "8x24": -0.2503947623001805,
+        "10x30": -0.2969204254301988,
+        "12x36": -1.8275457563908177,
+        "14x40": -2.071999314716109
+      },
+      "seeds": 10,
+      "seeds_where_the_annealer_is_closer": 10,
+      "annealer_minus_null": {
+        "mean": -0.7738529520356761,
+        "ci95": 0.2521661018876021,
+        "n": 10,
+        "low": -1.026019053923278,
+        "high": -0.521686850148074
+      },
+      "one_sided_signed_rank_p": 0.0009765625,
+      "larger_minus_smaller_sizes": {
+        "mean": -1.7638793752766806,
+        "ci95": 0.6143923164898124,
+        "n": 10,
+        "low": -2.378271691766493,
+        "high": -1.1494870587868682,
+        "seeds_below_zero": 10,
+        "two_sided_signed_rank_p": 0.001953125
+      },
+      "planned_p": 3.791222458556328e-09
+    },
+    "equal_time_E32": {
+      "mean_by_size": {
+        "4x12": 0.0,
+        "6x18": 0.019698706895831065,
+        "8x24": -0.003948168073286642,
+        "10x30": 0.08023840642029408,
+        "12x36": -0.29288352190419603,
+        "14x40": -1.503587995634628
+      },
+      "seeds": 10,
+      "seeds_where_the_annealer_is_closer": 9,
+      "annealer_minus_null": {
+        "mean": -0.283413762049331,
+        "ci95": 0.19025333131131933,
+        "n": 10,
+        "low": -0.4736670933606503,
+        "high": -0.09316043073801167
+      },
+      "one_sided_signed_rank_p": 0.001953125,
+      "larger_minus_smaller_sizes": {
+        "mean": -0.9222329950801216,
+        "ci95": 0.5742924239703701,
+        "n": 10,
+        "low": -1.4965254190504917,
+        "high": -0.3479405711097515,
+        "seeds_below_zero": 9,
+        "two_sided_signed_rank_p": 0.00390625
+      },
+      "planned_p": 0.2550687623590955
+    }
+  },
+  "stages": {
+    "site opening (E2) pilot_2of4 dwave": {
+      "batches": 10,
+      "with_a_valid_raw_answer": 0
+    },
+    "site opening (E2) pilot_2of4 numpy": {
+      "batches": 10,
+      "with_a_valid_raw_answer": 0
+    },
+    "site opening (E2) regional_3of6 dwave": {
+      "batches": 10,
+      "with_a_valid_raw_answer": 1
+    },
+    "site opening (E2) regional_3of6 numpy": {
+      "batches": 10,
+      "with_a_valid_raw_answer": 1
+    },
+    "site opening (E2) metro_5of12 dwave": {
+      "batches": 10,
+      "with_a_valid_raw_answer": 0
+    },
+    "site opening (E2) metro_5of12 numpy": {
+      "batches": 10,
+      "with_a_valid_raw_answer": 0
+    },
+    "site opening (E2) national_8of40 dwave": {
+      "batches": 10,
+      "with_a_valid_raw_answer": 0
+    },
+    "site selection (E3) static radius": {
+      "batches": 24,
+      "with_an_optimal_raw_answer": 24
+    },
+    "site selection (E3) dynamic radius": {
+      "batches": 24,
+      "with_an_optimal_raw_answer": 21
+    },
+    "site selection (E11) static radius": {
+      "batches": 24,
+      "with_an_optimal_raw_answer": 24
+    },
+    "site selection (E11) tuned control": {
+      "batches": 24,
+      "with_an_optimal_raw_answer": 24
+    },
+    "mission (E31 A) annealer": {
+      "batches": 300,
+      "with_a_valid_raw_answer": 299,
+      "raw_as_good_as_the_final_answer": 264,
+      "mean_gap_pct": {
+        "best valid raw": 0.13542893098284184,
+        "same batches, final": 0.10371344661102515,
+        "repaired": 0.10933084422554461,
+        "repaired and filled": 0.10360557659545418
+      }
+    },
+    "mission (E31 A) random bitstrings": {
+      "batches": 300,
+      "with_a_valid_raw_answer": 52,
+      "raw_as_good_as_the_final_answer": 0,
+      "mean_gap_pct": {
+        "best valid raw": 35.97390631332378,
+        "same batches, final": 0.009293983744361033,
+        "repaired": 15.332447117172924,
+        "repaired and filled": 0.8774585286311303
+      }
+    }
+  },
+  "display": {
+    "tolerance_in_percentage_points": 0.05,
+    "printed": "two decimals of a per cent",
+    "runs": 150,
+    "within_the_tolerance": 138,
+    "identical_as_printed": 128,
+    "identical": 64,
+    "objective_better": 0,
+    "objective_worse": 12
+  },
+  "differences": {
+    "E10 depth 1: emulation minus product, energy ratio": {
+      "unit": "one training run, 20 and 20",
+      "means": [
+        0.19942784308151842,
+        0.1756764238853592
+      ],
+      "mean": 0.023751419196159224,
+      "low": -0.14271298100406707,
+      "high": 0.19021581939638552,
+      "p": 0.8392322130718609
+    },
+    "E10 depth 2: emulation minus product, energy ratio": {
+      "unit": "one training run, 20 and 20",
+      "means": [
+        0.28998051282175613,
+        0.1748636243196782
+      ],
+      "mean": 0.11511688850207794,
+      "low": -0.018699886669269306,
+      "high": 0.24893366367342518,
+      "p": 0.043880384461220855
+    },
+    "E10 depth 3: emulation minus product, energy ratio": {
+      "unit": "one training run, 20 and 20",
+      "means": [
+        0.30373703268926144,
+        0.3120087200354267
+      ],
+      "mean": -0.008271687346165235,
+      "low": -0.1557928418631018,
+      "high": 0.13924946717077133,
+      "p": 1.0
+    },
+    "E11: static radius minus tuned control, optimal readouts": {
+      "unit": "one instance, 24",
+      "mean": 0.01083333333333332,
+      "low": -0.05236417833666279,
+      "high": 0.07403084500332943,
+      "p": 0.8863684519362411
+    },
+    "E27: share of estimates within the tolerance, against ideal sampling": {
+      "unit": "one block of shots, 600",
+      "mean": 0.6983333333333334,
+      "low": 0.6598623413186517,
+      "high": 0.7348387499882433,
+      "ideal_sampling": 0.6900126496744774,
+      "p": 0.34760902512762
+    },
+    "E27: mean squared error over that of ideal sampling": {
+      "unit": "one block of shots, 600",
+      "mean": 0.9529221143848443,
+      "low": 0.8473497481549448,
+      "high": 1.0778623584219407
+    },
+    "E28: trained on the device minus transferred angles, energy ratio": {
+      "unit": "one instance, 10",
+      "mean": -0.003735903882536859,
+      "ci95": 0.04393623353932744,
+      "n": 10,
+      "low": -0.047672137421864304,
+      "high": 0.04020032965679058,
+      "median": -0.01131416121505388,
+      "p": 0.556640625
+    },
+    "E33 8 assets: one layer minus two, gap of a batch of 200": {
+      "unit": "one instance, 10",
+      "mean": 0.0019973322912445225,
+      "low": -0.00026446450837706815,
+      "high": 0.004259129090866114,
+      "p": 0.07421875,
+      "pairs_of_runs_with_the_same_best_gap": [
+        50,
+        50
+      ]
+    },
+    "E33 12 assets: one layer minus two, gap of a batch of 200": {
+      "unit": "one instance, 10",
+      "mean": 0.026854351768226696,
+      "low": 0.014693068233030878,
+      "high": 0.039015635303422516,
+      "p": 0.001953125,
+      "pairs_of_runs_with_the_same_best_gap": [
+        49,
+        50
+      ]
+    },
+    "E33 16 assets: one layer minus two, gap of a batch of 200": {
+      "unit": "one instance, 10",
+      "mean": 0.014933390758471277,
+      "low": -0.00016814680940833993,
+      "high": 0.030034928326350893,
+      "p": 0.001953125,
+      "pairs_of_runs_with_the_same_best_gap": [
+        42,
+        50
+      ]
+    },
+    "E33 20 assets: one layer minus two, gap of a batch of 200": {
+      "unit": "one instance, 10",
+      "mean": -0.00022210190129011708,
+      "low": -0.009200737664325198,
+      "high": 0.008756533861744962,
+      "p": 0.921875,
+      "pairs_of_runs_with_the_same_best_gap": [
+        10,
+        50
+      ]
+    },
+    "E33 24 assets: one layer minus two, gap of a batch of 200": {
+      "unit": "one instance, 10",
+      "mean": -0.0007754363325232106,
+      "low": -0.019137366933219678,
+      "high": 0.017586494268173256,
+      "p": 0.921875,
+      "pairs_of_runs_with_the_same_best_gap": [
+        0,
+        50
+      ]
+    }
+  },
+  "bell": {
+    "jobs": {
+      "ibm_fez_20261230T212149Z": {
+        "share_of_wins": [
+          0.8388671875,
+          0.8369140625
+        ],
+        "pair_flagged": [
+          false,
+          false
+        ],
+        "mean_s": 2.703125,
+        "error_as_reported": 0.04603798936453795,
+        "error_from_the_shots": 0.046042520535291474,
+        "error_of_the_control_from_the_shots": 0.054189251507321984,
+        "control_error_as_reported": 0.0543530317850629,
+        "rounds_stated_for_one_pair": 301,
+        "chance_of_each_pair_at_the_stated_rounds": [
+          0.9185305994346027,
+          0.9033872541433057
+        ],
+        "rounds_for_both_pairs": 340,
+        "usd_with_the_control": null
+      },
+      "ibm_fez_20261231T090842Z": {
+        "share_of_wins": [
+          0.8388671875,
+          0.83154296875
+        ],
+        "pair_flagged": [
+          false,
+          false
+        ],
+        "mean_s": 2.681640625,
+        "error_as_reported": 0.0463395531439526,
+        "error_from_the_shots": 0.04593600095521792,
+        "error_of_the_control_from_the_shots": 0.0545351085008224,
+        "control_error_as_reported": 0.05465588336906675,
+        "rounds_stated_for_one_pair": 350,
+        "chance_of_each_pair_at_the_stated_rounds": [
+          0.9580892287564573,
+          0.9115509567967996
+        ],
+        "rounds_for_both_pairs": 372,
+        "usd_with_the_control": null
+      },
+      "ibm_kingston_20261230T211849Z": {
+        "share_of_wins": [
+          0.837890625,
+          0.83984375
+        ],
+        "pair_flagged": [
+          false,
+          false
+        ],
+        "mean_s": 2.7109375,
+        "error_as_reported": 0.045906066260544665,
+        "error_from_the_shots": 0.04637402812628301,
+        "error_of_the_control_from_the_shots": 0.05458645340929706,
+        "control_error_as_reported": 0.05471691975127868,
+        "rounds_stated_for_one_pair": 286,
+        "chance_of_each_pair_at_the_stated_rounds": [
+          0.9022165808822824,
+          0.9171798649041869
+        ],
+        "rounds_for_both_pairs": 336,
+        "usd_with_the_control": null
+      },
+      "ibm_kingston_20261231T090214Z": {
+        "share_of_wins": [
+          0.84423828125,
+          0.8388671875
+        ],
+        "pair_flagged": [
+          false,
+          false
+        ],
+        "mean_s": 2.732421875,
+        "error_as_reported": 0.04557319822678555,
+        "error_from_the_shots": 0.04574095309812821,
+        "error_of_the_control_from_the_shots": 0.054125348863072055,
+        "control_error_as_reported": 0.054385029974863684,
+        "rounds_stated_for_one_pair": 286,
+        "chance_of_each_pair_at_the_stated_rounds": [
+          0.9447321632069781,
+          0.9099164235256756
+        ],
+        "rounds_for_both_pairs": 312,
+        "usd_with_the_control": null
+      },
+      "iqm-emerald_20261230T212130Z": {
+        "share_of_wins": [
+          0.855625,
+          0.84625
+        ],
+        "pair_flagged": [
+          false,
+          false
+        ],
+        "mean_s": 2.8075,
+        "error_as_reported": 0.05029429018288259,
+        "error_from_the_shots": 0.05066603275370986,
+        "error_of_the_control_from_the_shots": 0.059893003556342035,
+        "control_error_as_reported": 0.06088013325379635,
+        "rounds_stated_for_one_pair": 246,
+        "chance_of_each_pair_at_the_stated_rounds": [
+          0.9615124121636887,
+          0.9102167613447043
+        ],
+        "rounds_for_both_pairs": 264,
+        "usd_with_the_control": 1.14
+      },
+      "iqm-emerald_20270101T000652Z": {
+        "share_of_wins": [
+          0.830625,
+          0.853125
+        ],
+        "pair_flagged": [
+          false,
+          false
+        ],
+        "mean_s": 2.7350000000000003,
+        "error_as_reported": 0.051514864359716604,
+        "error_from_the_shots": 0.05200691059849643,
+        "error_of_the_control_from_the_shots": 0.05972044247994149,
+        "control_error_as_reported": 0.06072453169848245,
+        "rounds_stated_for_one_pair": 350,
+        "chance_of_each_pair_at_the_stated_rounds": [
+          0.9038080575584648,
+          0.9936901129271792
+        ],
+        "rounds_for_both_pairs": 344,
+        "usd_with_the_control": 1.4
+      },
+      "iqm-garnet_20261230T211803Z": {
+        "share_of_wins": [
+          0.835,
+          0.843125
+        ],
+        "pair_flagged": [
+          false,
+          false
+        ],
+        "mean_s": 2.7125,
+        "error_as_reported": 0.05193580773416353,
+        "error_from_the_shots": 0.051904810711532315,
+        "error_of_the_control_from_the_shots": 0.06090374064866623,
+        "control_error_as_reported": 0.06206561548071525,
+        "rounds_stated_for_one_pair": 317,
+        "chance_of_each_pair_at_the_stated_rounds": [
+          0.9157841513000959,
+          0.9626035677297186
+        ],
+        "rounds_for_both_pairs": 340,
+        "usd_with_the_control": 1.29
+      },
+      "iqm-garnet_20261231T090156Z": {
+        "share_of_wins": [
+          0.82875,
+          0.82
+        ],
+        "pair_flagged": [
+          false,
+          false
+        ],
+        "mean_s": 2.5949999999999998,
+        "error_as_reported": 0.05365864329257682,
+        "error_from_the_shots": 0.053958606820413736,
+        "error_of_the_control_from_the_shots": 0.06088064655537094,
+        "control_error_as_reported": 0.06138034599935063,
+        "rounds_stated_for_one_pair": 473,
+        "chance_of_each_pair_at_the_stated_rounds": [
+          0.9685837465544631,
+          0.9114429996197255
+        ],
+        "rounds_for_both_pairs": 500,
+        "usd_with_the_control": 1.75
+      },
+      "rigetti-cepheus_20261230T211810Z": {
+        "share_of_wins": [
+          0.761875,
+          0.75
+        ],
+        "pair_flagged": [
+          true,
+          false
+        ],
+        "mean_s": 2.0475,
+        "error_as_reported": 0.06050787655338766,
+        "error_from_the_shots": 0.060168643203914775,
+        "error_of_the_control_from_the_shots": 0.06390495872778575,
+        "control_error_as_reported": 0.0643112548470328,
+        "rounds_stated_for_one_pair": null,
+        "chance_of_each_pair_at_the_stated_rounds": null,
+        "rounds_for_both_pairs": null,
+        "usd_with_the_control": null
+      },
+      "rigetti-cepheus_20261231T090203Z": {
+        "share_of_wins": [
+          0.7725,
+          0.765625
+        ],
+        "pair_flagged": [
+          false,
+          false
+        ],
+        "mean_s": 2.1525,
+        "error_as_reported": 0.05939973169131322,
+        "error_from_the_shots": 0.05999440078040617,
+        "error_of_the_control_from_the_shots": 0.06418746957156046,
+        "control_error_as_reported": 0.06409002457481196,
+        "rounds_stated_for_one_pair": 9928,
+        "chance_of_each_pair_at_the_stated_rounds": [
+          0.9982810334486919,
+          0.9019591773315196
+        ],
+        "rounds_for_both_pairs": null,
+        "usd_with_the_control": null
+      }
+    },
+    "jobs_with_a_flagged_pair": [
+      "rigetti-cepheus_20261230T211810Z"
+    ],
+    "passed_with_a_flagged_pair": [],
+    "largest_change_of_an_error": 0.0005946690890929474,
+    "model": "independent pairs with the measured shares of wins; the errors of these shares are not in the chance",
+    "boundary_case": {
+      "shots_per_setting": 400,
+      "one_pair_passes": 0.48433,
+      "two_pairs_pass": 0.23457554889999999,
+      "reading": "a pair that is flagged is inconclusive; an estimate of the changes without its error does not hold the level of 0.01"
+    },
+    "key_rule": {
+      "equal_shares_without_a_key": 0.11002786443820864,
+      "key_left_with_2_and_15_per_cent": 0.24871915274177891,
+      "shots": 200,
+      "most_flips_that_pass": 72,
+      "chance_to_pass_on_the_line": 0.013002583246122865,
+      "reading": "the bootstrap bounds of the key exchange are approximate; the line is the case of equal shares in both bases"
+    }
+  },
+  "counts": {
+    "jobs": [
+      {
+        "shots": 5000,
+        "valid": 69,
+        "valid_in_E13": 69,
+        "p_against_uniform": 0.9515073223710908
+      },
+      {
+        "shots": 5000,
+        "valid": 93,
+        "valid_in_E13": 93,
+        "p_against_uniform": 0.005066110426368014
+      },
+      {
+        "shots": 20000,
+        "valid": 393,
+        "valid_in_E13": 394,
+        "p_against_uniform": 1.3558139882910987e-11
+      }
+    ],
+    "reading": "E13 had turned a rounded rate back into a count; the direct tally of E14 counts"
+  },
+  "producers": {
+    "results_whose_commit_holds_the_script": 91,
+    "results_whose_commit_lacks_it": {
+      "e11_rydberg_tuned_control.json": {
+        "recorded_commit": "05211244",
+        "script": "e11_rydberg_tuned_control.py",
+        "first_commit_with_the_script": "e55a941d"
+      },
+      "e13_hardware_statistics.json": {
+        "recorded_commit": "05211244",
+        "script": "e13_hardware_statistics.py",
+        "first_commit_with_the_script": "e55a941d"
+      },
+      "e14_ibm_hardware_controls_dryrun_qaoa_mlae.json": {
+        "recorded_commit": "05211244",
+        "script": "e14_ibm_hardware_controls.py",
+        "first_commit_with_the_script": "e55a941d"
+      },
+      "e14_ibm_hardware_controls_noisesim_mlae.json": {
+        "recorded_commit": "05211244",
+        "script": "e14_ibm_hardware_controls.py",
+        "first_commit_with_the_script": "e55a941d"
+      },
+      "e15_mlae_screened_qubits_dryrun.json": {
+        "recorded_commit": "c47284f3",
+        "script": "e15_mlae_screened_qubits.py",
+        "first_commit_with_the_script": "91fae9ef"
+      },
+      "e16_hardware_summary.json": {
+        "recorded_commit": "bf7d21e7",
+        "script": "e16_hardware_summary.py",
+        "first_commit_with_the_script": "a9c51482"
+      },
+      "e18_published_calibration.json": {
+        "recorded_commit": "bf7d21e7",
+        "script": "e18_published_calibration.py",
+        "first_commit_with_the_script": "a9c51482"
+      },
+      "e20_tuning.json": {
+        "recorded_commit": "056587f5",
+        "script": "e20_portfolio_corrected.py",
+        "first_commit_with_the_script": "64963d92"
+      },
+      "e20_tuning_followup.json": {
+        "recorded_commit": "056587f5",
+        "script": "e20_portfolio_corrected.py",
+        "first_commit_with_the_script": "64963d92"
+      },
+      "e26_hardware_qaoa_replication_dryrun.json": {
+        "recorded_commit": "ecaca376",
+        "script": "e26_hardware_qaoa_replication.py",
+        "first_commit_with_the_script": "5bea0572"
+      },
+      "e26_hardware_qaoa_replication_noise_0.01_quick_dryrun.json": {
+        "recorded_commit": "ecaca376",
+        "script": "e26_hardware_qaoa_replication.py",
+        "first_commit_with_the_script": "5bea0572"
+      },
+      "e26_hardware_qaoa_replication_quick_dryrun.json": {
+        "recorded_commit": "ecaca376",
+        "script": "e26_hardware_qaoa_replication.py",
+        "first_commit_with_the_script": "5bea0572"
+      },
+      "e27_hardware_amplitude_estimation_dryrun.json": {
+        "recorded_commit": "4e0e91a1",
+        "script": "e27_hardware_amplitude_estimation.py",
+        "first_commit_with_the_script": "985a939f"
+      },
+      "e27_hardware_amplitude_estimation_noise_0.01_quick_dryrun.json": {
+        "recorded_commit": "4e0e91a1",
+        "script": "e27_hardware_amplitude_estimation.py",
+        "first_commit_with_the_script": "985a939f"
+      },
+      "e27_hardware_amplitude_estimation_quick_dryrun.json": {
+        "recorded_commit": "4e0e91a1",
+        "script": "e27_hardware_amplitude_estimation.py",
+        "first_commit_with_the_script": "985a939f"
+      },
+      "e29_hardware_sqd_active_space_dryrun.json": {
+        "recorded_commit": "d65eea48",
+        "script": "e29_hardware_sqd_active_space.py",
+        "first_commit_with_the_script": "2135a6cc"
+      },
+      "e29_hardware_sqd_active_space_noise_0.0_quick_dryrun.json": {
+        "recorded_commit": "d65eea48",
+        "script": "e29_hardware_sqd_active_space.py",
+        "first_commit_with_the_script": "2135a6cc"
+      },
+      "e29_hardware_sqd_active_space_quick_dryrun.json": {
+        "recorded_commit": "d65eea48",
+        "script": "e29_hardware_sqd_active_space.py",
+        "first_commit_with_the_script": "2135a6cc"
+      },
+      "e30_hardware_calibration_staleness_dryrun.json": {
+        "recorded_commit": "ecaca376",
+        "script": "e30_hardware_calibration_staleness.py",
+        "first_commit_with_the_script": "5bea0572"
+      },
+      "e30_hardware_calibration_staleness_quick_dryrun.json": {
+        "recorded_commit": "ecaca376",
+        "script": "e30_hardware_calibration_staleness.py",
+        "first_commit_with_the_script": "5bea0572"
+      },
+      "e33_hardware_portfolio_depth_noise_0.01_quick_dryrun.json": {
+        "recorded_commit": "4a76443a",
+        "script": "e33_hardware_portfolio_depth.py",
+        "first_commit_with_the_script": "0ce7c4e4"
+      },
+      "e33_hardware_portfolio_depth_quick_dryrun.json": {
+        "recorded_commit": "4a76443a",
+        "script": "e33_hardware_portfolio_depth.py",
+        "first_commit_with_the_script": "0ce7c4e4"
+      },
+      "e36_hardware_lucj_active_space_dryrun.json": {
+        "recorded_commit": "b2050e69",
+        "script": "e36_hardware_lucj_active_space.py",
+        "first_commit_with_the_script": "ac21295a"
+      },
+      "e40_aquila_site_selection_dryrun.json": {
+        "recorded_commit": "be615471",
+        "script": "e40_aquila_site_selection.py",
+        "first_commit_with_the_script": "e57320a1"
+      },
+      "e40_aquila_site_selection_noise_0.5_dryrun.json": {
+        "recorded_commit": "be615471",
+        "script": "e40_aquila_site_selection.py",
+        "first_commit_with_the_script": "e57320a1"
+      },
+      "e40_aquila_site_selection_plan.json": {
+        "recorded_commit": "be615471",
+        "script": "e40_aquila_site_selection.py",
+        "first_commit_with_the_script": "e57320a1"
+      },
+      "e40_aquila_site_selection_quick_dryrun.json": {
+        "recorded_commit": "be615471",
+        "script": "e40_aquila_site_selection.py",
+        "first_commit_with_the_script": "e57320a1"
+      },
+      "e41_protocol_limits_dryrun.json": {
+        "recorded_commit": "2c67706d",
+        "script": "e41_protocol_limits.py",
+        "first_commit_with_the_script": "8dae1154"
+      },
+      "e41_protocol_limits_noise_0.03_dryrun.json": {
+        "recorded_commit": "2c67706d",
+        "script": "e41_protocol_limits.py",
+        "first_commit_with_the_script": "8dae1154"
+      },
+      "e41_protocol_limits_noise_0.06_dryrun.json": {
+        "recorded_commit": "2c67706d",
+        "script": "e41_protocol_limits.py",
+        "first_commit_with_the_script": "8dae1154"
+      },
+      "e7_chemistry_controls.json": {
+        "recorded_commit": "84d9a530",
+        "script": "e7_chemistry_controls.py",
+        "first_commit_with_the_script": "dc5cd91d"
+      },
+      "e8_ibm_hardware_dryrun_mlae_qaoa.json": {
+        "recorded_commit": "dc5cd91d",
+        "script": "e8_ibm_hardware.py",
+        "first_commit_with_the_script": "bd78648b"
+      },
+      "e8_ibm_hardware_mlae.json": {
+        "recorded_commit": "dc5cd91d",
+        "script": "e8_ibm_hardware.py",
+        "first_commit_with_the_script": "bd78648b"
+      },
+      "e8_ibm_hardware_qaoa.json": {
+        "recorded_commit": "15418c8d",
+        "script": "e8_ibm_hardware.py",
+        "first_commit_with_the_script": "bd78648b"
+      },
+      "e8_ibm_hardware_sqdrift.json": {
+        "recorded_commit": "15418c8d",
+        "script": "e8_ibm_hardware.py",
+        "first_commit_with_the_script": "bd78648b"
+      },
+      "e8b_ibm_transpiled_cost.json": {
+        "recorded_commit": "5ee5e34f",
+        "script": "e8b_ibm_transpiled_cost.py",
+        "first_commit_with_the_script": "bd78648b"
+      },
+      "e9_sqd_noise_control.json": {
+        "recorded_commit": "15418c8d",
+        "script": "e9_sqd_noise_control.py",
+        "first_commit_with_the_script": "bd78648b"
+      }
+    }
+  }
+}

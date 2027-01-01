@@ -40,7 +40,7 @@ from qiskit_aer import AerSimulator
 from qiskit_ibm_runtime import SamplerV2 as Sampler
 from scipy.optimize import OptimizeResult, minimize
 
-from core.portfolio_referee import referee
+from core.portfolio_benchmark import benchmark
 from core.postprocessing.refinement_engine import single_flip_descent, swap_local_search
 from core.quantum_math import cardinality_penalty_influence, cardinality_penalty_params, qubo_pair_to_ising
 
@@ -418,6 +418,9 @@ class PCEPortfolioOptimizer:
             final = self._estimate(best_theta, stage="sampler final estimate")
             decoded = self.decode(final)
             selection = self._postprocess(decoded, q, Q)
+            kept = self.refinement_telemetry
+            random_start = self._postprocess(np.random.default_rng(0).integers(0, 2, size=len(q)), q, Q)
+            self.refinement_telemetry = kept
 
             symbols = list(prices.columns)
             weights = selection / selection.sum()
@@ -432,7 +435,8 @@ class PCEPortfolioOptimizer:
                 "decoded_selection": [int(b) for b in decoded],
                 "qubo_cost": float(selection @ q + selection @ Q @ selection + const),
                 # Standing of the returned selection among all admissible ones (None above the enumeration limit).
-                "exact_reference": referee(q, Q, selection, const=const, cardinality=self._cardinality, min_assets=1),
+                "exact_reference": benchmark(q, Q, selection, const=const, cardinality=self._cardinality, min_assets=1,
+                                             random_start=random_start),
                 "best_cost": best_cost,
                 "optimization_rounds": rounds,
                 "optimization_time": time.time() - started,

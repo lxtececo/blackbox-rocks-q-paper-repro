@@ -3,7 +3,7 @@
 The flagship preset reproduces the reference logistics benchmark: a
 **Regional Food Redistributor** operating 3 distribution centres over a
 200-mile service radius with 80 trucks, 80 drivers and 620 delivery
-points. Smaller presets exist so the interactive panel stays responsive —
+points. Smaller presets exist so the interactive panel stays responsive -
 the full instance is meant for batch/benchmark runs, not for a 2-second
 click-through.
 

@@ -28,7 +28,7 @@ from typing import Dict, Any, List, Tuple, Optional
 
 logger = logging.getLogger(__name__)
 
-from core.portfolio_referee import referee
+from core.portfolio_benchmark import benchmark
 from core.preprocessing import ledoit_wolf_covariance
 from core.postprocessing.refinement_engine import single_flip_descent as _zero_temperature_sweeps
 from core.quantum_math import (
@@ -45,7 +45,7 @@ _ARIA1_GATE_ERROR_2Q = 2e-3    # two-qubit gate error rate
 _ARIA1_READOUT_ERROR  = 5e-3   # measurement error rate
 
 # ---------------------------------------------------------------------------
-# RMT denoising — thin wrappers around the shared core.preprocessing.rmt
+# RMT denoising - thin wrappers around the shared core.preprocessing.rmt
 # helpers. Kept as module-level aliases so any existing import paths
 # (`from .ionq_optimizer import _rmt_denoise_correlation`) keep working.
 # ---------------------------------------------------------------------------
@@ -412,6 +412,10 @@ def _get_backend(api_key: Optional[str], noise_model: str, use_real_hardware: bo
 # Cluster-level BF-DCQO
 # ---------------------------------------------------------------------------
 
+#: Calls for one circuit on a simulator. A device is called once: a repeated job could be billed twice.
+SIMULATOR_ATTEMPTS = 3
+
+
 def _run_bfdcqo_cluster(
     returns_c: np.ndarray,
     covariance_c: np.ndarray,
@@ -426,6 +430,7 @@ def _run_bfdcqo_cluster(
     rng: Optional[np.random.Generator] = None,
     shot_seeds: Optional[np.random.Generator] = None,
     sa_sweeps: int = 5,
+    attempts: int = SIMULATOR_ATTEMPTS,
 ) -> Tuple[np.ndarray, Dict[str, Any]]:
     """
     Execute BF-DCQO for a single cluster (Algorithm 3 from the paper).
@@ -445,10 +450,11 @@ def _run_bfdcqo_cluster(
         n_iterations:      number of BF-DCQO iterations R
         shots:             circuit shots per iteration
         ansatz_depth:      Trotter steps p
-        n_low_energy_samples: nl – samples kept per iteration for bias update
+        n_low_energy_samples: nl - samples kept per iteration for bias update
+        attempts:          calls of the backend for one circuit before the run fails
 
     Returns:
-        best_bitstring:  binary array (n_c,) – selected assets in cluster
+        best_bitstring:  binary array (n_c,) - selected assets in cluster
         metrics:         dict with execution metadata
     """
     from qiskit import transpile
@@ -470,30 +476,26 @@ def _run_bfdcqo_cluster(
     # Per-iteration diagnostics (consumed by ionq_adapter._emit_diagnostics)
     best_energy_history: list[float] = []
     mean_bias_history: list[float] = []
-    # 7-QAP.25 — per-iter bias-field vector (“params” analogue for BF-DCQO)
+    # 7-QAP.25 - per-iter bias-field vector (“params” analogue for BF-DCQO)
     # + per-iter wallclock so the P3 (parameter trajectory) and P9
     # (wallclock-per-iter) diagnostics charts have data.
     bias_history: list[list[float]] = []
     iter_wall_s: list[float] = []
     _last_t = time.perf_counter()
 
-    # F24 Phase B + I11 — IonQ Cloud job IDs collected when running on the
+    # F24 Phase B + I11 - IonQ Cloud job IDs collected when running on the
     # IonQ Cloud (both real QPU AND the IonQ Cloud Simulator backend) so
     # the UI can render "View on IonQ Cloud portal" deep-links. Local
     # qiskit-aer / simulated runs (which go through execute_fn) and
     # non-cloud paths are skipped. ``backend.name`` is e.g.
     # ``ionq_qpu.forte-1`` for hardware and ``ionq_simulator`` for the
-    # cloud simulator — both expose a real cloud job id on ``job.id``.
+    # cloud simulator - both expose a real cloud job id on ``job.id``.
     vendor_runs: list[dict] = []
     _backend_label = str(getattr(backend, "name", backend) or "ionq")
     _backend_label_lc = _backend_label.lower()
     _capture_ionq = (execute_fn is None) and (
         "qpu" in _backend_label_lc or "ionq" in _backend_label_lc
     )
-
-    consecutive_failures = 0
-    last_error: Optional[BaseException] = None
-    successful_iterations = 0
 
     for iteration in range(n_iterations):
         # Build and transpile circuit
@@ -506,81 +508,69 @@ def _run_bfdcqo_cluster(
                 qc_t = qc  # Use untranspiled if backend doesn't support transpilation
         else:
             # External executor (e.g. Braket shim) handles its own native
-            # decomposition — skip Qiskit transpile to avoid double work.
+            # decomposition - skip Qiskit transpile to avoid double work.
             qc_t = qc
 
-        # Execute
-        try:
-            if execute_fn is not None:
-                counts = execute_fn(qc_t, shots)
-            else:
-                run_options = {} if shot_seeds is None else {"seed_simulator": int(shot_seeds.integers(1, 2 ** 31 - 1))}
-                job_run = backend.run(qc_t, shots=shots, **run_options)
-                # F24 Phase B + I11 — record IonQ Cloud job id for both
-                # real QPU runs and IonQ Cloud Simulator runs. The IonQ
-                # portal lists simulator jobs too (with their compiled
-                # circuit, queue + completion timestamps); only purely
-                # local simulators (qiskit-aer / mock backends) are
-                # excluded — those have no cloud-side record to link to.
-                if _capture_ionq:
-                    try:
-                        # I13 — ``qiskit-ionq``'s ``IonQJob`` exposes a
-                        # ``job_id()`` *method* (per ``qiskit.providers.JobV1``)
-                        # rather than an ``.id`` attribute. Earlier I11 code
-                        # only checked ``.id`` and always got ``None``, so
-                        # deep-links were silently dropped for IonQ Cloud
-                        # Simulator runs. Probe both, and call if callable.
-                        jid = None
-                        for _attr in ("job_id", "id"):
-                            _val = getattr(job_run, _attr, None)
-                            if _val is None:
-                                continue
-                            if callable(_val):
-                                try:
-                                    _val = _val()
-                                except Exception:  # noqa: BLE001
-                                    _val = None
-                            if _val:
-                                jid = _val
-                                break
-                        if jid:
-                            from datetime import datetime, timezone
-                            vendor_runs.append({
-                                "vendor": "ionq",
-                                "vendor_label": "IonQ Cloud",
-                                "job_id": str(jid),
-                                "stage": f"iteration #{iteration + 1}",
-                                "backend": _backend_label,
-                                "submitted_at": datetime.now(timezone.utc).isoformat(),
-                            })
-                    except Exception:  # noqa: BLE001  # nosec B110 - best-effort cleanup; exception intentionally swallowed
-                        pass
-                counts = job_run.result().get_counts()
-            consecutive_failures = 0
-            successful_iterations += 1
-        except Exception as e:
-            consecutive_failures += 1
-            last_error = e
-            err_repr = repr(e)
-            # Fail-fast on auth / entitlement / quota errors — no point retrying.
-            # IonQ returns 401 / 403 in the body; AWS Braket raises ClientError.
-            fatal_markers = (
-                "403", "401", "Forbidden", "Unauthorized",
-                "not enabled", "not authorized", "AccessDenied",
-                "InvalidSignature", "ExpiredToken",
-            )
-            is_fatal = any(m in err_repr for m in fatal_markers)
-            if is_fatal or consecutive_failures >= 3:
-                logger.error(
-                    f"[BF-DCQO] Aborting cluster after {consecutive_failures} "
-                    f"consecutive backend failure(s) (fatal={is_fatal}): {e}"
-                )
-                raise RuntimeError(
-                    f"BF-DCQO backend execution failed: {e}"
-                ) from e
-            logger.warning(f"[BF-DCQO] Backend run failed at iteration {iteration}: {e}")
-            # Soft-fallback only for transient errors (kept ≤2 in a row)
-            counts = {_random_binary_string(n_c, cardinality_K_c): shots}
+        # Execute. A failed call leaves no counts: the same circuit is sent again, or the run fails.
+        for attempt in range(1, attempts + 1):
+            try:
+                if execute_fn is not None:
+                    counts = execute_fn(qc_t, shots)
+                else:
+                    run_options = {} if shot_seeds is None else {"seed_simulator": int(shot_seeds.integers(1, 2 ** 31 - 1))}
+                    job_run = backend.run(qc_t, shots=shots, **run_options)
+                    # F24 Phase B + I11 - record IonQ Cloud job id for both
+                    # real QPU runs and IonQ Cloud Simulator runs. The IonQ
+                    # portal lists simulator jobs too (with their compiled
+                    # circuit, queue + completion timestamps); only purely
+                    # local simulators (qiskit-aer / mock backends) are
+                    # excluded - those have no cloud-side record to link to.
+                    if _capture_ionq:
+                        try:
+                            # I13 - ``qiskit-ionq``'s ``IonQJob`` exposes a
+                            # ``job_id()`` *method* (per ``qiskit.providers.JobV1``)
+                            # rather than an ``.id`` attribute. Earlier I11 code
+                            # only checked ``.id`` and always got ``None``, so
+                            # deep-links were silently dropped for IonQ Cloud
+                            # Simulator runs. Probe both, and call if callable.
+                            jid = None
+                            for _attr in ("job_id", "id"):
+                                _val = getattr(job_run, _attr, None)
+                                if _val is None:
+                                    continue
+                                if callable(_val):
+                                    try:
+                                        _val = _val()
+                                    except Exception:  # noqa: BLE001
+                                        _val = None
+                                if _val:
+                                    jid = _val
+                                    break
+                            if jid:
+                                from datetime import datetime, timezone
+                                vendor_runs.append({
+                                    "vendor": "ionq",
+                                    "vendor_label": "IonQ Cloud",
+                                    "job_id": str(jid),
+                                    "stage": f"iteration #{iteration + 1}",
+                                    "backend": _backend_label,
+                                    "submitted_at": datetime.now(timezone.utc).isoformat(),
+                                })
+                        except Exception:  # noqa: BLE001  # nosec B110 - best-effort cleanup; exception intentionally swallowed
+                            pass
+                    counts = job_run.result().get_counts()
+                break
+            except Exception as e:
+                # An account or entitlement error does not go away by itself.
+                fatal = any(marker in repr(e) for marker in (
+                    "403", "401", "Forbidden", "Unauthorized",
+                    "not enabled", "not authorized", "AccessDenied",
+                    "InvalidSignature", "ExpiredToken",
+                ))
+                if fatal or attempt == attempts:
+                    logger.error(f"[BF-DCQO] Aborting after {attempt} failed call(s) in iteration {iteration + 1}: {e}")
+                    raise RuntimeError(f"BF-DCQO backend execution failed: {e}") from e
+                logger.warning(f"[BF-DCQO] Backend call {attempt} of iteration {iteration + 1} failed, repeating it: {e}")
 
         # Energies of the sampled bitstrings (Qiskit prints qubit 0 rightmost)
         outcomes = []
@@ -591,7 +581,7 @@ def _run_bfdcqo_cluster(
             outcomes.append((_ising_energy(bits, h, J), bits, int(count)))
 
         if not outcomes:
-            continue
+            raise RuntimeError(f"BF-DCQO backend returned no sample of {n_c} bits in iteration {iteration + 1}")
 
         outcomes.sort(key=lambda x: x[0])
         sampled_best_history.append(float(outcomes[0][0]))
@@ -610,7 +600,7 @@ def _run_bfdcqo_cluster(
             best_energy = low_energy_samples[0][0]
             best_bitstring = low_energy_samples[0][1].copy()
 
-        # Update bias fields: h_j^(b) ← −⟨σ_z_j⟩, σ_z_j = 1 – 2 x_j
+        # Update bias fields: h_j^(b) ← −⟨σ_z_j⟩, σ_z_j = 1 - 2 x_j
         bias_fields = -np.mean([1.0 - 2.0 * bits for _e, bits in low_energy_samples], axis=0)
 
         # Snapshot per-iteration diagnostics
@@ -624,18 +614,10 @@ def _run_bfdcqo_cluster(
         logger.debug(f"[BF-DCQO] Iteration {iteration + 1}/{n_iterations}: "
                      f"best_energy={best_energy:.6f}")
 
-    if successful_iterations == 0:
-        # Every iteration soft-failed (none crossed the consecutive=3 fatal trip,
-        # e.g. n_iterations <= 2). Refuse to return a fabricated random result.
-        raise RuntimeError(
-            f"BF-DCQO backend execution failed: 0/{n_iterations} iterations "
-            f"produced real samples. Last error: {last_error!r}"
-        )
-
     metrics = {
         'n_iterations': n_iterations,
-        # Below n_iterations: a backend call failed and that iteration ran on one substituted random bitstring.
-        'iterations_with_backend_samples': successful_iterations,
+        # Always n_iterations: an iteration without measured samples ends the run.
+        'iterations_with_backend_samples': len(sampled_best_history),
         'best_energy': float(best_energy),
         'n_assets_cluster': n_c,
         'cardinality_k_cluster': cardinality_K_c,
@@ -647,10 +629,10 @@ def _run_bfdcqo_cluster(
         'shots_over_states': float(shots) / float(2 ** n_c),
         'cd_steps': circuit_steps,
         'mean_bias_history': mean_bias_history,
-        # 7-QAP.25 — expose for P3/P9 diagnostics charts.
+        # 7-QAP.25 - expose for P3/P9 diagnostics charts.
         'bias_history': bias_history,
         'iter_wall_s': iter_wall_s,
-        # F24 Phase B — per-cluster IonQ Cloud job ids; the optimizer
+        # F24 Phase B - per-cluster IonQ Cloud job ids; the optimizer
         # aggregates these across clusters into the top-level vendor_runs.
         'vendor_runs': vendor_runs,
     }
@@ -661,18 +643,10 @@ def _ising_energy(bits: np.ndarray, h: np.ndarray, J: np.ndarray) -> float:
     """Evaluate Ising energy E = Σ_i h_i z_i + Σ_{i<j} J_ij z_i z_j.
 
     Thin wrapper over ``core.quantum_math.ising_energy`` (kept so existing
-    imports keep working). J is upper-triangular — z@J@z counts each pair
+    imports keep working). J is upper-triangular - z@J@z counts each pair
     once, no /2.
     """
     return _qm_ising_energy(bits, h, J)
-
-
-def _random_binary_string(n: int, k: int) -> str:
-    """Generate a random binary string with exactly k ones."""
-    bits = np.zeros(n, dtype=int)
-    ones = np.random.choice(n, size=min(k, n), replace=False)
-    bits[ones] = 1
-    return ''.join(str(b) for b in reversed(bits))  # Qiskit convention
 
 
 # ---------------------------------------------------------------------------
@@ -692,8 +666,8 @@ def _postprocess_allocation(
     Two-phase post-processing (delegates to ``core.postprocessing.refinement_engine``).
 
     Kept as a thin wrapper so existing call sites in this module remain stable.
-    Phase 1 – gradient-based cardinality repair.
-    Phase 2 – first-improvement swap local search on the QUBO cost.
+    Phase 1 - gradient-based cardinality repair.
+    Phase 2 - first-improvement swap local search on the QUBO cost.
 
     When ``telemetry`` is provided, the refinement engine populates per-phase
     diagnostics in-place (used by Job History step-detail rendering).
@@ -877,7 +851,7 @@ class IonQBFDCQOOptimizer:
             clusters = _hardware_aware_clusters(C_star, n_assets, qmax, C_raw=C,
                                                 random_state=0 if self.seed is None else int(self.seed))
 
-            # Step 3–4: BF-DCQO per cluster; the best bitstring of each iteration is a candidate
+            # Step 3-4: BF-DCQO per cluster; the best bitstring of each iteration is a candidate
             from core.postprocessing.refinement_engine import refine_binary_solution
 
             rng = np.random.default_rng(0 if self.seed is None else [int(self.seed), 2])
@@ -909,6 +883,7 @@ class IonQBFDCQOOptimizer:
                     risk_aversion=self.risk_aversion,
                     rng=rng,
                     shot_seeds=shot_seeds,
+                    attempts=1 if self.use_real_hardware else SIMULATOR_ATTEMPTS,
                 )
                 cluster_metrics.append(c_metrics)
 
@@ -943,6 +918,14 @@ class IonQBFDCQOOptimizer:
                 if global_bits is None or cost < min(candidate_costs[:-1]) - 1e-12:
                     global_bits, refinement_telemetry = refined, telemetry
 
+            # The control: as many random starts through the same repair and search.
+            random_rng = np.random.default_rng(0)
+            random_start = min(
+                (_postprocess_allocation(random_rng.integers(0, 2, size=n_assets), mu, Sigma, target_k=cardinality_K,
+                                         risk_aversion=self.risk_aversion, rng=random_rng) for _ in range(len(pool))),
+                key=lambda x: float(x @ q + x @ Q @ x),
+            )
+
             # Convert binary selection to equal-weight allocation
             selected_indices = np.where(global_bits == 1)[0]
 
@@ -961,7 +944,8 @@ class IonQBFDCQOOptimizer:
                 'allocation': allocation,
                 'performance': performance,
                 # Standing of the returned selection among all with the target size (None above the enumeration limit).
-                'exact_reference': referee(q, Q, global_bits, const=const, cardinality=cardinality_K),
+                'exact_reference': benchmark(q, Q, global_bits, const=const, cardinality=cardinality_K,
+                                             random_start=random_start, random_starts=len(pool)),
                 'quantum_metrics': {
                     'backend': self._backend_name,
                     'noise_model': self.noise_model,
@@ -987,13 +971,13 @@ class IonQBFDCQOOptimizer:
                         'worst_cost': max(candidate_costs),
                     },
                     'seed': self.seed,
-                    # F24 Phase B — flatten per-cluster IonQ Cloud job ids
+                    # F24 Phase B - flatten per-cluster IonQ Cloud job ids
                     # into a single top-level list so the executor /
                     # adapter can attach "View on IonQ Cloud portal"
                     # deep-link artifacts. Empty when running against the
                     # IonQ simulator (sim runs collect no real job ids).
                     #
-                    # 2026-07-09 UX fix — `_run_bfdcqo_cluster` labels its
+                    # 2026-07-09 UX fix - `_run_bfdcqo_cluster` labels its
                     # per-iteration vendor runs as `iteration #1..R`, which
                     # restarts at 1 for every cluster and produces a
                     # repeating "iteration #1, iteration #2, iteration #1,

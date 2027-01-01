@@ -27,7 +27,7 @@ uses a seed above 99.
 What was known of these instances when the plan was fixed: their numbers of allowed pairs, read to
 choose the sizes, and the time the repair and fill take on random bitstrings of two of them. No
 optimum, objective or sample of an evaluation instance had been computed or looked at.
-Referee. exact.exact_reference_with_plan with a time limit of 60 s. An instance whose optimum is not
+Benchmark. exact.exact_reference_with_plan with a time limit of 60 s. An instance whose optimum is not
 proven is reported and left out of every comparison.
 
 Part A, arms. All on the product's QUBO (penalty factor 1.05) with the product's default effort

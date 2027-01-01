@@ -36,7 +36,7 @@ def part_a_rows(a: dict) -> list:
         label = f"All {c['instances']}" if key == "all" else "$" + key.replace("x", " \\times ") + "$"
         optimal = f"{c['S']['optimal_runs']} / {c['U']['optimal_runs']} / {c['U16_optimal_runs']}"
         rows.append(
-            f"{label} & {c['pairs'][0]}--{c['pairs'][1]} & {pm(c['S']['best_filled'], 3)} & {pm(c['U']['best_filled'], 3)}"
+            f"{label} & {c['pairs'][0]}-{c['pairs'][1]} & {pm(c['S']['best_filled'], 3)} & {pm(c['U']['best_filled'], 3)}"
             f" & {pm(c['U16_best_filled'], 3)} & {pm(c['greedy'], 2)} & {optimal}{' of ' + str(c['runs']) if key == 'all' else ''} \\\\")
     return rows
 
@@ -45,12 +45,12 @@ def part_b_rows(b: dict) -> list:
     rows = []
     for key, label in ARMS:
         c = b["arms"][key]
-        ratio = "--" if key == "uniform" else pm(c["approx_ratio"], 3)
+        ratio = "-" if key == "uniform" else pm(c["approx_ratio"], 3)
         rows.append(
             f"{label} & {pm(c['p_opt'], 3)} & {pm(c['gap1'], 2)} & {pm(c['p_raw'], 4)} & {pm(c['p_feasible'], 3)}"
             f" & {ratio} & {c['p_opt_64']['mean']:.3f} \\\\")
     c = b["arms"]["annealer"]
-    rows.append(f"Annealer, 320 reads & {pm(c['p_opt'], 3)} & {pm(c['gap1'], 2)} & {pm(c['p_raw'], 4)} & -- & -- & -- \\\\")
+    rows.append(f"Annealer, 320 reads & {pm(c['p_opt'], 3)} & {pm(c['gap1'], 2)} & {pm(c['p_raw'], 4)} & - & - & - \\\\")
     return rows
 
 
@@ -72,7 +72,7 @@ def equal_time_rows(e: dict) -> list:
             label += "$^\\ast$"
         digits = 2 if key in LARGER else 3
         t = c["seconds"]
-        pairs = "--".join(f"{n:,}".replace(",", "\\,") for n in c["pairs"])
+        pairs = "-".join(f"{n:,}".replace(",", "\\,") for n in c["pairs"])
         rows.append(
             f"{label} & {pairs} & {seconds(t['exact']['median'])} & {seconds(t['exact']['max'])}"
             f" & {seconds(t['t_S']['mean'])} & {c['N_eq']['mean']:.0f} & {pm(c['S'], digits)} & {pm(c['U_eq'], digits)}"

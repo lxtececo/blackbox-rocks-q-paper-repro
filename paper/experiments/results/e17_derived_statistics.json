@@ -1,16 +1,55 @@
 {
   "provenance": {
-    "commit": "6aeabb20",
-    "python": "3.12.3",
-    "machine": "x86_64"
+    "commit": "4ed41757",
+    "uncommitted_changes": [
+      "reports/paper/quantumfpo-arxiv/experiments/results/e17_derived_statistics.json",
+      "reports/paper/quantumfpo-arxiv/experiments/results/e43_checks_with_a_run.json",
+      "reports/paper/quantumfpo-arxiv/figures/experiment_figures.json",
+      "reports/paper/quantumfpo-arxiv/figures/orbital_orientation.pdf",
+      "reports/paper/quantumfpo-arxiv/figures/sqd_selected_ci.pdf",
+      "reports/paper/quantumfpo-arxiv/main.tex",
+      "scripts/paper/build_repro_package.py",
+      "scripts/paper/repro_template/CHANGES.md",
+      "scripts/paper/repro_template/README.md",
+      "scripts/paper/repro_template/run.sh"
+    ],
+    "untracked_sources": [],
+    "python": "3.12.16",
+    "machine": "x86_64",
+    "libraries": {
+      "numpy": "2.4.1",
+      "scipy": "1.17.0",
+      "pandas": "2.3.3",
+      "scikit-learn": "1.8.0",
+      "networkx": "3.6.1",
+      "qiskit": "2.5.2",
+      "qiskit-aer": "0.17.2",
+      "qiskit-algorithms": "0.4.0",
+      "qiskit-addon-sqd": "0.13.1",
+      "qiskit-fermions": "0.1.0",
+      "qiskit-ibm-runtime": "0.45.0",
+      "qiskit-ionq": "1.0.2",
+      "amazon-braket-sdk": "1.117.1",
+      "amazon-braket-default-simulator": "1.39.1",
+      "pyscf": "2.14.0",
+      "dimod": "0.12.21",
+      "dwave-samplers": "1.7.0",
+      "pyportfolioopt": "1.5.6",
+      "cvxpy": "1.7.5",
+      "clarabel": "0.11.1",
+      "ecos": "2.0.14",
+      "osqp": "1.0.5",
+      "scs": "3.2.11"
+    }
   },
   "facility_location": {
     "default_budget": {
       "pilot_2of4|dwave": {
         "runs": 10,
-        "better_than_referee": 0,
-        "equal_to_referee": 10,
-        "worse_than_referee": 0,
+        "runs_left_out": {},
+        "better_than_benchmark": 0,
+        "equal_to_benchmark": 10,
+        "worse_than_benchmark": 0,
         "sign_test_p": null,
         "t_test_p": null,
         "distinct_refined_gaps_pct": [
@@ -24,9 +63,10 @@
       },
       "pilot_2of4|numpy": {
         "runs": 10,
-        "better_than_referee": 0,
-        "equal_to_referee": 10,
-        "worse_than_referee": 0,
+        "runs_left_out": {},
+        "better_than_benchmark": 0,
+        "equal_to_benchmark": 10,
+        "worse_than_benchmark": 0,
         "sign_test_p": null,
         "t_test_p": null,
         "distinct_refined_gaps_pct": [
@@ -40,9 +80,10 @@
       },
       "regional_3of6|dwave": {
         "runs": 10,
-        "better_than_referee": 0,
-        "equal_to_referee": 10,
-        "worse_than_referee": 0,
+        "runs_left_out": {},
+        "better_than_benchmark": 0,
+        "equal_to_benchmark": 10,
+        "worse_than_benchmark": 0,
         "sign_test_p": null,
         "t_test_p": null,
         "distinct_refined_gaps_pct": [
@@ -56,9 +97,10 @@
       },
       "regional_3of6|numpy": {
         "runs": 10,
-        "better_than_referee": 0,
-        "equal_to_referee": 10,
-        "worse_than_referee": 0,
+        "runs_left_out": {},
+        "better_than_benchmark": 0,
+        "equal_to_benchmark": 10,
+        "worse_than_benchmark": 0,
         "sign_test_p": null,
         "t_test_p": null,
         "distinct_refined_gaps_pct": [
@@ -72,9 +114,10 @@
       },
       "metro_5of12|dwave": {
         "runs": 10,
-        "better_than_referee": 1,
-        "equal_to_referee": 1,
-        "worse_than_referee": 8,
+        "runs_left_out": {},
+        "better_than_benchmark": 1,
+        "equal_to_benchmark": 1,
+        "worse_than_benchmark": 8,
         "sign_test_p": 0.0390625,
         "t_test_p": 0.07924132112361042,
         "distinct_refined_gaps_pct": [
@@ -90,9 +133,10 @@
       },
       "metro_5of12|numpy": {
         "runs": 10,
-        "better_than_referee": 2,
-        "equal_to_referee": 2,
-        "worse_than_referee": 6,
+        "runs_left_out": {},
+        "better_than_benchmark": 2,
+        "equal_to_benchmark": 2,
+        "worse_than_benchmark": 6,
         "sign_test_p": 0.2890625,
         "t_test_p": 0.47320269157210215,
         "distinct_refined_gaps_pct": [
@@ -109,20 +153,24 @@
         "mean_elapsed_s": 4.0552
       },
       "national_8of40|dwave": {
-        "runs": 10,
-        "better_than_referee": 0,
-        "equal_to_referee": 4,
-        "worse_than_referee": 6,
-        "sign_test_p": 0.03125,
-        "t_test_p": 0.008902865918303787,
+        "runs": 9,
+        "runs_left_out": {
+          "6": [
+            "capacity of S36: 10 too much"
+          ]
+        },
+        "better_than_benchmark": 0,
+        "equal_to_benchmark": 4,
+        "worse_than_benchmark": 5,
+        "sign_test_p": 0.0625,
+        "t_test_p": 0.017285696906961162,
         "distinct_refined_gaps_pct": [
           2.17,
           3.79,
-          4.71,
-          5.54
+          4.71
         ],
         "best_refined_gap_pct": 2.167677721547591,
-        "mean_refined_gap_pct": 3.4998608920586465,
+        "mean_refined_gap_pct": 3.272628051173971,
         "mean_raw_cost_vs_optimum_pct": 22.176787500317214,
         "raw_feasible_runs": 0,
         "mean_elapsed_s": 11.566
@@ -131,9 +179,10 @@
     "budget_arm": {
       "metro_5of12|dwave|readsx10": {
         "runs": 10,
-        "better_than_referee": 2,
-        "equal_to_referee": 1,
-        "worse_than_referee": 7,
+        "runs_left_out": {},
+        "better_than_benchmark": 2,
+        "equal_to_benchmark": 1,
+        "worse_than_benchmark": 7,
         "sign_test_p": 0.1796875,
         "t_test_p": 0.36103477581848525,
         "distinct_refined_gaps_pct": [
@@ -150,9 +199,10 @@
       },
       "metro_5of12|numpy|sweepsx4": {
         "runs": 10,
-        "better_than_referee": 2,
-        "equal_to_referee": 1,
-        "worse_than_referee": 7,
+        "runs_left_out": {},
+        "better_than_benchmark": 2,
+        "equal_to_benchmark": 1,
+        "worse_than_benchmark": 7,
         "sign_test_p": 0.1796875,
         "t_test_p": 0.36103477581848525,
         "distinct_refined_gaps_pct": [
@@ -169,9 +219,10 @@
       },
       "metro_5of12|numpy|sweepsx16": {
         "runs": 10,
-        "better_than_referee": 4,
-        "equal_to_referee": 1,
-        "worse_than_referee": 5,
+        "runs_left_out": {},
+        "better_than_benchmark": 4,
+        "equal_to_benchmark": 1,
+        "worse_than_benchmark": 5,
         "sign_test_p": 1.0,
         "t_test_p": 0.6005080787039371,
         "distinct_refined_gaps_pct": [
@@ -190,17 +241,17 @@
     "budget_scenario": "metro_5of12",
     "budget_scenario_default_total": {
       "runs": 20,
-      "better_than_referee": 3,
-      "equal_to_referee": 3,
-      "worse_than_referee": 14
+      "better_than_benchmark": 3,
+      "equal_to_benchmark": 3,
+      "worse_than_benchmark": 14
     },
     "budget_scenario_all_configurations_total": {
       "runs": 50,
-      "better_than_referee": 11,
-      "equal_to_referee": 6,
-      "worse_than_referee": 33
+      "better_than_benchmark": 11,
+      "equal_to_benchmark": 6,
+      "worse_than_benchmark": 33
     },
-    "referee_gap_pct": {
+    "benchmark_gap_pct": {
       "pilot_2of4": -7.845686741220215e-07,
       "regional_3of6": 6.167395982324813e-07,
       "metro_5of12": 3.356175624117186,
@@ -216,9 +267,9 @@
       "eq|25": {
         "runs": 5,
         "random_over_pipeline": {
-          "ratio_of_means": 17.184192223080736,
-          "per_run_min": 12.270681812688162,
-          "per_run_max": 25.388866430622645
+          "ratio_of_means": 18.494762884372516,
+          "per_run_min": 13.401992573951112,
+          "per_run_max": 25.7539431656162
         },
         "pipeline_over_selected_ci": {
           "mean_of_per_run_ratios": 6.468559500693391,
@@ -238,9 +289,9 @@
       "eq|100": {
         "runs": 5,
         "random_over_pipeline": {
-          "ratio_of_means": 79.78613813237405,
-          "per_run_min": 42.89367806506682,
-          "per_run_max": 130.04736467773043
+          "ratio_of_means": 89.87919440344433,
+          "per_run_min": 49.89707877023682,
+          "per_run_max": 160.25294558819175
         },
         "pipeline_over_selected_ci": {
           "mean_of_per_run_ratios": 19.300007426928477,
@@ -260,9 +311,9 @@
       "1.8|25": {
         "runs": 5,
         "random_over_pipeline": {
-          "ratio_of_means": 14.09043312873513,
-          "per_run_min": 10.059635181632704,
-          "per_run_max": 28.717021141899743
+          "ratio_of_means": 14.266227223710453,
+          "per_run_min": 9.50129228292885,
+          "per_run_max": 28.950339593364173
         },
         "pipeline_over_selected_ci": {
           "mean_of_per_run_ratios": 16.8083330144136,
@@ -282,9 +333,9 @@
       "1.8|100": {
         "runs": 5,
         "random_over_pipeline": {
-          "ratio_of_means": 34.33875765188079,
-          "per_run_min": 17.51683886199738,
-          "per_run_max": 886.3616046138985
+          "ratio_of_means": 35.441919664060244,
+          "per_run_min": 17.516838860006416,
+          "per_run_max": 893.6877005498222
         },
         "pipeline_over_selected_ci": {
           "mean_of_per_run_ratios": 41.24259782933458,
@@ -304,9 +355,9 @@
       "1.8|200": {
         "runs": 5,
         "random_over_pipeline": {
-          "ratio_of_means": 52.85471659777387,
-          "per_run_min": 31.69080251086195,
-          "per_run_max": 721.7512454509799
+          "ratio_of_means": 49.81431168544988,
+          "per_run_min": 29.788643540945156,
+          "per_run_max": 662.0787223254284
         },
         "pipeline_over_selected_ci": {
           "mean_of_per_run_ratios": 38.04945939470251,
@@ -332,8 +383,8 @@
       "runs_all_strings_better_than_pipeline": 25
     },
     "random_over_pipeline_ratio_of_means_range": [
-      14.09043312873513,
-      79.78613813237405
+      14.266227223710453,
+      89.87919440344433
     ],
     "pipeline_over_all_strings_ratio_of_means_range": [
       2.2470313635705788,
@@ -555,31 +606,23 @@
   },
   "routing": {
     "runs": 200,
-    "runs_shorter_than_referee": 13,
-    "runs_shorter_than_referee_that_left_more_stops_unserved": 13,
-    "wins": 3,
+    "runs_shorter_than_benchmark": 43,
+    "runs_shorter_than_benchmark_that_left_more_stops_unserved": 43,
+    "wins": 1,
     "win_instances": [
       [
         "regional_food_redistributor_demo",
         101
-      ],
-      [
-        "regional_food_redistributor_demo",
-        106
       ]
     ],
     "win_extra_stops_served": [
-      1,
-      2,
-      4
+      -1
     ],
     "win_distance_delta_pct": [
-      4.93,
-      9.71,
-      30.63
+      -12.94
     ],
     "within_instance_sd_range": [
-      10.400270429176349,
+      9.881930378220645,
       14.675468305986012
     ]
   },

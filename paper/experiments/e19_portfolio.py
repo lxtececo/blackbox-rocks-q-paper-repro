@@ -50,7 +50,7 @@ Arms
  pce              IBM PCE
 each with its null (suffix ``_null``).
 
-Referee: for the three binary methods, the exact minimum over all 2^n
+Benchmark: for the three binary methods, the exact minimum over all 2^n
 selections of the QUBO that method itself builds (each method has its own).
 For PCE, whose output is a weight vector, the exact minimum of its own cost
 over the simplex (a convex quadratic programme).
@@ -772,7 +772,7 @@ def figure(summary) -> None:
     axes[0][0].set_ylabel("selections that are better (%)\n(0 = exact optimum)")
     axes[0][-1].legend(fontsize=5.5, loc="lower left")
     fig.tight_layout()
-    fig.savefig(FIGURES / "portfolio_referee.pdf")
+    fig.savefig(FIGURES / "portfolio_benchmark.pdf")
 
 
 def main() -> None:

@@ -1,4 +1,4 @@
-"""E3 — Spaced site selection on Rydberg arrays: ablation and robustness.
+"""E3 - Spaced site selection on Rydberg arrays: ablation and robustness.
 
 (a) Ablation: Omega-blockade radius vs final-detuning cutoff on random
     unit-disk instances.

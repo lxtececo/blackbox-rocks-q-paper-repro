@@ -33,7 +33,7 @@ seed 2000 at (20, 60), (30, 90), (40, 120), (60, 180) and (80, 240), where the e
 --quick run. After it and the probe the larger family was changed: it was (16, 48) and (20, 60)
 with ten instances each, sizes at which the exact solver still takes hundredths of a second. No
 evaluation instance had been generated.
-Referee. exact.solve_exact, the workspace's solver, with a time limit of 60 s at the workspace's
+Benchmark. exact.solve_exact, the workspace's solver, with a time limit of 60 s at the workspace's
 sizes (the workspace's own default is 20 s) and 300 s at the larger ones. An instance whose optimum
 is not proven is reported and left out of every comparison of gaps.
 

@@ -20,7 +20,7 @@ Instances: 10 at each of 8, 12 and 16 assets, on disjoint symbols.
 Everything else is E21: the product's simulator path with its own ``seed``
 argument and the defaults of the table the worker executors read, 5 seeds per
 instance, the null (the ansatz replaced by one whose measured distribution is
-uniform for every parameter value), the referee (exact minimum over all 2^n
+uniform for every parameter value), the benchmark (exact minimum over all 2^n
 selections of the QUBO the method builds), the gap of the method against its
 null paired by instance, Wilcoxon signed-rank on per-instance means. Three
 comparisons; p-values are reported unadjusted next to the Bonferroni
@@ -146,7 +146,7 @@ def run_task(task):
         cost = e19.pair_costs(linear, quadratic, n)
         out = e19.score(cost, e19.index_of(result["solution"]))
         reference = result["exact_reference"]
-        out["referee_agrees"] = e20.referee_agrees(reference, out)
+        out["benchmark_agrees"] = e20.benchmark_agrees(reference, out)
         out["uniform_p_returns_an_optimum"] = reference["uniform_null"]["p_returns_an_optimum"]
         out["uniform_expected_rank_pct"] = reference["uniform_null"]["expected_better_selections_pct"]
         out["init_scheme"] = result["warm_start"]["init_scheme"]
@@ -192,7 +192,7 @@ def summarise(rows) -> dict:
             ok = [r for r in sel if "failed" not in r]
             entry = {"runs": len(sel), "failed": len(sel) - len(ok),
                      "optimal_runs": int(sum(r["optimal"] for r in ok)),
-                     "referee_disagreements": int(sum(not r["referee_agrees"] for r in ok)),
+                     "benchmark_disagreements": int(sum(not r["benchmark_agrees"] for r in ok)),
                      "init_schemes": sorted({r["init_scheme"] for r in ok}),
                      "state_p_optimum_over_uniform_median": float(np.median([r["state"]["p_optimum_over_uniform"] for r in ok])),
                      "state_approx_ratio": mean_ci(list(e19.per_instance(ok, "approx_ratio", "state").values()))}
@@ -247,7 +247,7 @@ def main() -> None:
               f" (initial {m['state_initial_approx_ratio']['mean']:.3f})"
               f" | linear/pair {s['this_family']['linear_over_pair']['median']:.1f} (E21 {s['e21_family']['linear_over_pair']['median']:.1f}),"
               f" spread/pi {s['this_family']['cost_spread_over_pi']['median']:.2f} (E21 {s['e21_family']['cost_spread_over_pi']['median']:.2f})"
-              f" | referee disagreements {m['referee_disagreements'] + u['referee_disagreements']}", flush=True)
+              f" | benchmark disagreements {m['benchmark_disagreements'] + u['benchmark_disagreements']}", flush=True)
     if QUICK:
         return
     data = json.loads(DATA.read_text())

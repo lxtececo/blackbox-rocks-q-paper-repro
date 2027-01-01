@@ -1,0 +1,342 @@
+{
+  "provenance": {
+    "commit": "4f069429",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+  },
+  "design": "E37 (paper: P2 and P3): the matched-null test of hardware rounds 2A and 4 on a trapped-ion device.\n\nState when this text was last changed: the plan with its step 0 and its amendments; no task had been sent.\nA paid task needs this file committed and pushed first.\n\nQuestion\n    Rounds 2A and 4 ran one 18-qubit QAOA circuit of depth 1 on two superconducting devices. After routing\n    it had 214 two-qubit gates, and the devices kept 20% and 40% of the ideal excess of\n    constraint-satisfying samples over the nulls. What share does a device keep that needs no routing?\n\nDevices\n    IonQ Forte 1 (P2), then IonQ Forte Enterprise 1 (P3), through Amazon Braket, with the platform's session\n    and price check (core/braket_session.py) and the helper braket_jobs.py.\n\nCircuit\n    The circuit of e14.qaoa_problem(), built by the platform's build_qaoa_circuit, written here in the\n    device's native gates and sent as a verbatim program, so that the device runs the gates as written:\n      one GPi2 pulse per qubit prepares the equal superposition;\n      each of the 45 cost terms is one ZZ gate at its own angle (0.156, 0.312 or 0.331 rad);\n      the single-qubit Z rotations are carried in the phases of the later pulses and need no gate;\n      two GPi2 pulses per qubit make the mixer.\n    That is 45 two-qubit gates and 54 single-qubit pulses. Twelve qubits (4 to 15) get a sign flip, an X\n    before and after the cost layer, which makes every ZZ angle positive: the X before the layer does\n    nothing to the starting state, and the X after it is part of the mixer pulses, so the strings read\n    from the device are those of rounds 2A and 4. native_check() compares the exact output of the program\n    with the stored ideal distribution in three ways (Qiskit, the vendor's gate classes, the Braket local\n    simulator) and stops at a difference above 1e-10.\n\nBindings (an amendment: the plan in the paper named the two nulls of rounds 2A and 4)\n    trained: gamma*, beta*.    null: gamma*, beta = 0 (the stored arm null_beta).\n    The other null of rounds 2A and 4 (gamma = 0, beta*) is not run. On this device a ZZ gate at angle 0 is\n    no gate, so that binding would not pass through the two-qubit gates of the trained circuit. The null\n    with beta = 0 runs the same 45 ZZ gates at the same angles and the same number of pulses; only the\n    phases of the two mixer pulses differ.\n    Why verbatim: the vendor's compiler removes gates that cancel. A null sent as abstract gates would\n    run a shorter circuit than the trained binding and would not be a matched null.\n\nTasks\n    24 tasks of 100 shots, 12 for each binding, sent in the fixed order trained, null, trained, null, ...\n    At the listed price that is 24 x 0.30 + 2,400 x 0.08 = 199.20 dollars; the limit is 200 dollars a device.\n    No error mitigation (the device offers none below 2,500 shots a task). No readout calibration tasks: the\n    two of round 2A would cost 16.60 dollars at the smallest size, and the test does not need them.\n    A task that fails is not sent again; the test uses the shots that exist.\n\nPrimary test (as rounds 2A and 4)\n    H1: P(constraint-satisfying | trained) > P(constraint-satisfying | null). One-sided Fisher exact test on\n    the counts of the two bindings, alpha = 0.01.\n    Reported with it: both rates with exact 95% intervals; the kept share of the ideal excess with a\n    bootstrap interval; the null rate against the uniform rate (exact binomial test); the counts per task.\n    Reading. A rejection says that the trained circuit left a signal on this device. No rejection does not\n    say that the device keeps less than the superconducting ones: the interval of the kept share says what\n    the data allow.\n\nStep 0, without device time (--step0)\n    What share can be expected, and can 2,400 shots decide? The model: after each ZZ gate a two-qubit\n    depolarising error, after each pulse a single-qubit one, and each measured bit flipped with the same\n    probability in both directions. Under this model both the null and the kept share have a closed\n    structure: the null stays uniform, and the rate of the trained binding is a sum over the number of\n    errors. The script estimates the mean rate for each number of two-qubit errors (0 to 12) from random\n    error patterns, each simulated exactly, and then evaluates any error probability without a new\n    simulation. A second scenario adds dephasing of idle qubits from the published T2, with the gates run\n    one after another.\n    The error probabilities come from the figures the service publishes for the device. They are read in\n    two ways: as the share of error-free gates, and as average gate fidelities of a depolarising error\n    (the less favourable reading). What the model leaves out is listed in the result (MODEL_LIMITS).\n    Rule, fixed here: a device gets its tasks only if the chance to reject is at least 0.8 with the figures\n    the service lists for it on that day, read as average gate fidelities, with gate and readout errors.\n    --submit computes this from the stored step 0 and refuses below 0.8.\n\nAmendments (28 December 2026, committed and pushed before the first task)\n    1. Order of the devices. The founder chose IonQ Forte Enterprise 1 for the first run; Forte 1 was offline\n       on that day. P2 is therefore the run on Forte Enterprise 1, and P3 the unchanged repeat on Forte 1.\n    2. The vendor's hosted simulator as a cross-check before the tasks (--vendor-sim), free of charge, with the\n       same native program. Its exact mode returns the probabilities of the outcomes it draws: each must agree\n       with the stored ideal distribution to the seven decimals the service returns. This checks, on the\n       vendor's side, the meaning of the gates and the order of the bits. Its noise models of the two devices\n       then give the rate of the trained binding from 10,000 shots, and from it the chance that the planned\n       test rejects. Rule: where this result is stored, --submit also refuses a device whose chance under the\n       vendor's model is below 0.8, and the founder decides with both figures. The vendor does not document\n       its models of these two devices; the local step 0 stays the stated model.\n    3. The provider's own limit. The account holds a spending limit of 200 dollars on each device at the\n       provider, which refuses a task above it. --submit reads it, shows it next to the ledger and stores it.\n    4. What is kept and checked. The archive also holds what the provider returns next to the counts and the\n       reason of a task that failed. The analysis stops if a task did not measure qubits 0 to 17 in this\n       order. A job whose remaining tasks cannot be sent is closed with --close and analysed as it is.",
+  "execution": "Forte Enterprise 1 through Amazon Braket, verbatim native gates",
+  "gates": {
+    "zz": 45,
+    "gpi2": 54,
+    "zz_angles_rad": [
+      0.156,
+      0.312,
+      0.3305
+    ]
+  },
+  "rule_row_at_submission": {
+    "scenario": "gate and readout errors, figures as average gate fidelities",
+    "q2": 0.026749999999999968,
+    "q1": 0.00029999999999996696,
+    "flip": 0.0039000000000000146,
+    "idle": 0.0,
+    "rate": 0.017534836922245126,
+    "se": 0.0001332276052776416,
+    "kept_share": 0.6387046005679669,
+    "kept_share_se": 0.005082799922559119,
+    "simulated_weight": 0.9998725416443408,
+    "chance": 0.9931829868758125,
+    "chance_at_lower_end": 0.9920918819751642
+  },
+  "vendor_model_row_at_submission": {
+    "noise_model": "forte-enterprise-1",
+    "kept_share": 0.6294956555546525,
+    "chance": 0.994501814268409,
+    "chance_at_lower_end": 0.9780708613125854
+  },
+  "test": {
+    "hypothesis": "P(constraint-satisfying | trained) > P(constraint-satisfying | null)",
+    "method": "one-sided Fisher exact test",
+    "p": 1.3516157841543565e-06,
+    "alpha": 0.01,
+    "rejects": true
+  },
+  "kept_share_of_ideal_excess": {
+    "estimate": 0.6994396172829471,
+    "ci95": [
+      0.41330522839446876,
+      1.0173667160479232
+    ]
+  },
+  "null_against_uniform": {
+    "uniform_rate": 0.00079345703125,
+    "p": 0.6142347988870563
+  },
+  "arms": {
+    "trained": {
+      "shots": 1200,
+      "approx_ratio": 0.5962035598264391,
+      "approx_ratio_ci95": 0.01363600392688406,
+      "ideal_approx_ratio": 0.656790781384745,
+      "feasible": {
+        "count": 23,
+        "rate": 0.019166666666666665,
+        "ci95": [
+          0.012187853948826868,
+          0.028621285098778506
+        ],
+        "ideal_rate": 0.02700491672029543
+      },
+      "ground": {
+        "count": 2,
+        "rate": 0.0016666666666666668,
+        "ci95": [
+          0.0002019048344700995,
+          0.006007480796118101
+        ],
+        "ideal_rate": 0.0006103082975804433
+      },
+      "optimum": {
+        "count": 2,
+        "rate": 0.0016666666666666668,
+        "ci95": [
+          0.0002019048344700995,
+          0.006007480796118101
+        ],
+        "ideal_rate": 0.0005942318151439921
+      },
+      "top": {
+        "count": 41,
+        "rate": 0.034166666666666665,
+        "ci95": [
+          0.02462795015751617,
+          0.046067384757137515
+        ],
+        "ideal_rate": 0.05182757568619212
+      }
+    },
+    "null": {
+      "shots": 1200,
+      "approx_ratio": -0.03848356579988628,
+      "approx_ratio_ci95": 0.026762940827612307,
+      "ideal_approx_ratio": 1.2345542219889863e-15,
+      "feasible": {
+        "count": 1,
+        "rate": 0.0008333333333333334,
+        "ci95": [
+          2.1097950755940558e-05,
+          0.004634201515180718
+        ],
+        "ideal_rate": 0.0007934570312499967
+      },
+      "ground": {
+        "count": 0,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.003069346108100659
+        ],
+        "ideal_rate": 7.629394531249968e-06
+      },
+      "optimum": {
+        "count": 0,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.003069346108100659
+        ],
+        "ideal_rate": 7.6293945312499805e-06
+      },
+      "top": {
+        "count": 0,
+        "rate": 0.0,
+        "ci95": [
+          0.0,
+          0.003069346108100659
+        ],
+        "ideal_rate": 0.0009994506835937463
+      }
+    }
+  },
+  "tasks": [
+    {
+      "index": 0,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 2
+    },
+    {
+      "index": 1,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 1
+    },
+    {
+      "index": 2,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 2
+    },
+    {
+      "index": 3,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 4,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 2
+    },
+    {
+      "index": 5,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 6,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 2
+    },
+    {
+      "index": 7,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 8,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 2
+    },
+    {
+      "index": 9,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 10,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 2
+    },
+    {
+      "index": 11,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 12,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 4
+    },
+    {
+      "index": 13,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 14,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 3
+    },
+    {
+      "index": 15,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 16,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 2
+    },
+    {
+      "index": 17,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 18,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 1
+    },
+    {
+      "index": 19,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 20,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 21,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    },
+    {
+      "index": 22,
+      "label": "trained",
+      "shots": 100,
+      "constraint_satisfying": 1
+    },
+    {
+      "index": 23,
+      "label": "null",
+      "shots": 100,
+      "constraint_satisfying": 0
+    }
+  ],
+  "job": {
+    "tag": "ionq-forte-enterprise-1_20261228T200010Z",
+    "device": "ionq-forte-enterprise-1",
+    "device_name": "Forte Enterprise 1",
+    "published": {
+      "name": "Forte Enterprise 1",
+      "status": "ONLINE",
+      "usd_per_shot": 0.08,
+      "unit": "shot",
+      "min_shots": 100,
+      "max_shots": 5000,
+      "fidelity": {
+        "1Q": 0.9998,
+        "2Q": 0.9786,
+        "spam": 0.9961
+      },
+      "timing_s": {
+        "T1": 188.0,
+        "T2": 0.95,
+        "1Q": 6.3e-05,
+        "2Q": 0.00065,
+        "readout": 0.00025,
+        "reset": 0.00015
+      },
+      "figures_updated": "2026-12-26T00:00:00+00:00",
+      "native_gates": [
+        "GPI",
+        "GPI2",
+        "ZZ"
+      ],
+      "read_utc": "2026-12-28T20:00:10Z"
+    },
+    "archive": "e37_ionq-forte-enterprise-1_20261228T200010Z_tasks.json.gz",
+    "tasks": {
+      "planned": 24,
+      "completed": 24
+    },
+    "cost_usd": 199.2,
+    "provenance_at_submission": {
+      "commit": "c3bf32d4",
+      "uncommitted_changes": [],
+      "python": "3.12.3",
+      "machine": "x86_64"
+    },
+    "analysis_code_changed_since_submission": false
+  },
+  "jobs": [
+    {
+      "tag": "ionq-forte-enterprise-1_20261228T200010Z",
+      "device": "ionq-forte-enterprise-1",
+      "state": "DONE"
+    }
+  ]
+}

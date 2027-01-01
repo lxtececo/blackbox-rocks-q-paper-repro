@@ -1,16 +1,18 @@
 """E17 - Derived statistics quoted in the paper that the experiments do not store themselves.
 
-No simulation and no hardware time. Reads the result files of E1, E2, E5,
-E10, E12, E15 and E19 and writes every derived number the text quotes (counts of
-runs better or worse than a referee, per-run ratio ranges, enrichment
+No simulation and no hardware time. Reads the result files of E1, E2, E5 (the
+run with version 0.11.0), E10, E12, E15, E19 and E43 and writes every derived number the text quotes (counts of
+runs better or worse than a benchmark, per-run ratio ranges, enrichment
 factors, extrapolated gate counts), so that each can be traced to a file
 instead of to a calculation done by hand.
 
 Post hoc by construction: these are descriptions of stored results, not tests
 planned in advance. The one test added here, a two-sided sign test of the
-refined facility-location gap against the referee's gap, is reported next to
+refined facility-location gap against the benchmark's gap, is reported next to
 the t-test that E2 planned, because the refined gaps take only a handful of
-distinct values and are far from normal.
+distinct values and are far from normal. Plans that break a rule (E43) are left
+out of the comparison, and the random strings of E12 are those of E43, which
+have exactly the size of the sampled space.
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ import math
 
 import numpy as np
 from common import RESULTS, save
-from scipy.stats import binomtest
+from scipy.stats import binomtest, ttest_1samp
 
 CHEMICAL_ACCURACY_MHA = 1.6
 N2_FCI_DIMENSION = math.comb(10, 7) ** 2
@@ -31,15 +33,16 @@ def load(name: str) -> dict:
     return json.loads((RESULTS / f"{name}.json").read_text())
 
 
-def against_referee(cell: dict, referee_gap: float) -> dict:
-    runs = np.array(cell["refined_gap_pct_runs"], float)
-    better = int((runs < referee_gap - TIE).sum())
-    worse = int((runs > referee_gap + TIE).sum())
+def against_benchmark(cell: dict, benchmark_gap: float, broken: dict) -> dict:
+    """The plans of one cell that keep every rule; ``broken`` names the seeds of the others."""
+    runs = np.array([gap for seed, gap in enumerate(cell["refined_gap_pct_runs"]) if str(seed) not in broken], float)
+    better = int((runs < benchmark_gap - TIE).sum())
+    worse = int((runs > benchmark_gap + TIE).sum())
     equal = int(len(runs) - better - worse)
     return {
-        "runs": int(len(runs)), "better_than_referee": better, "equal_to_referee": equal, "worse_than_referee": worse,
+        "runs": int(len(runs)), "runs_left_out": {seed: rules for seed, rules in broken.items()}, "better_than_benchmark": better, "equal_to_benchmark": equal, "worse_than_benchmark": worse,
         "sign_test_p": float(binomtest(worse, worse + better, 0.5).pvalue) if worse + better else None,
-        "t_test_p": cell["refined_vs_referee_p"],
+        "t_test_p": float(ttest_1samp(runs - benchmark_gap, 0.0).pvalue) if better + worse else None,
         "distinct_refined_gaps_pct": sorted({round(float(v), 2) for v in runs}),
         "best_refined_gap_pct": float(runs.min()), "mean_refined_gap_pct": float(runs.mean()),
         "mean_raw_cost_vs_optimum_pct": cell["raw_gap_pct"]["mean"], "raw_feasible_runs": cell["raw_feasible_runs"],
@@ -48,26 +51,27 @@ def against_referee(cell: dict, referee_gap: float) -> dict:
 
 
 def facility() -> dict:
-    e2 = load("e2_facility")
+    e2, checked = load("e2_facility"), load("e43_checks_with_a_run")["plans"]["cells"]
     out = {"default_budget": {}, "budget_arm": {}}
-    referee = {}
+    benchmark = {}
     for row in e2["rows"]:
-        referee[row["scenario"]] = row["referee_gap_to_exact_pct"]
+        benchmark[row["scenario"]] = row["benchmark_gap_to_exact_pct"]
         for name, cell in row["samplers"].items():
             if isinstance(cell, dict) and "refined_gap_pct_runs" in cell:
-                out["default_budget"][f"{row['scenario']}|{name}"] = against_referee(cell, referee[row["scenario"]])
+                out["default_budget"][f"{row['scenario']}|{name}"] = against_benchmark(
+                    cell, benchmark[row["scenario"]], checked[f"{row['scenario']} {name} default"]["broken"])
     scenario = e2["budget_scenario"]
     for key, cell in e2["budget"].items():
-        out["budget_arm"][f"{scenario}|{key}"] = against_referee(cell, referee[scenario])
+        out["budget_arm"][f"{scenario}|{key}"] = against_benchmark(cell, benchmark[scenario], checked[f"{scenario} {key.replace('|', ' ')}"]["broken"])
 
     def total(cells):
-        return {k: int(sum(c[k] for c in cells)) for k in ("runs", "better_than_referee", "equal_to_referee", "worse_than_referee")}
+        return {k: int(sum(c[k] for c in cells)) for k in ("runs", "better_than_benchmark", "equal_to_benchmark", "worse_than_benchmark")}
 
     default_cells = [v for k, v in out["default_budget"].items() if k.startswith(scenario)]
     out["budget_scenario"] = scenario
     out["budget_scenario_default_total"] = total(default_cells)
     out["budget_scenario_all_configurations_total"] = total(default_cells + list(out["budget_arm"].values()))
-    out["referee_gap_pct"] = referee
+    out["benchmark_gap_pct"] = benchmark
     out["elapsed_s_range_default_budget"] = [min(c["mean_elapsed_s"] for c in out["default_budget"].values()),
                                              max(c["mean_elapsed_s"] for c in out["default_budget"].values())]
     return out
@@ -75,11 +79,13 @@ def facility() -> dict:
 
 def chemistry() -> dict:
     e12 = load("e12_sqd_selected_ci")
+    controls = {(r["bond"], r["cpt"], r["seed"]): r["random_err"]
+                for r in load("e43_checks_with_a_run")["dimensions"]["rows"]["E12, orbitals of the solver"]}
     settings, every_ratio, full_better = {}, [], 0
     for s in e12["summary"]:
         rows = [r for r in e12["rows"] if r["bond"] == s["bond"] and r["cpt"] == s["cpt"]]
         pipeline = np.array([r["platform_err"] for r in rows], float)
-        random_ = np.array([r["random_err"] for r in rows], float)
+        random_ = np.array([controls[r["bond"], r["cpt"], r["seed"]] for r in rows], float)
         sci = np.array([r["sci_err_at_dim"] for r in rows], float)
         full = np.array([r["sq_full_err"] for r in rows], float)
         every_ratio += list(pipeline / sci)
@@ -169,14 +175,14 @@ def amplitude_estimation() -> dict:
 
 
 def routing() -> dict:
-    e5 = load("e5_fleet")
+    e5 = load("e5_fleet_v0.11.0")
     rows = e5["rows"]
     shorter = [r for r in rows if r["distance_delta_pct"] < 0]
     wins = [r for r in rows if r["wins"]]
     return {
         "runs": len(rows),
-        "runs_shorter_than_referee": len(shorter),
-        "runs_shorter_than_referee_that_left_more_stops_unserved": int(sum(r["unassigned_delta"] > 0 for r in shorter)),
+        "runs_shorter_than_benchmark": len(shorter),
+        "runs_shorter_than_benchmark_that_left_more_stops_unserved": int(sum(r["unassigned_delta"] > 0 for r in shorter)),
         "wins": len(wins), "win_instances": sorted({(r["preset"], r["instance_seed"]) for r in wins}),
         "win_extra_stops_served": sorted(-r["unassigned_delta"] for r in wins),
         "win_distance_delta_pct": sorted(r["distance_delta_pct"] for r in wins),
@@ -302,7 +308,7 @@ def main() -> None:
     save("e17_derived_statistics", payload)
     f = payload["facility_location"]
     for name, cell in {**f["default_budget"], **f["budget_arm"]}.items():
-        print(f"{name:34s} better/equal/worse {cell['better_than_referee']}/{cell['equal_to_referee']}/{cell['worse_than_referee']}"
+        print(f"{name:34s} better/equal/worse {cell['better_than_benchmark']}/{cell['equal_to_benchmark']}/{cell['worse_than_benchmark']}"
               f"  sign p={cell['sign_test_p']}  t p={cell['t_test_p']}  values {cell['distinct_refined_gaps_pct']}"
               f"  raw {cell['mean_raw_cost_vs_optimum_pct']:+.1f}%  {cell['mean_elapsed_s']:.2f}s")
     print("metro default:", f["budget_scenario_default_total"], "all:", f["budget_scenario_all_configurations_total"])

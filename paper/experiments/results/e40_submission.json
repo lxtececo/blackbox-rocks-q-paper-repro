@@ -1,0 +1,897 @@
+{
+ "experiment": "e40",
+ "jobs": [
+  {
+   "service": "braket",
+   "device": "quera-aquila",
+   "device_name": "Aquila",
+   "tag": "quera-aquila_20270101T040752Z",
+   "planned_utc": "2027-01-01T04:07:52Z",
+   "state": "DONE",
+   "published": {
+    "name": "Aquila",
+    "status": "ONLINE",
+    "usd_per_shot": 0.01,
+    "unit": "shot",
+    "min_shots": 1,
+    "max_shots": 1000,
+    "fidelity": {},
+    "timing_s": null,
+    "figures_updated": "2026-12-28T12:00:00+00:00",
+    "native_gates": null,
+    "read_utc": "2027-01-01T04:07:52Z"
+   },
+   "task_fee_usd": 0.3,
+   "limit_usd": 200.0,
+   "options": {},
+   "provenance": {
+    "commit": "ca3274cc",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+   },
+   "code_sha256": "2b9fe06e0d46eb572c64776a25122172725678d509065260f7079cff76fb40b3",
+   "kind": "site selection, two mappings",
+   "plan_sha256": "50482073f1413b3f2f9ddcdaa5abffe01e2127e1903fe13f14316728d59e01a6",
+   "rules_of_the_device": {
+    "atoms": 256,
+    "area": {
+     "width": 7.5e-05,
+     "height": 7.6e-05
+    },
+    "geometry": {
+     "spacingRadialMin": 4e-06,
+     "spacingVerticalMin": 4e-06,
+     "positionResolution": 1e-08,
+     "numberSitesMax": 256
+    },
+    "c6": 5.42e-24,
+    "drive": {
+     "rabiFrequencyRange": [
+      0.0,
+      15800000.0
+     ],
+     "rabiFrequencyResolution": 400.0,
+     "rabiFrequencySlewRateMax": 400000000000000.0,
+     "detuningRange": [
+      -125000000.0,
+      125000000.0
+     ],
+     "detuningResolution": 0.2,
+     "detuningSlewRateMax": 6000000000000000.0,
+     "phaseRange": [
+      -99.0,
+      99.0
+     ],
+     "phaseResolution": 5e-07,
+     "timeResolution": 1e-09,
+     "timeDeltaMin": 5e-08,
+     "timeMin": 0.0,
+     "timeMax": 2e-05
+    },
+    "shots": [
+     1,
+     1000
+    ],
+    "cost": {
+     "price": 0.01,
+     "unit": "shot"
+    }
+   },
+   "listed_errors": {
+    "site_not_loaded": 0.008,
+    "ground_read_as_excited": 0.05,
+    "excited_read_as_ground": 0.1
+   },
+   "figures_updated": "2026-12-28T12:00:00+00:00",
+   "figures_read_utc": "2027-01-01T04:07:52Z",
+   "calibration": {
+    "tasks": [
+     "fill_a",
+     "fill_b",
+     "pi_pulse"
+    ],
+    "loaded_in_fill_a": [
+     0,
+     1,
+     3,
+     6
+    ]
+   },
+   "tasks": [
+    {
+     "index": 0,
+     "label": "fill_a",
+     "shots": 100,
+     "cost_usd": 1.3,
+     "state": "COMPLETED",
+     "task_id": "7033174c-a147-474a-9ff2-239d2522fdde",
+     "created_utc": "2027-01-01T04:07:54Z"
+    },
+    {
+     "index": 1,
+     "label": "fill_b",
+     "shots": 100,
+     "cost_usd": 1.3,
+     "state": "COMPLETED",
+     "task_id": "2fa1d534-347b-402a-b73c-5d46313dbbe2",
+     "created_utc": "2027-01-01T04:07:55Z"
+    },
+    {
+     "index": 2,
+     "label": "pi_pulse",
+     "shots": 100,
+     "cost_usd": 1.3,
+     "state": "COMPLETED",
+     "task_id": "aa96cdb2-494c-41e3-9a51-8f2cff945a24",
+     "created_utc": "2027-01-01T04:07:55Z"
+    },
+    {
+     "index": 3,
+     "label": "i00_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "479b459e-20f8-45ae-94d0-25731edc6009",
+     "created_utc": "2027-01-01T05:06:29Z"
+    },
+    {
+     "index": 4,
+     "label": "i00_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "1de76172-d976-441a-8b08-9520be6b3914",
+     "created_utc": "2027-01-01T05:06:30Z"
+    },
+    {
+     "index": 5,
+     "label": "i00_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "5220928a-8900-4f20-aa23-63c1131f1635",
+     "created_utc": "2027-01-01T05:06:30Z"
+    },
+    {
+     "index": 6,
+     "label": "i01_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "1d83f112-f86a-495b-93d4-d1719c268754",
+     "created_utc": "2027-01-01T05:06:30Z"
+    },
+    {
+     "index": 7,
+     "label": "i01_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "e14bc60e-535c-42f8-9473-1df6d6f25351",
+     "created_utc": "2027-01-01T05:06:31Z"
+    },
+    {
+     "index": 8,
+     "label": "i01_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "e9eb7ead-c7d3-4f48-afa0-ec4aa8b0037c",
+     "created_utc": "2027-01-01T05:06:31Z"
+    },
+    {
+     "index": 9,
+     "label": "i02_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "35a93962-ec74-4c04-a31d-276990b8e24e",
+     "created_utc": "2027-01-01T05:06:31Z"
+    },
+    {
+     "index": 10,
+     "label": "i02_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "72db3a2e-a6a1-4685-9d18-0392eb0c72af",
+     "created_utc": "2027-01-01T05:06:32Z"
+    },
+    {
+     "index": 11,
+     "label": "i02_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "9891a663-3b72-4b6a-9f0f-234c76bf7b8d",
+     "created_utc": "2027-01-01T05:06:32Z"
+    },
+    {
+     "index": 12,
+     "label": "i03_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "5e7c0f12-4f0e-42e2-b2b7-a4cccc29d085",
+     "created_utc": "2027-01-01T05:06:33Z"
+    },
+    {
+     "index": 13,
+     "label": "i03_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "4dd6753f-f9be-49c8-a942-9b60b5709142",
+     "created_utc": "2027-01-01T05:06:33Z"
+    },
+    {
+     "index": 14,
+     "label": "i03_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "71e968c5-0565-47e8-b6ee-e5e7a4e19a55",
+     "created_utc": "2027-01-01T05:06:33Z"
+    },
+    {
+     "index": 15,
+     "label": "i04_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "7b91fa86-4e56-46bb-a3f0-3d61c53d342d",
+     "created_utc": "2027-01-01T05:06:34Z"
+    },
+    {
+     "index": 16,
+     "label": "i04_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "c7b2954a-0b8c-4fee-8f36-6cfa4ea1b870",
+     "created_utc": "2027-01-01T05:06:34Z"
+    },
+    {
+     "index": 17,
+     "label": "i04_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "3ccbea89-04a5-4be5-a863-9e759bcb4b89",
+     "created_utc": "2027-01-01T05:06:35Z"
+    },
+    {
+     "index": 18,
+     "label": "i05_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "FAILED",
+     "task_id": "f0c04c17-6ef0-428f-8ef8-e6af79dcba34",
+     "created_utc": "2027-01-01T05:06:35Z"
+    },
+    {
+     "index": 19,
+     "label": "i05_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "0aa8c5d4-0458-444a-a93a-a897e8b4b171",
+     "created_utc": "2027-01-01T05:06:36Z"
+    },
+    {
+     "index": 20,
+     "label": "i05_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "3b4213d0-a10b-4e58-ba7a-06a9e6f486db",
+     "created_utc": "2027-01-01T05:06:36Z"
+    },
+    {
+     "index": 21,
+     "label": "i06_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "105307bb-6453-4908-9ab8-49889bacc9d2",
+     "created_utc": "2027-01-01T05:06:36Z"
+    },
+    {
+     "index": 22,
+     "label": "i06_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "30660c02-d540-41f2-aafb-7dd7aa8c738b",
+     "created_utc": "2027-01-01T05:06:37Z"
+    },
+    {
+     "index": 23,
+     "label": "i06_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "cd504949-76c7-42a6-9c3e-04c5525b0f16",
+     "created_utc": "2027-01-01T05:06:37Z"
+    },
+    {
+     "index": 24,
+     "label": "i07_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "e3dbb9aa-8163-470a-8ab2-ee5b7a26f9bb",
+     "created_utc": "2027-01-01T05:06:38Z"
+    },
+    {
+     "index": 25,
+     "label": "i07_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "dbaab4e9-863b-4c52-80ae-3f937ad00b28",
+     "created_utc": "2027-01-01T05:06:38Z"
+    },
+    {
+     "index": 26,
+     "label": "i07_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "dd8854e0-6f4a-463f-8c7e-9e12e3d8d23f",
+     "created_utc": "2027-01-01T05:06:39Z"
+    },
+    {
+     "index": 27,
+     "label": "i08_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "20e27e0c-06f2-4572-930b-cfa57f14b6ae",
+     "created_utc": "2027-01-01T05:06:39Z"
+    },
+    {
+     "index": 28,
+     "label": "i08_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "03f07b96-2b6a-4d2d-93f6-b24560b711d0",
+     "created_utc": "2027-01-01T05:06:40Z"
+    },
+    {
+     "index": 29,
+     "label": "i08_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "00b962d9-80e3-48fa-87a9-750ac495d2f5",
+     "created_utc": "2027-01-01T05:06:40Z"
+    },
+    {
+     "index": 30,
+     "label": "i09_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "80502c8c-515d-4844-ada5-471bf1c179b7",
+     "created_utc": "2027-01-01T05:06:40Z"
+    },
+    {
+     "index": 31,
+     "label": "i09_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "16d62941-7716-44c2-95a8-1ea140635254",
+     "created_utc": "2027-01-01T05:06:41Z"
+    },
+    {
+     "index": 32,
+     "label": "i09_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "f4957d69-1205-45a1-9964-b82f40830489",
+     "created_utc": "2027-01-01T05:06:41Z"
+    },
+    {
+     "index": 33,
+     "label": "i10_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "e087d7ff-dbdd-40e1-b171-26119415af96",
+     "created_utc": "2027-01-01T05:06:41Z"
+    },
+    {
+     "index": 34,
+     "label": "i10_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "94fab444-ea78-48ba-91b1-cd6821eeb585",
+     "created_utc": "2027-01-01T05:06:42Z"
+    },
+    {
+     "index": 35,
+     "label": "i10_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "2da8157d-f222-4da7-bbf5-d7d3a700d5e4",
+     "created_utc": "2027-01-01T05:06:42Z"
+    },
+    {
+     "index": 36,
+     "label": "i11_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "688fc289-4763-42f7-8ceb-7438db1a7327",
+     "created_utc": "2027-01-01T05:06:43Z"
+    },
+    {
+     "index": 37,
+     "label": "i11_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "571838ec-8af9-41d8-a63e-5f635d0fc3bd",
+     "created_utc": "2027-01-01T05:06:43Z"
+    },
+    {
+     "index": 38,
+     "label": "i11_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "a6b39cb9-aa13-4a77-901e-3c9c249e7b0c",
+     "created_utc": "2027-01-01T05:06:43Z"
+    },
+    {
+     "index": 39,
+     "label": "i12_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "16ab3e9a-4139-45c3-a1e6-f6f1d40ad2e9",
+     "created_utc": "2027-01-01T05:06:44Z"
+    },
+    {
+     "index": 40,
+     "label": "i12_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "0b99f6e7-1f4d-433a-bb06-f4dd4543a734",
+     "created_utc": "2027-01-01T05:06:44Z"
+    },
+    {
+     "index": 41,
+     "label": "i12_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "7d926c20-d897-4bae-a36c-f3dfa4d50618",
+     "created_utc": "2027-01-01T05:06:44Z"
+    },
+    {
+     "index": 42,
+     "label": "i13_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "6a208de0-a7ae-413c-97f3-bec6067ca2db",
+     "created_utc": "2027-01-01T05:06:45Z"
+    },
+    {
+     "index": 43,
+     "label": "i13_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "8c852e4f-cc04-4c43-bb11-7bcdede348bb",
+     "created_utc": "2027-01-01T05:06:45Z"
+    },
+    {
+     "index": 44,
+     "label": "i13_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "b4f4b424-e9ec-491d-b290-9cf70569be49",
+     "created_utc": "2027-01-01T05:06:46Z"
+    },
+    {
+     "index": 45,
+     "label": "i14_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "7c2e2692-b5c1-4fed-8bef-0c867c56e459",
+     "created_utc": "2027-01-01T05:06:46Z"
+    },
+    {
+     "index": 46,
+     "label": "i14_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "fb05e8be-1619-4806-921b-1e69cdc92a0e",
+     "created_utc": "2027-01-01T05:06:46Z"
+    },
+    {
+     "index": 47,
+     "label": "i14_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "aaf812f8-0b07-48cf-a999-f10913c6c9f7",
+     "created_utc": "2027-01-01T05:06:47Z"
+    },
+    {
+     "index": 48,
+     "label": "i15_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "42947ed2-3b97-4dbf-934a-31b984ec1656",
+     "created_utc": "2027-01-01T05:06:47Z"
+    },
+    {
+     "index": 49,
+     "label": "i15_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "4b631b10-239b-44d9-92d7-a57cee2254ce",
+     "created_utc": "2027-01-01T05:06:47Z"
+    },
+    {
+     "index": 50,
+     "label": "i15_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "2992ef5d-8334-41cd-ab5d-7aaa0f731e4e",
+     "created_utc": "2027-01-01T05:06:48Z"
+    },
+    {
+     "index": 51,
+     "label": "i16_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "32be99a8-07dc-4254-b026-2b27c5a4ba96",
+     "created_utc": "2027-01-01T05:06:48Z"
+    },
+    {
+     "index": 52,
+     "label": "i16_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "9ba48d4b-0395-49f9-93e7-a795746c76f7",
+     "created_utc": "2027-01-01T05:06:49Z"
+    },
+    {
+     "index": 53,
+     "label": "i16_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "71b24e10-75fe-452c-b4f0-2edbfaff2f50",
+     "created_utc": "2027-01-01T05:06:49Z"
+    },
+    {
+     "index": 54,
+     "label": "i17_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "70630e78-8e53-4a94-a768-00b929e02092",
+     "created_utc": "2027-01-01T05:06:49Z"
+    },
+    {
+     "index": 55,
+     "label": "i17_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "e587d4e7-6cae-4ae1-84b7-ceaacfa4f165",
+     "created_utc": "2027-01-01T05:06:50Z"
+    },
+    {
+     "index": 56,
+     "label": "i17_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "20fff9a1-2974-4a72-afce-3603b35e55d3",
+     "created_utc": "2027-01-01T05:06:50Z"
+    },
+    {
+     "index": 57,
+     "label": "i18_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "aebf2db5-df51-47d3-916b-75e98d871423",
+     "created_utc": "2027-01-01T05:06:51Z"
+    },
+    {
+     "index": 58,
+     "label": "i18_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "bc790585-3586-4ebf-ab3f-97f4036593ff",
+     "created_utc": "2027-01-01T05:06:51Z"
+    },
+    {
+     "index": 59,
+     "label": "i18_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "b3826ad9-68c2-43a9-93d0-95eab2424903",
+     "created_utc": "2027-01-01T05:06:51Z"
+    },
+    {
+     "index": 60,
+     "label": "i19_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "088960d6-b394-425a-9658-f18a17c629a8",
+     "created_utc": "2027-01-01T05:06:52Z"
+    },
+    {
+     "index": 61,
+     "label": "i19_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "40039101-9ea8-403b-9b23-a64b96a3a462",
+     "created_utc": "2027-01-01T05:06:52Z"
+    },
+    {
+     "index": 62,
+     "label": "i19_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "98219764-e623-495c-bb48-75d03ebe51db",
+     "created_utc": "2027-01-01T05:06:52Z"
+    },
+    {
+     "index": 63,
+     "label": "i20_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "60c6c40a-65c0-4a41-b621-4f0a79c2da95",
+     "created_utc": "2027-01-01T05:06:53Z"
+    },
+    {
+     "index": 64,
+     "label": "i20_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "cad79feb-ee1c-46e5-9ad6-4e27859e10f4",
+     "created_utc": "2027-01-01T05:06:53Z"
+    },
+    {
+     "index": 65,
+     "label": "i20_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "18542505-d84a-4c2f-b36e-d31425ec1ab1",
+     "created_utc": "2027-01-01T05:06:53Z"
+    },
+    {
+     "index": 66,
+     "label": "i21_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "1c4c0ab2-fd80-4d41-b1df-997bcc0e8e60",
+     "created_utc": "2027-01-01T05:06:54Z"
+    },
+    {
+     "index": 67,
+     "label": "i21_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "36fd4eec-42c0-4346-bd77-abac70a035ab",
+     "created_utc": "2027-01-01T05:06:54Z"
+    },
+    {
+     "index": 68,
+     "label": "i21_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "803cdd8d-7ed0-45d3-979f-ee5e3deb5922",
+     "created_utc": "2027-01-01T05:06:55Z"
+    },
+    {
+     "index": 69,
+     "label": "i22_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "ff7ecb0d-0b68-4123-90ce-4d9793668139",
+     "created_utc": "2027-01-01T05:06:55Z"
+    },
+    {
+     "index": 70,
+     "label": "i22_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "f6fcefce-efbd-4559-8f9b-5f5e20c0b935",
+     "created_utc": "2027-01-01T05:06:55Z"
+    },
+    {
+     "index": 71,
+     "label": "i22_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "568acb9e-1a54-49c7-b35b-b7947e126cf7",
+     "created_utc": "2027-01-01T05:06:56Z"
+    },
+    {
+     "index": 72,
+     "label": "i23_e11ratio",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "fae9a87f-dd28-4094-a9d3-8c1e7c5cf3e0",
+     "created_utc": "2027-01-01T05:06:56Z"
+    },
+    {
+     "index": 73,
+     "label": "i23_static",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "88acabda-ab5a-4b04-aa34-c229870db4d8",
+     "created_utc": "2027-01-01T05:06:57Z"
+    },
+    {
+     "index": 74,
+     "label": "i23_tuned",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "2fac4d1e-06d1-40b9-82a0-790f984df979",
+     "created_utc": "2027-01-01T05:06:57Z"
+    },
+    {
+     "index": 75,
+     "label": "i00_static_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "6fdf5290-0083-428e-9f60-1791d6758c2f",
+     "created_utc": "2027-01-01T05:06:58Z"
+    },
+    {
+     "index": 76,
+     "label": "i00_tuned_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "4d78cc0e-489b-4ca1-874a-5b66ff04733a",
+     "created_utc": "2027-01-01T05:06:58Z"
+    },
+    {
+     "index": 77,
+     "label": "i00_e11ratio_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "1ae346e4-4198-4082-8774-b688a3928181",
+     "created_utc": "2027-01-01T05:06:58Z"
+    },
+    {
+     "index": 78,
+     "label": "i01_tuned_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "a56014de-b6b4-45db-bb78-f71bd723290a",
+     "created_utc": "2027-01-01T05:06:59Z"
+    },
+    {
+     "index": 79,
+     "label": "i01_e11ratio_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "cc7087d4-9300-49e7-91a5-5b69b18d05d9",
+     "created_utc": "2027-01-01T05:06:59Z"
+    },
+    {
+     "index": 80,
+     "label": "i01_static_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "ea8bcb4e-c532-43e4-8de2-85904fefffe3",
+     "created_utc": "2027-01-01T05:07:00Z"
+    },
+    {
+     "index": 81,
+     "label": "i02_e11ratio_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "e1e06364-fa86-486c-a9cf-b2b6c97bac4c",
+     "created_utc": "2027-01-01T05:07:00Z"
+    },
+    {
+     "index": 82,
+     "label": "i02_static_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "b91e243a-cc1e-43b4-a4c1-f54041c02d83",
+     "created_utc": "2027-01-01T05:07:00Z"
+    },
+    {
+     "index": 83,
+     "label": "i02_tuned_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "0dc53080-866f-45b3-b8e1-36d14b0590f8",
+     "created_utc": "2027-01-01T05:07:01Z"
+    },
+    {
+     "index": 84,
+     "label": "i03_static_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "590412dc-963b-42f9-a809-601bbc6a1d32",
+     "created_utc": "2027-01-01T05:07:01Z"
+    },
+    {
+     "index": 85,
+     "label": "i03_tuned_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "35f176b9-801e-453c-8bbb-9edfd4b91202",
+     "created_utc": "2027-01-01T05:07:01Z"
+    },
+    {
+     "index": 86,
+     "label": "i03_e11ratio_repeat",
+     "shots": 200,
+     "cost_usd": 2.3,
+     "state": "COMPLETED",
+     "task_id": "ac4638a4-11b5-4ee1-9304-68e6b32f8846",
+     "created_utc": "2027-01-01T05:07:02Z"
+    }
+   ],
+   "provider_limit_when_planned": {
+    "limit_usd": 200.0,
+    "spent_usd": 0.0,
+    "queued_usd": 0.0,
+    "from_utc": "2026-12-28T11:58:37Z",
+    "to_utc": "2125-12-30T00:00:00Z",
+    "read_utc": "2027-01-01T04:07:52Z"
+   },
+   "archive": "e40_quera-aquila_20270101T040752Z_tasks.json.gz"
+  }
+ ]
+}

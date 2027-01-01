@@ -1,12 +1,12 @@
-"""E2 — Capacitated facility location: referee strength and sampler variance.
+"""E2 - Capacitated facility location: benchmark strength and sampler variance.
 
-Adds an exact MILP optimum (HiGHS via scipy) as a stronger referee than the
+Adds an exact MILP optimum (HiGHS via scipy) as a stronger benchmark than the
 platform's greedy + local-search baseline, and runs both simulated-annealing
 samplers over independent seeds, recording raw (pre-refinement) and refined
 costs.
 
-The refined annealing result is tested against the heuristic referee, which
-shares its local search (one-sample t-test on the per-seed gaps; the referee is
+The refined annealing result is tested against the heuristic benchmark, which
+shares its local search (one-sample t-test on the per-seed gaps; the benchmark is
 deterministic). A budget arm repeats the 255-variable instance with 4x and 16x
 the default sweeps (NumPy annealer) and 10x the default reads (D-Wave
 annealer), to show whether the refined result depends on annealing effort.
@@ -94,16 +94,16 @@ def _sampler_cell(args):
             "elapsed_ms": diag.get("elapsed_ms") or 0, "raw_feasible": bool(diag.get("raw_feasible"))}
 
 
-def _summarise(cells, referee_gap):
+def _summarise(cells, benchmark_gap):
     raw = [c["raw"] for c in cells]
     fin = [c["refined"] for c in cells]
-    diff = np.asarray(fin) - referee_gap
+    diff = np.asarray(fin) - benchmark_gap
     # a constant difference has no variance; the t-test is undefined there
     p_value = None if np.ptp(diff) < 1e-9 else float(ttest_1samp(diff, 0.0).pvalue)
     return {
         "raw_gap_pct": mean_ci(raw), "refined_gap_pct": mean_ci(fin),
         "raw_gap_pct_runs": raw, "refined_gap_pct_runs": fin,
-        "refined_minus_referee_pct": mean_ci(diff), "refined_vs_referee_p": p_value,
+        "refined_minus_benchmark_pct": mean_ci(diff), "refined_vs_benchmark_p": p_value,
         "refined_optimal_runs": int(sum(1 for g in fin if g < 1e-6)),
         "raw_feasible_runs": int(sum(c["raw_feasible"] for c in cells)), "best_raw_gap_pct": float(min(raw)),
         "worst_refined_gap_pct": float(max(fin)), "elapsed_ms": mean_ci([c["elapsed_ms"] for c in cells]),
@@ -123,12 +123,12 @@ def main() -> None:
         ref, _ = solve_classical(p)
         ref_cost = float(ref.total_cost)
         row = {"scenario": sid, "sites": len(p.sites), "demand": len(p.demand_points),
-               "qubo_vars": int(q.n_vars), "exact": exact, "referee_cost": ref_cost,
+               "qubo_vars": int(q.n_vars), "exact": exact, "benchmark_cost": ref_cost,
                "qubo_target": {**target, "gap_to_exact_pct": 100 * (target["objective"] - exact["objective"]) / exact["objective"]},
-               "referee_overflow": float(ref.metrics.get("capacity_overflow", 0.0) or 0.0),
-               "referee_gap_to_exact_pct": 100 * (ref_cost - exact["objective"]) / exact["objective"],
+               "benchmark_overflow": float(ref.metrics.get("capacity_overflow", 0.0) or 0.0),
+               "benchmark_gap_to_exact_pct": 100 * (ref_cost - exact["objective"]) / exact["objective"],
                "samplers": {}}
-        print(f"{sid}: exact {exact['objective']:.0f} ({exact['wall_s']}s) referee {ref_cost:.0f}; "
+        print(f"{sid}: exact {exact['objective']:.0f} ({exact['wall_s']}s) benchmark {ref_cost:.0f}; "
               f"QUBO target {target['objective']:.0f} respects capacity: {target['respects_capacity']}", flush=True)
         out.append(row)
         for backend in ("dwave", "numpy"):
@@ -153,14 +153,14 @@ def main() -> None:
             target = row["samplers"] if label == "default" else budget
             target.setdefault(backend if label == "default" else f"{backend}|{label}", []).append(cell)
         for backend, group in list(row["samplers"].items()):
-            row["samplers"][backend] = _summarise(group, row["referee_gap_to_exact_pct"])
+            row["samplers"][backend] = _summarise(group, row["benchmark_gap_to_exact_pct"])
             s = row["samplers"][backend]
             print(f"  {row['scenario']} {backend}: raw {s['raw_gap_pct']['mean']:.1f}% refined "
-                  f"{s['refined_gap_pct']['mean']:.2f}±{s['refined_gap_pct']['ci95']:.2f}% vs referee "
-                  f"{row['referee_gap_to_exact_pct']:.2f}% (p={s['refined_vs_referee_p']}) "
+                  f"{s['refined_gap_pct']['mean']:.2f}±{s['refined_gap_pct']['ci95']:.2f}% vs benchmark "
+                  f"{row['benchmark_gap_to_exact_pct']:.2f}% (p={s['refined_vs_benchmark_p']}) "
                   f"raw feasible {s['raw_feasible_runs']}/{len(group)}")
-    referee_gap = next(r["referee_gap_to_exact_pct"] for r in out if r["scenario"] == BUDGET_SCENARIO)
-    budget = {k: _summarise(v, referee_gap) for k, v in budget.items()}
+    benchmark_gap = next(r["benchmark_gap_to_exact_pct"] for r in out if r["scenario"] == BUDGET_SCENARIO)
+    budget = {k: _summarise(v, benchmark_gap) for k, v in budget.items()}
     for k, s in budget.items():
         print(f"  budget {k}: raw {s['raw_gap_pct']['mean']:.1f}% refined {s['refined_gap_pct']['mean']:.2f}"
               f"±{s['refined_gap_pct']['ci95']:.2f}% raw feasible {s['raw_feasible_runs']}/{len(SEEDS)}")

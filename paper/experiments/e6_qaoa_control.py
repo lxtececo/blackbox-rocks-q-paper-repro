@@ -1,4 +1,4 @@
-"""E6 — QAOA on the 18-variable facility-location QUBO, with a random control.
+"""E6 - QAOA on the 18-variable facility-location QUBO, with a random control.
 
 The platform's QAOA sampler returns the lowest-energy bitstring among its final
 shots. Best-of-N selection alone can find good states, so every QAOA run is

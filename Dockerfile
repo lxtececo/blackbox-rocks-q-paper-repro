@@ -8,6 +8,8 @@ WORKDIR /repro
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# e41 looks four folders up when it starts, so the package does not sit right below the root.
+WORKDIR /home/repro/benchmark-first
 COPY --chown=repro:repro . .
 USER repro
 ENTRYPOINT ["./run.sh"]

@@ -6,8 +6,10 @@ character, so a number retyped wrongly, or a result file that changed after
 the paper was written, is caught.
 
 Sources: results/e20_portfolio_corrected.json, results/e21_qaoa_fresh.json,
-results/e22_hardware_portfolio_qaoa.json, results/e24_displayed_allocation.json
-and results/e25_qaoa_initial_angles.json.
+results/e22_hardware_portfolio_qaoa.json, results/e24_displayed_allocation.json,
+results/e25_qaoa_initial_angles.json, for hardware round 9
+results/e33_summary.json with the job results it is built from, and for
+hardware round 10 results/e34_summary.json.
 Offline; runs nothing.
 """
 
@@ -55,7 +57,7 @@ def primary_rows(e20: dict, e21: dict) -> list:
         cells = [S[f"{arm}|{n}"] for n in SIZES]
         if all(c["method"]["optimal_runs"] == c["method"]["runs"] == c["null"]["optimal_runs"] for c in cells):
             total = sum(c["method"]["runs"] for c in cells)
-            rows.append(f"{label} & 8--16 & {total}/{total} & {total}/{total} & 0 & 0 & tie \\\\")
+            rows.append(f"{label} & 8-16 & {total}/{total} & {total}/{total} & 0 & 0 & tie \\\\")
             continue
         for index, (n, c) in enumerate(zip(SIZES, cells)):
             m, u = c["method"], c["null"]
@@ -103,12 +105,78 @@ def hardware_rows(e22: dict) -> list:
         sim = c["simulator_e21"]
         gates = k["two_qubit_gates_range"]
         rows.append(
-            f"{n} & {gates[0] if gates[0] == gates[1] else f'{gates[0]}--{gates[1]}'} & {k['p_no_two_qubit_error']['mean']:.2f}"
+            f"{n} & {gates[0] if gates[0] == gates[1] else f'{gates[0]}-{gates[1]}'} & {k['p_no_two_qubit_error']['mean']:.2f}"
             f" & {100 * b['qaoa']['optimal_share']:.1f} & {100 * b['null']['optimal_share']:.1f} & {100 * b['uniform_exact_optimal_share']:.1f}"
             f" & {100 * sim['qaoa_optimal_runs'] / sim['runs']:.0f}"
             f" & {pm(b['qaoa']['gap'], 3)} & {pm(b['null']['gap'], 3)} & {pval(b['qaoa_vs_null'])}"
             f" & {r['qaoa']['mean']:.2f} & {r['ideal']['mean']:.2f} & {p['retained_fraction']['estimate']:.3f}"
             f" [{p['retained_fraction']['ci95'][0]:.3f}, {p['retained_fraction']['ci95'][1]:.3f}] \\\\")
+    return rows
+
+
+def depth_rows(e33: dict, jobs: dict) -> list:
+    """E33: one row per size and number of layers. jobs: the job results by number of assets."""
+    rows = []
+    for row in e33["table"]:
+        n, layers = row["n"], row["depth"]
+        gates, b, r, p = row["two_qubit_gates"], row["batch_gap"], row["ratio"], row["p_optimum"]
+        ok = jobs[n]["cells"][str(layers)]["circuits"]["p_no_two_qubit_error"]["mean"]
+        kept = r["retained"]
+        cz = "-".join(f"{g:,}".replace(",", "\\,") for g in sorted(set(gates)))
+        rows.append(
+            f"{n if layers == 1 else ''} & {layers} & {cz} & {ok:.2f}"
+            f" & {100 * b['optimal_share']['qaoa']:.1f} & {100 * b['optimal_share']['null']:.1f}"
+            f" & {pm(b['qaoa'], 3)} & {pm(b['null'], 3)} & {pval(row['h1'])}"
+            f" & {r['qaoa']['mean']:.2f} & {r['exact']['mean']:.2f} & {kept['estimate']:.2f} [{kept['ci95'][0]:.2f}, {kept['ci95'][1]:.2f}]"
+            f" & {p['retained']['estimate']:.2f} \\\\")
+    return rows
+
+
+def layer_rows(e33: dict) -> list:
+    """E33: the returned selection with one layer against that with two, per size."""
+    by = {(row["n"], row["depth"]): row["batch_gap"] for row in e33["table"]}
+    rows = []
+    for test in e33["h3_one_layer_minus_two"]:
+        one, two, d = by[(test["n"], 1)], by[(test["n"], 2)], test["difference"]
+        rows.append(
+            f"{test['n']} & {one['qaoa']['mean']:.3f} & {two['qaoa']['mean']:.3f} & ${d['mean']:+.4f} \\pm {d['ci95']:.4f}$"
+            f" & {test['negative']}/{test['positive']}/{test['ties']} & {pval(test)}"
+            f" & {one['trained_state_exact']:.3f} & {two['trained_state_exact']:.3f} \\\\")
+    return rows
+
+
+def replication_rows(e34: dict) -> list:
+    """E34: one row per cell of round 9, the values of this round next to those of round 9.
+
+    The p-value of H1 is the same in every cell and is stated once, in the caption.
+    """
+    rows = []
+    for row in e34["table"]:
+        n, layers = row["n"], row["depth"]
+        b, r, p, r9 = row["batch_gap"], row["ratio"], row["p_optimum"], row["round_9"]
+        kept = r["retained"]
+        rows.append(
+            f"{n if layers == 1 else ''} & {layers} & {row['p_no_two_qubit_error']:.2f} & {r9['p_no_two_qubit_error']:.2f}"
+            f" & {100 * b['optimal_share']['qaoa']:.1f} & {100 * b['optimal_share']['null']:.1f}"
+            f" & {pm(b['qaoa'], 3)} & {pm(b['null'], 3)}"
+            f" & {r['qaoa']['mean']:.2f} & {kept['estimate']:.2f} [{kept['ci95'][0]:.2f}, {kept['ci95'][1]:.2f}] & {r9['ratio_retained']:.2f}"
+            f" & {p['retained']['estimate']:.2f} & {r9['p_optimum_retained']:.2f} \\\\")
+    (p_h1,) = {pval(row["h1"]) for row in e34["table"]}
+    rows.append(f"(H1): $p = {p_h1}$ in all {len(e34['table'])} cells")
+    return rows
+
+
+def layer_replication_rows(e34: dict) -> list:
+    """E34: one layer against two per size, with the test of round 9 next to it."""
+    by = {(row["n"], row["depth"]): row["batch_gap"] for row in e34["table"]}
+    rows = []
+    for test in e34["h3_one_layer_minus_two"]:
+        one, two, d, r9 = by[(test["n"], 1)], by[(test["n"], 2)], test["difference"], test["round_9"]
+        rows.append(
+            f"{test['n']} & {one['qaoa']['mean']:.3f} & {two['qaoa']['mean']:.3f} & ${d['mean']:+.4f} \\pm {d['ci95']:.4f}$"
+            f" & {test['negative']}/{test['positive']}/{test['ties']} & {pval(test)}"
+            f" & ${r9['difference']['mean']:+.4f}$ & {pval(r9)}"
+            f" & {'yes' if test['same_decision_as_round_9'] else 'no'} \\\\")
     return rows
 
 
@@ -161,6 +229,17 @@ def main() -> None:
         tables["displayed allocation"] = displayed_rows(e24)
     if e25 is not None:
         tables["initial angles"] = initial_angle_rows(e25)
+    e33 = load("e33_summary")
+    if e33 is not None:
+        jobs = {}
+        for path in sorted(RESULTS.glob("e33_hardware_portfolio_depth_ibm_*.json")):
+            jobs.setdefault(json.loads(path.read_text())["n"], json.loads(path.read_text()))
+        tables["hardware, sizes and layers"] = depth_rows(e33, jobs)
+        tables["hardware, one layer against two"] = layer_rows(e33)
+    e34 = load("e34_summary")
+    if e34 is not None:
+        tables["hardware, round 9 repeated"] = replication_rows(e34)
+        tables["hardware, one layer against two, repeated"] = layer_replication_rows(e34)
     if "--check" in sys.argv:
         text = MAIN_TEX.read_text()
         missing = [(name, row) for name, rows in tables.items() for row in rows if row not in text]

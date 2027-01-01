@@ -2,9 +2,9 @@
 
 This is the fleet analogue of the portfolio executor layer. It owns:
 
-* ``FLEET_METHODS`` — the method x paradigm x platform catalogue the UI
+* ``FLEET_METHODS`` - the method x paradigm x platform catalogue the UI
   and the API both read, so there is one source of truth.
-* :func:`solve_fleet_problem` — runs a method, optionally runs the
+* :func:`solve_fleet_problem` - runs a method, optionally runs the
   classical baseline alongside it for a like-for-like comparison, and
   emits ``execution_steps`` in the exact shape Job History already
   renders for portfolio runs.
@@ -17,6 +17,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from core import run_checks
 from core.diagnostics.vendor_links import vendor_link_artifacts_from_runs
 from core.optimizers.quantum.shared.circuit_runner import runs_on_vendor_cloud
 from core.optimizers.fleet.classical_solver import solve_classical
@@ -24,12 +25,20 @@ from core.optimizers.fleet.evaluate import build_oracle, finalise_solution
 from core.optimizers.fleet.geo import DistanceOracle
 from core.optimizers.fleet.models import FleetProblem, FleetSolution, Route
 from core.optimizers.fleet.quantum_solver import solve_quantum
+from core.optimizers.fleet.specialist_solver import (
+    DEFAULT_ITERATIONS,
+    DEFAULT_TIME_BUDGET_S,
+    MAX_ITERATIONS,
+    MAX_TIME_BUDGET_S,
+    solve_specialist,
+)
+from core.hardware_platforms import GATE_PLATFORMS
 
 logger = logging.getLogger(__name__)
 
 #: Diagnostics keys rendered as artifacts or charts rather than raw detail rows.
 _NON_DETAIL_DIAGNOSTICS = frozenset(
-    {"energy_trace", "objective_trace", "batches", "vendor_runs"}
+    {"energy_trace", "objective_trace", "batches", "vendor_runs", "stages"}
 )
 
 #: Entitlement keys the fleet endpoints enforce.
@@ -42,6 +51,22 @@ QUANTUM_ENTITLEMENT = "fleet.quantum"
 #: line up with the finance vertical's vocabulary so the UI can reuse its
 #: provider chips. ``entitlement`` is the key the endpoint enforces.
 FLEET_METHODS: Dict[str, Dict[str, Any]] = {
+    "pyvrp": {
+        "label": "PyVRP (specialist solver)",
+        "paradigm": "classical",
+        "family": "classical",
+        "backend": "pyvrp",
+        "platforms": ["cpu"],
+        "execution_modes": ["classical"],
+        "baseline": True,
+        "description": (
+            "PyVRP, an open-source solver made for routing with time windows. "
+            "The benchmark: every other method is compared with its plan. In "
+            "our measurements it found the proven optimum of all 40 small "
+            "networks."
+        ),
+        "entitlement": VERTICAL_ENTITLEMENT,
+    },
     "classical": {
         "label": "Savings + Local Search",
         "paradigm": "classical",
@@ -49,10 +74,12 @@ FLEET_METHODS: Dict[str, Dict[str, Any]] = {
         "backend": None,
         "platforms": ["cpu"],
         "execution_modes": ["classical"],
-        "baseline": True,
+        "baseline": False,
         "description": (
             "Clarke-Wright savings construction refined by 2-opt, Or-opt and "
-            "inter-route relocation. The comparison baseline."
+            "inter-route relocation, our own heuristic. The fastest method. In "
+            "our measurements its plans cost 24% more than the best known ones "
+            "with 90 stops and 6% more with 120."
         ),
         "entitlement": VERTICAL_ENTITLEMENT,
     },
@@ -89,20 +116,22 @@ FLEET_METHODS: Dict[str, Dict[str, Any]] = {
         "paradigm": "ibm-quantum",
         "family": "gate",
         "backend": "gate",
-        "platforms": ["ibm", "ionq"],
+        "platforms": list(GATE_PLATFORMS),
         "execution_modes": ["simulator", "real"],
         "baseline": False,
         "description": (
             "The same assignment QUBO mapped to an Ising Hamiltonian and "
-            "sampled with QAOA. Parameters train on a simulator; in real "
-            "mode the final circuit is measured on an IBM or IonQ device. "
-            "Small instances only."
+            "sampled with QAOA. Parameters train on a simulator; on real "
+            "hardware the final circuits of all batches are measured on the "
+            "chosen device in one job. The width of a batch follows the device."
         ),
         "entitlement": QUANTUM_ENTITLEMENT,
     },
 }
 
-DEFAULT_METHOD = "classical"
+#: Every other method is compared with the plan of this one, which is also the default.
+BENCHMARK_METHOD = "pyvrp"
+DEFAULT_METHOD = BENCHMARK_METHOD
 
 #: Entitlement key required for any real-hardware fleet submit.
 HARDWARE_ENTITLEMENT = "solver.quantum_hardware"
@@ -137,6 +166,18 @@ def resolve_method(method: Optional[str]) -> Tuple[str, Dict[str, Any]]:
     return key, FLEET_METHODS[key]
 
 
+def where_it_runs(spec: Dict[str, Any], platform: str, execution_mode: str) -> str:
+    """The platform a run is recorded under.
+
+    Gate methods only dispatch on the vendor in ``real`` mode - or on a
+    vendor-hosted simulator the tenant can submit to with their own key.
+    Anything else executes locally whichever vendor was asked for, so a local
+    Qiskit result is never attributed to IBM or IonQ.
+    """
+    local = spec.get("backend") == "gate" and not runs_on_vendor_cloud(platform, execution_mode)
+    return "cpu" if local else platform
+
+
 def build_solver(
     method: str,
     *,
@@ -146,11 +187,23 @@ def build_solver(
 ) -> Callable[..., Tuple[List[Route], List[str], Dict[str, Any]]]:
     """Return a uniform ``solver(problem, oracle=..., ...)`` callable.
 
-    The disruption replanner reuses this so a replan runs on exactly the
-    same solver the original plan used.
+    The disruption replanner reuses this, so the stops that lost their truck
+    are planned by the method of the original plan.
     """
     key, spec = resolve_method(method)
     cfg = dict(config or {})
+
+    if spec["backend"] == "pyvrp":
+        def _specialist(problem, **kwargs):
+            return solve_specialist(
+                problem,
+                iterations=min(int(cfg.get("iterations", DEFAULT_ITERATIONS)), MAX_ITERATIONS),
+                time_budget_s=min(float(cfg.get("time_budget_s", DEFAULT_TIME_BUDGET_S)), MAX_TIME_BUDGET_S),
+                seed=int(cfg.get("seed", 42)),
+                **kwargs,
+            )
+
+        return _specialist
 
     if spec["backend"] is None:
         def _classical(problem, **kwargs):
@@ -172,6 +225,7 @@ def build_solver(
             "reps": cfg.get("reps"),
             "sweeps": cfg.get("sweeps"),
             "restarts": cfg.get("restarts"),
+            "max_cost_usd": cfg.get("max_cost_usd"),
         }.items()
         if v is not None
     }
@@ -187,8 +241,7 @@ def build_solver(
             clusters_per_vehicle=int(cfg.get("clusters_per_vehicle", 3)),
             classical_polish=bool(cfg.get("classical_polish", True)),
             sampler_options=sampler_options,
-            seed=int(cfg.get("seed", 42)),
-            **kwargs,
+            **{"seed": int(cfg.get("seed", 42)), **kwargs},
         )
 
     _quantum.__name__ = f"fleet_{key.replace('-', '_')}"
@@ -243,7 +296,7 @@ def _artifact(
 
 
 def _convergence_artifact(diagnostics: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Line chart of solver progress — energy for QUBO, cost for classical."""
+    """Line chart of solver progress - energy for QUBO, cost for classical."""
     energies = diagnostics.get("energy_trace") or []
     if energies:
         return _artifact(
@@ -356,7 +409,7 @@ def _comparison_artifact(
     return _artifact(
         "baseline_comparison",
         "comparison",
-        "This run vs the classical baseline",
+        "This run and the benchmark",
         {
             "type": "bar",
             "data": {
@@ -373,7 +426,7 @@ def _comparison_artifact(
                         "backgroundColor": "rgba(124, 58, 237, 0.7)",
                     },
                     {
-                        "label": f"{baseline.method} (baseline)",
+                        "label": f"{baseline.method} (benchmark)",
                         "data": [
                             baseline.metrics.get("total_distance_km", 0.0),
                             baseline.metrics.get("total_cost", 0.0),
@@ -465,8 +518,11 @@ def _disposition_artifact(replan: Dict[str, Any]) -> Dict[str, Any]:
 def _route_map_artifact_from_dicts(
     problem: Dict[str, Any], solution: Dict[str, Any]
 ) -> Dict[str, Any]:
-    """``_route_map_artifact`` for the replan path, which only has dicts."""
-    routes = solution.get("routes") or []
+    """``_route_map_artifact`` for the replan path, which only has dicts.
+
+    It draws the whole trip of every truck, the deliveries before the event included.
+    """
+    routes = solution.get("day_routes") or solution.get("routes") or []
     keep = {sid for route in routes for sid in (route.get("stop_ids") or [])}
     keep.update(solution.get("unassigned_stop_ids") or [])
     return _artifact(
@@ -531,7 +587,7 @@ def build_replan_steps(
         ),
         _step(
             "recovery_solve",
-            f"Re-optimise the open network with {label}",
+            f"Let the trucks that are out go on and plan the stops without a truck with {label}",
             "process",
             details={
                 "method": method,
@@ -574,7 +630,7 @@ def build_replan_steps(
 def compare_to_baseline(
     solution: FleetSolution, baseline: FleetSolution
 ) -> Dict[str, Any]:
-    """Percentage deltas of a run against the classical baseline."""
+    """Percentage deltas of a run against the benchmark."""
 
     def _pct(key: str) -> float:
         base = float(baseline.metrics.get(key, 0.0))
@@ -585,7 +641,10 @@ def compare_to_baseline(
 
     return {
         "baseline_method": baseline.method,
+        "baseline_label": FLEET_METHODS[baseline.method]["label"],
+        "baseline_objective": round(baseline.objective, 3),
         "baseline_metrics": baseline.metrics,
+        "objective_delta_pct": round(100.0 * (solution.objective / baseline.objective - 1.0), 2) if baseline.objective else 0.0,
         "distance_delta_pct": _pct("total_distance_km"),
         "cost_delta_pct": _pct("total_cost"),
         "routes_delta": solution.metrics.get("routes_used", 0)
@@ -597,6 +656,107 @@ def compare_to_baseline(
     }
 
 
+def _effort(solution: FleetSolution, baseline: Optional[FleetSolution], seconds_used: float) -> Dict[str, Any]:
+    """What the run and the benchmark have counted."""
+    d, other = solution.diagnostics, baseline.diagnostics if baseline else None
+
+    def search(diagnostics: Dict[str, Any]) -> str:
+        if "iterations" in diagnostics:
+            over = diagnostics["iterations"] > diagnostics["iteration_limit"]
+            return run_checks.plural(diagnostics["iterations"], "iteration") + (f", more than the {run_checks.count(diagnostics['iteration_limit'])} set: no valid plan before" if over else "")
+        return "the steps above" if "qubo_batches" in diagnostics else "one construction, then local search"
+
+    def rule(diagnostics: Dict[str, Any]) -> str:
+        if "stopped_by" in diagnostics:
+            return {
+                "iterations": f"{run_checks.count(diagnostics['iteration_limit'])} iterations done",
+                "time": f"time limit of {diagnostics['time_budget_s']:g} s",
+            }.get(diagnostics["stopped_by"], diagnostics["stopped_by"])
+        if "qubo_batches" in diagnostics:
+            return "all samples drawn and every trip repaired"
+        return f"time limit of {diagnostics['time_budget_s']:g} s" if diagnostics.get("hit_time_budget") else "no move lowers the cost any more"
+
+    batches = d.get("batches") or []
+    rows = []
+    if batches:
+        first, widths = batches[0], [b["binaries"] for b in batches]
+        size = f"{min(widths)} to {max(widths)}" if min(widths) != max(widths) else str(widths[0])
+        rows.append(run_checks.effort_row("Assignment problems", f"{run_checks.plural(len(batches), 'QUBO')} of {size} binaries"))
+        if "optimizer_iterations" in first:
+            evaluations = sum(b["optimizer_iterations"] for b in batches)
+            rows.append(run_checks.effort_row(
+                "Training", f"{run_checks.plural(evaluations, 'evaluation')} of {run_checks.count(first['shots'])} shots", note="On the simulator, for the angles of the circuits."))
+            rows.append(run_checks.effort_row("Final samples", f"{run_checks.count(first['shots'])} shots for each of {run_checks.plural(len(batches), 'circuit')}"))
+        elif "sweeps" in first:
+            rows.append(run_checks.effort_row(
+                "Samples", f"{run_checks.plural(first['restarts'], 'start')} of {run_checks.count(first['sweeps'])} sweeps for each QUBO",
+                note="A sweep tries to flip every binary once."))
+        else:
+            rows.append(run_checks.effort_row("Samples", f"{run_checks.plural(first['reads'], 'read')} for each QUBO"))
+        rows.append(run_checks.effort_row(
+            "Classical steps", f"{run_checks.plural(d.get('late_insertions', 0), 'stop')} inserted, {run_checks.plural(d.get('polish_moves', 0), 'stop')} moved, "
+                               f"{run_checks.plural(d.get('routes_eliminated', 0), 'truck')} saved"))
+    rows += [
+        run_checks.effort_row("Search", search(d), search(other)) if other else None if batches else run_checks.effort_row("Search", search(d)),
+        run_checks.effort_row("Time", run_checks.seconds(seconds_used), run_checks.seconds(other["elapsed_s"]) if other else None),
+        run_checks.effort_row("Stopped when", rule(d), rule(other) if other else None),
+    ]
+    return run_checks.effort_block(rows, FLEET_METHODS[baseline.method]["label"] if baseline else None)
+
+
+def _controls(
+    problem: FleetProblem,
+    oracle: DistanceOracle,
+    solution: FleetSolution,
+    baseline: Optional[FleetSolution],
+    solver: Callable[..., Tuple[List[Route], List[str], Dict[str, Any]]],
+    seconds_used: float,
+    seed: int,
+) -> Dict[str, Any]:
+    """The plan next to plans from random words, which take the same steps on the same groups of stops."""
+    batches = solution.diagnostics["batches"]
+    words = batches[0]["reads"]
+
+    def once(number: int) -> FleetSolution:
+        routes, unassigned, diagnostics = solver(problem, oracle=oracle, words=words, words_seed=seed + 7919 * (number + 1))
+        return finalise_solution(problem, routes, unassigned, method="random-words", platform="cpu", execution_mode="simulator", diagnostics=diagnostics)
+
+    started = time.monotonic()
+    first = once(0)
+    spent = time.monotonic() - started
+    budget = min(seconds_used, run_checks.CONTROL_SECONDS)
+    timed = run_checks.passes_in_time(budget, first, spent, once, lambda plan: plan.objective)
+    plans = {"run": solution, "number": first, "time": timed.best}
+
+    def row(label: str, value: Callable[[FleetSolution], Dict[str, Any]]) -> Dict[str, Any]:
+        return {"label": label, "cells": {k: run_checks.cell(text="-") if p is None else value(p) for k, p in plans.items()}}
+
+    def sampled(plan: FleetSolution) -> Dict[str, Any]:
+        stage = plan.diagnostics["stages"]
+        return run_checks.cell(text=f"{stage['groups_on_one_truck']} of {stage['groups']}", valid=stage["groups_on_one_truck"] == stage["groups"])
+
+    def shared(plan: FleetSolution) -> Dict[str, Any]:
+        same = sum(a["fingerprint"] == b["fingerprint"] for a, b in zip(batches, plan.diagnostics["batches"]))
+        return run_checks.cell(text=f"{same} of {len(plan.diagnostics['batches'])}")
+
+    return run_checks.controls_block(
+        measure="Plan cost", better="lower", digits=1,
+        columns=[
+            {"key": "run", "label": "This run", "sub": ""},
+            {"key": "number", "label": "Random words", "sub": f"same number, {run_checks.count(words)} for each QUBO"},
+            {"key": "time", "label": "Random words", "sub": run_checks.time_label(budget, seconds_used, timed)},
+        ],
+        rows=[
+            row("QUBOs that are those of this run", shared),
+            row("As sampled: groups of stops on exactly one truck", sampled),
+            row("After repair", lambda p: run_checks.cell(p.diagnostics["stages"]["repaired_objective"])),
+            row("Returned plan, after local search", lambda p: run_checks.cell(p.objective)),
+        ],
+        reference={"label": FLEET_METHODS[baseline.method]["label"], "value": round(baseline.objective, 3)} if baseline else None,
+        reading=run_checks.reading_of(solution.objective, first.objective, None if timed.best is None else timed.best.objective, what="plan cost"),
+    )
+
+
 def solve_fleet_problem(
     problem: FleetProblem,
     *,
@@ -605,9 +765,14 @@ def solve_fleet_problem(
     execution_mode: Optional[str] = None,
     config: Optional[Dict[str, Any]] = None,
     with_baseline: bool = True,
+    with_controls: bool = False,
+    benchmark: str = BENCHMARK_METHOD,
     oracle: Optional[DistanceOracle] = None,
 ) -> Dict[str, Any]:
     """Solve ``problem`` with ``method`` and return a job-shaped result.
+
+    ``with_baseline`` adds the plan of ``benchmark``, ``with_controls`` the
+    plans that random words give through the same steps.
 
     The return value is a plain dict so it can be persisted straight into
     ``OptimizationLog.optimization_result`` and re-rendered by the SPA:
@@ -628,15 +793,7 @@ def solve_fleet_problem(
             f"expected one of {spec['execution_modes']}"
         )
 
-    # Gate methods only dispatch on the vendor in `real` mode - or on a
-    # vendor-hosted simulator the tenant can submit to with their own key.
-    # Anything else executes locally whichever vendor was asked for, so
-    # record where the work actually happened and never attribute a local
-    # Qiskit result to IBM or IonQ.
-    if spec.get("backend") == "gate" and not runs_on_vendor_cloud(
-        resolved_platform, resolved_mode
-    ):
-        resolved_platform = "cpu"
+    resolved_platform = where_it_runs(spec, resolved_platform, resolved_mode)
 
     oracle = oracle or build_oracle(problem)
     steps: List[Dict[str, Any]] = [
@@ -658,6 +815,9 @@ def solve_fleet_problem(
     solver = build_solver(
         key, platform=resolved_platform, execution_mode=resolved_mode, config=config
     )
+    if with_controls:
+        oracle.fill()  # the run and its controls are timed against each other
+    solve_started = time.monotonic()
     routes, unassigned, diagnostics = solver(problem, oracle=oracle)
     solution = finalise_solution(
         problem,
@@ -668,6 +828,7 @@ def solve_fleet_problem(
         execution_mode=resolved_mode,
         diagnostics=diagnostics,
     )
+    solve_seconds = time.monotonic() - solve_started
 
     solve_artifacts = []
     convergence = _convergence_artifact(diagnostics)
@@ -698,20 +859,35 @@ def solve_fleet_problem(
 
     baseline: Optional[FleetSolution] = None
     comparison: Optional[Dict[str, Any]] = None
-    if with_baseline and key != DEFAULT_METHOD:
-        base_routes, base_unassigned, base_diag = solve_classical(
-            problem, oracle=oracle, time_budget_s=float((config or {}).get("baseline_time_budget_s", 10.0))
-        )
-        baseline = finalise_solution(
-            problem,
-            base_routes,
-            base_unassigned,
-            method=DEFAULT_METHOD,
-            platform="cpu",
-            execution_mode="classical",
-            diagnostics=base_diag,
-        )
-        comparison = compare_to_baseline(solution, baseline)
+    controls: Optional[Dict[str, Any]] = None
+    check_warnings: List[str] = []
+    if with_baseline and key != benchmark:
+        # A finished run is worth keeping, so a check that fails leaves a note and not an error.
+        try:
+            limit = (config or {}).get("baseline_time_budget_s")
+            base_routes, base_unassigned, base_diag = build_solver(
+                benchmark, platform="cpu", execution_mode="classical", config={} if limit is None else {"time_budget_s": limit}
+            )(problem, oracle=oracle)
+            baseline = finalise_solution(
+                problem,
+                base_routes,
+                base_unassigned,
+                method=benchmark,
+                platform="cpu",
+                execution_mode="classical",
+                diagnostics=base_diag,
+            )
+            comparison = compare_to_baseline(solution, baseline)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("[fleet] the benchmark failed")
+            check_warnings.append(f"The benchmark could not be computed: {exc}")
+    if with_controls and diagnostics.get("batches"):
+        try:
+            controls = _controls(problem, oracle, solution, baseline, solver, solve_seconds, int((config or {}).get("seed", 42)))
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("[fleet] the control failed")
+            check_warnings.append(f"The control with random words could not be computed: {exc}")
+    effort = _effort(solution, baseline, solve_seconds)
 
     result_artifacts = [
         _route_map_artifact(problem, solution),
@@ -735,6 +911,22 @@ def solve_fleet_problem(
         )
     )
 
+    chart = run_checks.artifact_of(controls) if controls else None
+    steps.append(
+        _step(
+            "checks",
+            "Compare with the benchmark and with random words" if controls else "What the run has counted",
+            "post",
+            details={
+                **({"benchmark": comparison["baseline_label"], "cost_against_benchmark_pct": comparison["objective_delta_pct"]} if comparison else {}),
+                **({"reading": controls["reading"]} if controls else {}),
+                **run_checks.lines_of(effort),
+            },
+            artifacts=[chart] if chart else [],
+            warnings=check_warnings,
+        )
+    )
+
     return {
         "vertical": "fleet_routing",
         "scenario": problem.name,
@@ -744,6 +936,8 @@ def solve_fleet_problem(
         "solution": solution.to_dict(),
         "baseline": baseline.to_dict() if baseline else None,
         "comparison": comparison,
+        "controls": controls,
+        "effort": effort,
         "metrics": solution.metrics,
         "objective": solution.objective,
         "problem": problem.to_dict(),
@@ -768,6 +962,8 @@ def solve_scenario(
     overrides: Optional[Dict[str, Any]] = None,
     config: Optional[Dict[str, Any]] = None,
     with_baseline: bool = True,
+    with_controls: bool = False,
+    benchmark: str = BENCHMARK_METHOD,
 ) -> Dict[str, Any]:
     """Convenience wrapper: build a preset scenario and solve it."""
     from core.optimizers.fleet.scenario import build_scenario  # noqa: PLC0415
@@ -780,4 +976,6 @@ def solve_scenario(
         execution_mode=execution_mode,
         config=config,
         with_baseline=with_baseline,
+        with_controls=with_controls,
+        benchmark=benchmark,
     )

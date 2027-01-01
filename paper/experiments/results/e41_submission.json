@@ -1,0 +1,335 @@
+{
+ "experiment": "e41",
+ "jobs": [
+  {
+   "service": "braket",
+   "device": "iqm-garnet",
+   "device_name": "Garnet",
+   "tag": "iqm-garnet_20261230T211803Z",
+   "planned_utc": "2026-12-30T21:18:03Z",
+   "state": "DONE",
+   "published": {
+    "name": "Garnet",
+    "status": "ONLINE",
+    "usd_per_shot": 0.00145,
+    "unit": "shot",
+    "min_shots": 1,
+    "max_shots": 200000,
+    "fidelity": {},
+    "timing_s": null,
+    "figures_updated": "2026-12-30T02:40:12.297051+00:00",
+    "native_gates": [
+     "cz",
+     "prx",
+     "cc_prx",
+     "measure_ff",
+     "barrier"
+    ],
+    "read_utc": "2026-12-30T21:18:03Z",
+    "max_shots_of_a_circuit": 20000
+   },
+   "task_fee_usd": 0.3,
+   "limit_usd": 200.0,
+   "options": {},
+   "provenance": {
+    "commit": "8dae1154",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+   },
+   "code_sha256": "b431bebb9eca999ea59c805b6cc9856683b99d4b3e8a2aef0c2d9e49925189b6",
+   "kind": "protocols",
+   "set_archive": "e41_iqm-garnet_20261230T211803Z_set.json.gz",
+   "circuits": 100,
+   "shots_per_circuit": 200,
+   "tasks": [
+    {
+     "index": 0,
+     "label": "set",
+     "shots": 20000,
+     "cost_usd": 29.3,
+     "state": "COMPLETED",
+     "task_id": "cc7b7572-d93a-4a98-8b13-2db42eeaa3b4",
+     "created_utc": "2026-12-30T21:18:04Z"
+    }
+   ],
+   "provider_limit_when_planned": null,
+   "archive": "e41_iqm-garnet_20261230T211803Z_counts.json.gz"
+  },
+  {
+   "service": "braket",
+   "device": "rigetti-cepheus",
+   "device_name": "Cepheus-1-108Q",
+   "tag": "rigetti-cepheus_20261230T211810Z",
+   "planned_utc": "2026-12-30T21:18:10Z",
+   "state": "DONE",
+   "published": {
+    "name": "Cepheus-1-108Q",
+    "status": "ONLINE",
+    "usd_per_shot": 0.000425,
+    "unit": "shot",
+    "min_shots": 10,
+    "max_shots": 200000,
+    "fidelity": {},
+    "timing_s": null,
+    "figures_updated": "2026-12-30T21:02:02+00:00",
+    "native_gates": [
+     "rx",
+     "rz",
+     "cz",
+     "barrier"
+    ],
+    "read_utc": "2026-12-30T21:18:10Z",
+    "max_shots_of_a_circuit": 50000
+   },
+   "task_fee_usd": 0.3,
+   "limit_usd": 200.0,
+   "options": {},
+   "provenance": {
+    "commit": "8dae1154",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+   },
+   "code_sha256": "b431bebb9eca999ea59c805b6cc9856683b99d4b3e8a2aef0c2d9e49925189b6",
+   "kind": "protocols",
+   "set_archive": "e41_rigetti-cepheus_20261230T211810Z_set.json.gz",
+   "circuits": 100,
+   "shots_per_circuit": 200,
+   "tasks": [
+    {
+     "index": 0,
+     "label": "set",
+     "shots": 20000,
+     "cost_usd": 8.8,
+     "state": "COMPLETED",
+     "task_id": "09c9a1f3-5fcc-44bc-aab4-36cd8974869d",
+     "created_utc": "2026-12-30T21:18:13Z"
+    }
+   ],
+   "provider_limit_when_planned": null,
+   "archive": "e41_rigetti-cepheus_20261230T211810Z_counts.json.gz"
+  },
+  {
+   "service": "braket",
+   "device": "iqm-emerald",
+   "device_name": "Emerald",
+   "tag": "iqm-emerald_20261230T212130Z",
+   "planned_utc": "2026-12-30T21:21:30Z",
+   "state": "DONE",
+   "published": {
+    "name": "Emerald",
+    "status": "ONLINE",
+    "usd_per_shot": 0.0016,
+    "unit": "shot",
+    "min_shots": 1,
+    "max_shots": 200000,
+    "fidelity": {},
+    "timing_s": null,
+    "figures_updated": "2026-12-30T05:16:21.315988+00:00",
+    "native_gates": [
+     "cz",
+     "prx",
+     "cc_prx",
+     "measure_ff",
+     "barrier"
+    ],
+    "read_utc": "2026-12-30T21:21:30Z",
+    "max_shots_of_a_circuit": 50000
+   },
+   "task_fee_usd": 0.3,
+   "limit_usd": 200.0,
+   "options": {},
+   "provenance": {
+    "commit": "8dae1154",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+   },
+   "code_sha256": "b431bebb9eca999ea59c805b6cc9856683b99d4b3e8a2aef0c2d9e49925189b6",
+   "kind": "protocols",
+   "set_archive": "e41_iqm-emerald_20261230T212130Z_set.json.gz",
+   "circuits": 100,
+   "shots_per_circuit": 200,
+   "tasks": [
+    {
+     "index": 0,
+     "label": "set",
+     "shots": 20000,
+     "cost_usd": 32.3,
+     "state": "COMPLETED",
+     "task_id": "82057a37-02a3-47a8-bb34-843adf33e9a3",
+     "created_utc": "2026-12-30T21:21:32Z"
+    }
+   ],
+   "provider_limit_when_planned": null,
+   "archive": "e41_iqm-emerald_20261230T212130Z_counts.json.gz"
+  },
+  {
+   "service": "braket",
+   "device": "iqm-garnet",
+   "device_name": "Garnet",
+   "tag": "iqm-garnet_20261231T090156Z",
+   "planned_utc": "2026-12-31T09:01:56Z",
+   "state": "DONE",
+   "published": {
+    "name": "Garnet",
+    "status": "ONLINE",
+    "usd_per_shot": 0.00145,
+    "unit": "shot",
+    "min_shots": 1,
+    "max_shots": 200000,
+    "fidelity": {},
+    "timing_s": null,
+    "figures_updated": "2026-12-31T02:40:42.689162+00:00",
+    "native_gates": [
+     "cz",
+     "prx",
+     "cc_prx",
+     "measure_ff",
+     "barrier"
+    ],
+    "read_utc": "2026-12-31T09:01:56Z",
+    "max_shots_of_a_circuit": 20000
+   },
+   "task_fee_usd": 0.3,
+   "limit_usd": 200.0,
+   "options": {},
+   "provenance": {
+    "commit": "0a8e1551",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+   },
+   "code_sha256": "b431bebb9eca999ea59c805b6cc9856683b99d4b3e8a2aef0c2d9e49925189b6",
+   "kind": "protocols",
+   "set_archive": "e41_iqm-garnet_20261231T090156Z_set.json.gz",
+   "circuits": 100,
+   "shots_per_circuit": 200,
+   "tasks": [
+    {
+     "index": 0,
+     "label": "set",
+     "shots": 20000,
+     "cost_usd": 29.3,
+     "state": "COMPLETED",
+     "task_id": "d7d7f131-d015-4239-a189-930897bef450",
+     "created_utc": "2026-12-31T09:01:57Z"
+    }
+   ],
+   "provider_limit_when_planned": null,
+   "archive": "e41_iqm-garnet_20261231T090156Z_counts.json.gz"
+  },
+  {
+   "service": "braket",
+   "device": "rigetti-cepheus",
+   "device_name": "Cepheus-1-108Q",
+   "tag": "rigetti-cepheus_20261231T090203Z",
+   "planned_utc": "2026-12-31T09:02:03Z",
+   "state": "DONE",
+   "published": {
+    "name": "Cepheus-1-108Q",
+    "status": "ONLINE",
+    "usd_per_shot": 0.000425,
+    "unit": "shot",
+    "min_shots": 10,
+    "max_shots": 200000,
+    "fidelity": {},
+    "timing_s": null,
+    "figures_updated": "2026-12-31T08:32:03+00:00",
+    "native_gates": [
+     "rx",
+     "rz",
+     "cz",
+     "barrier"
+    ],
+    "read_utc": "2026-12-31T09:02:03Z",
+    "max_shots_of_a_circuit": 50000
+   },
+   "task_fee_usd": 0.3,
+   "limit_usd": 200.0,
+   "options": {},
+   "provenance": {
+    "commit": "0a8e1551",
+    "uncommitted_changes": [
+     "reports/paper/quantumfpo-arxiv/experiments/results/e41_submission.json"
+    ],
+    "python": "3.12.3",
+    "machine": "x86_64"
+   },
+   "code_sha256": "b431bebb9eca999ea59c805b6cc9856683b99d4b3e8a2aef0c2d9e49925189b6",
+   "kind": "protocols",
+   "set_archive": "e41_rigetti-cepheus_20261231T090203Z_set.json.gz",
+   "circuits": 100,
+   "shots_per_circuit": 200,
+   "tasks": [
+    {
+     "index": 0,
+     "label": "set",
+     "shots": 20000,
+     "cost_usd": 8.8,
+     "state": "COMPLETED",
+     "task_id": "65b8c66e-af4c-48a3-9042-ee664bd62f33",
+     "created_utc": "2026-12-31T09:02:05Z"
+    }
+   ],
+   "provider_limit_when_planned": null,
+   "archive": "e41_rigetti-cepheus_20261231T090203Z_counts.json.gz"
+  },
+  {
+   "service": "braket",
+   "device": "iqm-emerald",
+   "device_name": "Emerald",
+   "tag": "iqm-emerald_20270101T000652Z",
+   "planned_utc": "2027-01-01T00:06:52Z",
+   "state": "DONE",
+   "published": {
+    "name": "Emerald",
+    "status": "ONLINE",
+    "usd_per_shot": 0.0016,
+    "unit": "shot",
+    "min_shots": 1,
+    "max_shots": 200000,
+    "fidelity": {},
+    "timing_s": null,
+    "figures_updated": "2026-12-31T05:15:22.855895+00:00",
+    "native_gates": [
+     "cz",
+     "prx",
+     "cc_prx",
+     "measure_ff",
+     "barrier"
+    ],
+    "read_utc": "2027-01-01T00:06:52Z",
+    "max_shots_of_a_circuit": 50000
+   },
+   "task_fee_usd": 0.3,
+   "limit_usd": 200.0,
+   "options": {},
+   "provenance": {
+    "commit": "40548958",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+   },
+   "code_sha256": "b431bebb9eca999ea59c805b6cc9856683b99d4b3e8a2aef0c2d9e49925189b6",
+   "kind": "protocols",
+   "set_archive": "e41_iqm-emerald_20270101T000652Z_set.json.gz",
+   "circuits": 100,
+   "shots_per_circuit": 200,
+   "tasks": [
+    {
+     "index": 0,
+     "label": "set",
+     "shots": 20000,
+     "cost_usd": 32.3,
+     "state": "COMPLETED",
+     "task_id": "ad8f9242-ebcd-4b9a-9649-d0f943e5b147",
+     "created_utc": "2027-01-01T00:06:54Z"
+    }
+   ],
+   "provider_limit_when_planned": null,
+   "archive": "e41_iqm-emerald_20270101T000652Z_counts.json.gz"
+  }
+ ]
+}

@@ -1,4 +1,4 @@
-"""E8b — Two-qubit gate cost of the MLAE circuits on the actual IBM device.
+"""E8b - Two-qubit gate cost of the MLAE circuits on the actual IBM device.
 
 Transpiles each Grover power for the backend used in E8 (heavy-hex coupling,
 native gate set, optimisation level 3 as the platform does) and reports the

@@ -1,0 +1,640 @@
+{
+  "provenance": {
+    "commit": "6da0bbc9",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+  },
+  "read_utc": "2026-12-29T11:23:04Z",
+  "task_fee_usd": 0.3,
+  "source": "the provider's device records, through the platform's session; no task was sent",
+  "devices": [
+    {
+      "key": "aqt-ibex",
+      "name": "IBEX Q1",
+      "provider": "AQT",
+      "region": "eu-north-1",
+      "kind": "gate",
+      "status": "ONLINE",
+      "qubits": 12,
+      "fully_connected": true,
+      "connections": null,
+      "most_neighbours": null,
+      "native_gates": [
+        "prx",
+        "xx",
+        "rz"
+      ],
+      "usd_per_shot": 0.0235,
+      "price_unit": "shot",
+      "shots_range": [
+        1,
+        2000
+      ],
+      "windows_utc": [
+        {
+          "day": "Monday",
+          "from": "11:00:00",
+          "to": "15:00:00"
+        },
+        {
+          "day": "Tuesday",
+          "from": "08:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Wednesday",
+          "from": "00:00:00",
+          "to": "15:00:00"
+        },
+        {
+          "day": "Friday",
+          "from": "08:00:00",
+          "to": "15:00:00"
+        }
+      ],
+      "figures_updated": "2026-12-29T08:14:22+00:00",
+      "listed": {
+        "per_qubit_records": {
+          "qubits": 12,
+          "connections": 0,
+          "one_qubit_fidelity_median": {
+            "RANDOMIZED_BENCHMARKING": 0.99981
+          },
+          "two_qubit_fidelity_median": {},
+          "t1_median_s": null,
+          "t2_median_s": null
+        },
+        "provider_fields": [
+          "braketSchemaHeader",
+          "properties"
+        ]
+      }
+    },
+    {
+      "key": "ionq-forte-1",
+      "name": "Forte 1",
+      "provider": "IonQ",
+      "region": "us-east-1",
+      "kind": "gate",
+      "status": "OFFLINE",
+      "qubits": 36,
+      "fully_connected": true,
+      "connections": 630,
+      "most_neighbours": 35,
+      "native_gates": [
+        "GPI",
+        "GPI2",
+        "ZZ"
+      ],
+      "usd_per_shot": 0.08,
+      "price_unit": "shot",
+      "shots_range": [
+        100,
+        5000
+      ],
+      "windows_utc": [
+        {
+          "day": "Sunday",
+          "from": "00:00:00",
+          "to": "17:59:59"
+        },
+        {
+          "day": "Sunday",
+          "from": "18:30:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Monday",
+          "from": "00:00:00",
+          "to": "17:59:59"
+        },
+        {
+          "day": "Monday",
+          "from": "18:30:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Tuesday",
+          "from": "00:00:00",
+          "to": "17:59:59"
+        },
+        {
+          "day": "Tuesday",
+          "from": "18:30:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Wednesday",
+          "from": "00:00:00",
+          "to": "13:59:59"
+        },
+        {
+          "day": "Wednesday",
+          "from": "20:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Thursday",
+          "from": "00:00:00",
+          "to": "17:59:59"
+        },
+        {
+          "day": "Thursday",
+          "from": "18:30:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Friday",
+          "from": "00:00:00",
+          "to": "17:59:59"
+        },
+        {
+          "day": "Friday",
+          "from": "18:30:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Saturday",
+          "from": "00:00:00",
+          "to": "17:59:59"
+        },
+        {
+          "day": "Saturday",
+          "from": "18:30:00",
+          "to": "23:59:59"
+        }
+      ],
+      "figures_updated": "2026-11-26T00:00:00+00:00",
+      "listed": {
+        "vendor_means": {
+          "1Q": 0.9999,
+          "2Q": 0.9685,
+          "spam": 0.9962
+        },
+        "vendor_timing_s": {
+          "T1": 100.0,
+          "T2": 1.0,
+          "1Q": 0.00013,
+          "2Q": 0.00097,
+          "readout": 0.00015,
+          "reset": 5e-05
+        },
+        "provider_fields": [
+          "braketSchemaHeader",
+          "errorMitigation",
+          "fidelity",
+          "timing"
+        ]
+      }
+    },
+    {
+      "key": "ionq-forte-enterprise-1",
+      "name": "Forte Enterprise 1",
+      "provider": "IonQ",
+      "region": "us-east-1",
+      "kind": "gate",
+      "status": "ONLINE",
+      "qubits": 36,
+      "fully_connected": true,
+      "connections": 630,
+      "most_neighbours": 35,
+      "native_gates": [
+        "GPI",
+        "GPI2",
+        "ZZ"
+      ],
+      "usd_per_shot": 0.08,
+      "price_unit": "shot",
+      "shots_range": [
+        100,
+        5000
+      ],
+      "windows_utc": [
+        {
+          "day": "Sunday",
+          "from": "00:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Monday",
+          "from": "00:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Tuesday",
+          "from": "00:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Wednesday",
+          "from": "00:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Thursday",
+          "from": "00:00:00",
+          "to": "07:59:59"
+        },
+        {
+          "day": "Thursday",
+          "from": "14:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Friday",
+          "from": "00:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Saturday",
+          "from": "00:00:00",
+          "to": "23:59:59"
+        }
+      ],
+      "figures_updated": "2026-12-28T00:00:00+00:00",
+      "listed": {
+        "vendor_means": {
+          "1Q": 0.9998,
+          "2Q": 0.987,
+          "spam": 0.9961
+        },
+        "vendor_timing_s": {
+          "T1": 188.0,
+          "T2": 0.95,
+          "1Q": 6.3e-05,
+          "2Q": 0.00065,
+          "readout": 0.00025,
+          "reset": 0.00015
+        },
+        "provider_fields": [
+          "braketSchemaHeader",
+          "errorMitigation",
+          "fidelity",
+          "timing"
+        ]
+      }
+    },
+    {
+      "key": "iqm-emerald",
+      "name": "Emerald",
+      "provider": "IQM",
+      "region": "eu-north-1",
+      "kind": "gate",
+      "status": "ONLINE",
+      "qubits": 54,
+      "fully_connected": false,
+      "connections": 87,
+      "most_neighbours": 4,
+      "native_gates": [
+        "cz",
+        "prx",
+        "cc_prx",
+        "measure_ff",
+        "barrier"
+      ],
+      "usd_per_shot": 0.0016,
+      "price_unit": "shot",
+      "shots_range": [
+        1,
+        50000
+      ],
+      "windows_utc": [
+        {
+          "day": "Weekdays",
+          "from": "00:00:00",
+          "to": "03:14:59"
+        },
+        {
+          "day": "Weekdays",
+          "from": "05:30:00",
+          "to": "23:59:59"
+        }
+      ],
+      "figures_updated": "2026-12-29T05:14:57.929671+00:00",
+      "listed": {
+        "per_qubit_records": {
+          "qubits": 54,
+          "connections": 87,
+          "one_qubit_fidelity_median": {
+            "READOUT": 0.992522212510553,
+            "READOUT_ERROR_0_TO_1": 0.0112,
+            "READOUT_ERROR_1_TO_0": 0.0164,
+            "SIMULTANEOUS_RANDOMIZED_BENCHMARKING": 0.9996625823961647
+          },
+          "two_qubit_fidelity_median": {
+            "CZ": 0.9971200671102117,
+            "Two_Qubit_Clifford": 0.9933123320198523
+          },
+          "t1_median_s": 5.621594372887449e-05,
+          "t2_median_s": 1.4998841803498027e-05
+        },
+        "provider_fields": [
+          "braketSchemaHeader",
+          "properties"
+        ]
+      }
+    },
+    {
+      "key": "iqm-garnet",
+      "name": "Garnet",
+      "provider": "IQM",
+      "region": "eu-north-1",
+      "kind": "gate",
+      "status": "ONLINE",
+      "qubits": 20,
+      "fully_connected": false,
+      "connections": 30,
+      "most_neighbours": 4,
+      "native_gates": [
+        "cz",
+        "prx",
+        "cc_prx",
+        "measure_ff",
+        "barrier"
+      ],
+      "usd_per_shot": 0.00145,
+      "price_unit": "shot",
+      "shots_range": [
+        1,
+        20000
+      ],
+      "windows_utc": [
+        {
+          "day": "Weekdays",
+          "from": "00:00:00",
+          "to": "01:14:59"
+        },
+        {
+          "day": "Weekdays",
+          "from": "02:45:00",
+          "to": "23:59:59"
+        }
+      ],
+      "figures_updated": "2026-12-29T02:39:48.490001+00:00",
+      "listed": {
+        "per_qubit_records": {
+          "qubits": 20,
+          "connections": 30,
+          "one_qubit_fidelity_median": {
+            "READOUT": 0.958298896324962,
+            "READOUT_ERROR_0_TO_1": 0.013000000000000001,
+            "READOUT_ERROR_1_TO_0": 0.059,
+            "SIMULTANEOUS_RANDOMIZED_BENCHMARKING": 0.9991027808435642
+          },
+          "two_qubit_fidelity_median": {
+            "CZ": 0.9901401344776056,
+            "Two_Qubit_Clifford": 0.9801239819850358
+          },
+          "t1_median_s": 3.270155378509115e-05,
+          "t2_median_s": 9.056902261023752e-06
+        },
+        "provider_fields": [
+          "braketSchemaHeader",
+          "properties"
+        ]
+      }
+    },
+    {
+      "key": "quera-aquila",
+      "name": "Aquila",
+      "provider": "QuEra",
+      "region": "us-east-1",
+      "kind": "analog",
+      "status": "PAUSED",
+      "qubits": 256,
+      "fully_connected": null,
+      "connections": null,
+      "most_neighbours": null,
+      "native_gates": null,
+      "usd_per_shot": 0.01,
+      "price_unit": "shot",
+      "shots_range": [
+        1,
+        1000
+      ],
+      "windows_utc": [
+        {
+          "day": "Friday",
+          "from": "04:00:00",
+          "to": "11:59:59"
+        },
+        {
+          "day": "Friday",
+          "from": "13:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Saturday",
+          "from": "01:00:00",
+          "to": "11:59:59"
+        },
+        {
+          "day": "Saturday",
+          "from": "13:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Sunday",
+          "from": "01:00:00",
+          "to": "11:59:59"
+        },
+        {
+          "day": "Sunday",
+          "from": "13:00:00",
+          "to": "23:59:59"
+        },
+        {
+          "day": "Monday",
+          "from": "01:00:00",
+          "to": "03:59:59"
+        }
+      ],
+      "figures_updated": "2026-12-28T12:00:00+00:00",
+      "listed": {
+        "provider_fields": []
+      },
+      "analog": {
+        "lattice": {
+          "area": {
+            "width": 7.5e-05,
+            "height": 7.6e-05
+          },
+          "geometry": {
+            "spacingRadialMin": 4e-06,
+            "spacingVerticalMin": 4e-06,
+            "positionResolution": 1e-08,
+            "numberSitesMax": 256
+          }
+        },
+        "rydberg": {
+          "c6Coefficient": 5.42e-24,
+          "rydbergGlobal": {
+            "rabiFrequencyRange": [
+              0.0,
+              15800000.0
+            ],
+            "rabiFrequencyResolution": 400.0,
+            "rabiFrequencySlewRateMax": 400000000000000.0,
+            "detuningRange": [
+              -125000000.0,
+              125000000.0
+            ],
+            "detuningResolution": 0.2,
+            "detuningSlewRateMax": 6000000000000000.0,
+            "phaseRange": [
+              -99.0,
+              99.0
+            ],
+            "phaseResolution": 5e-07,
+            "timeResolution": 1e-09,
+            "timeDeltaMin": 5e-08,
+            "timeMin": 0.0,
+            "timeMax": 2e-05
+          },
+          "rydbergLocal": {
+            "detuningRange": [
+              -125000000.0,
+              0.0
+            ],
+            "detuningSlewRateMax": 2500000000000000.0,
+            "siteCoefficientRange": [
+              0.0,
+              1.0
+            ],
+            "numberLocalDetuningSitesMax": 256,
+            "spacingRadialMin": 4e-06,
+            "timeResolution": 1e-09,
+            "timeDeltaMin": 5e-08
+          }
+        },
+        "performance": {
+          "lattice": {
+            "positionErrorAbs": 2.25e-07,
+            "sitePositionError": 1e-07,
+            "atomPositionError": 2e-07,
+            "fillingErrorTypical": 0.008,
+            "fillingErrorWorst": 0.05,
+            "vacancyErrorTypical": 0.001,
+            "vacancyErrorWorst": 0.005,
+            "atomLossProbabilityTypical": 0.005,
+            "atomLossProbabilityWorst": 0.01,
+            "atomCaptureProbabilityTypical": 0.001,
+            "atomCaptureProbabilityWorst": 0.002,
+            "atomDetectionErrorFalsePositiveTypical": 0.001,
+            "atomDetectionErrorFalsePositiveWorst": 0.005,
+            "atomDetectionErrorFalseNegativeTypical": 0.001,
+            "atomDetectionErrorFalseNegativeWorst": 0.005
+          },
+          "rydberg": {
+            "rydbergGlobal": {
+              "rabiFrequencyErrorRel": 0.03,
+              "rabiFrequencyGlobalErrorRel": 0.02,
+              "rabiFrequencyInhomogeneityRel": 0.02,
+              "groundDetectionError": 0.05,
+              "rydbergDetectionError": 0.1,
+              "groundPrepError": 0.01,
+              "rydbergPrepErrorBest": 0.05,
+              "rydbergPrepErrorWorst": 0.07,
+              "T1Single": 7.5e-05,
+              "T1Ensemble": 7.5e-05,
+              "T2StarSingle": 5e-06,
+              "T2StarEnsemble": 4.75e-06,
+              "T2EchoSingle": 8e-06,
+              "T2EchoEnsemble": 7e-06,
+              "T2RabiSingle": 8e-06,
+              "T2RabiEnsemble": 7e-06,
+              "T2BlockadedRabiSingle": 8e-06,
+              "T2BlockadedRabiEnsemble": 7e-06,
+              "detuningError": 1000000.0,
+              "detuningInhomogeneity": 1000000.0,
+              "rabiAmplitudeRampCorrection": [
+                {
+                  "rampTime": 5e-08,
+                  "rabiCorrection": 0.92
+                },
+                {
+                  "rampTime": 7.5e-08,
+                  "rabiCorrection": 0.97
+                },
+                {
+                  "rampTime": 1e-07,
+                  "rabiCorrection": 1.0
+                }
+              ]
+            },
+            "rydbergLocal": {
+              "detuningErrorRms": 0.02,
+              "siteCoefficientErrorRms": 0.1,
+              "errorRateIncoherentBright": 36000.0,
+              "errorRateIncoherentDark": 720.0,
+              "crosstalk": 0.02
+            }
+          }
+        }
+      }
+    },
+    {
+      "key": "rigetti-cepheus",
+      "name": "Cepheus-1-108Q",
+      "provider": "Rigetti",
+      "region": "us-west-1",
+      "kind": "gate",
+      "status": "ONLINE",
+      "qubits": 107,
+      "fully_connected": false,
+      "connections": 193,
+      "most_neighbours": 4,
+      "native_gates": [
+        "rx",
+        "rz",
+        "cz",
+        "barrier"
+      ],
+      "usd_per_shot": 0.000425,
+      "price_unit": "shot",
+      "shots_range": [
+        10,
+        50000
+      ],
+      "windows_utc": [
+        {
+          "day": "Everyday",
+          "from": "00:00:00",
+          "to": "01:59:59"
+        },
+        {
+          "day": "Everyday",
+          "from": "04:00:00",
+          "to": "13:59:59"
+        },
+        {
+          "day": "Everyday",
+          "from": "16:00:00",
+          "to": "23:59:59"
+        }
+      ],
+      "figures_updated": "2026-12-29T11:02:03+00:00",
+      "listed": {
+        "per_qubit_records": {
+          "qubits": 107,
+          "connections": 193,
+          "one_qubit_fidelity_median": {
+            "RANDOMIZED_BENCHMARKING": 0.9983109337414786,
+            "READOUT": 0.965,
+            "SIMULTANEOUS_RANDOMIZED_BENCHMARKING": 0.9962953030314796
+          },
+          "two_qubit_fidelity_median": {
+            "CZ": 0.9869198087094132
+          },
+          "t1_median_s": 2.663453138307403e-05,
+          "t2_median_s": 1.008878023012194e-05
+        },
+        "provider_fields": [
+          "braketSchemaHeader",
+          "specs"
+        ]
+      }
+    }
+  ]
+}

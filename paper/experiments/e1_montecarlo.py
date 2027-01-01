@@ -13,8 +13,10 @@ Simulator: noiseless statevector, independent shot noise per circuit.
 
 from __future__ import annotations
 
+import json
 import math
 import os
+import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
 
@@ -22,7 +24,7 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_v, "1")
 
 import numpy as np  # noqa: E402
-from common import FIGURES, bootstrap_slope, mpl, point_seed, pool_workers, rmse_ci, save, wilson  # noqa: E402
+from common import FIGURES, RESULTS, bootstrap_slope, mpl, point_seed, pool_workers, rmse_ci, save, wilson  # noqa: E402
 
 from core.optimizers.montecarlo.blackscholes import black_scholes_price  # noqa: E402
 from core.optimizers.montecarlo.classical import classical_monte_carlo_price  # noqa: E402
@@ -184,7 +186,7 @@ def main() -> None:
         resources.append({"grover_power": k, "depth": tc.depth(), "cx": int(ops.get("cx", 0)),
                           "total_gates": int(sum(ops.values()))})
 
-    save("e1_montecarlo", {
+    result = {
         "design": "v2: independent SeedSequence seed per (method, point, replicate); "
                   "statevector sampler with independent per-circuit streams",
         "instance": {"S0": S0, "K": K, "r": R, "sigma": SIGMA, "T": T, "n_qubits": N_QUBITS,
@@ -194,7 +196,17 @@ def main() -> None:
         "bias": bias, "mlae": qae_rows, "classical": mc_rows, "classical_discretized": disc_rows,
         "slopes": slopes, "coverage_pooled": coverage_pooled, "cost_at_rmse_interpolated": cost, "resources": resources,
         "wall_s": round(time.time() - t0, 1),
-    })
+    }
+    save("e1_montecarlo", result)
+    figure(result)
+    print("figure written", round(time.time() - t0, 1), "s")
+
+
+def figure(result: dict) -> None:
+    """Draw the convergence figure from a result, as main() builds it or as stored in results/."""
+    qae_rows, mc_rows, disc_rows = result["mlae"], result["classical"], result["classical_discretized"]
+    target, bs = result["instance"]["discretized_target"], result["instance"]["black_scholes"]
+    q = [r["queries"] for r in qae_rows]
 
     plt = mpl()
     fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.6))
@@ -206,11 +218,11 @@ def main() -> None:
     lo, hi = band(q, qae_rows)
     a0.fill_between(q, lo, hi, alpha=0.2, color="tab:blue")
     a0.loglog(q, [r["rmse_target"] for r in qae_rows], "o-", color="tab:blue", ms=3, label="MLAE vs grid target")
-    a0.loglog(q, [r["crlb"] for r in qae_rows], "k--", lw=0.8, label="MLAE Cramér–Rao bound")
+    a0.loglog(q, [r["crlb"] for r in qae_rows], "k--", lw=0.8, label="MLAE Cramér-Rao bound")
     lo, hi = band(PATHS, disc_rows)
     a0.fill_between(PATHS, lo, hi, alpha=0.2, color="tab:green")
     a0.loglog(PATHS, [r["rmse"] for r in disc_rows], "v-", color="tab:green", ms=3, label="Classical, same 32-bin grid")
-    a0.loglog(PATHS, [r["rmse"] for r in mc_rows], "^:", color="tab:red", ms=3, label="Classical antithetic vs Black–Scholes")
+    a0.loglog(PATHS, [r["rmse"] for r in mc_rows], "^:", color="tab:red", ms=3, label="Classical antithetic vs Black-Scholes")
     a0.axhline(abs(target - bs), color="grey", lw=0.8, ls=":", label="|discretisation bias|, n=5")
     a0.set_xlabel("oracle queries / samples")
     a0.set_ylabel(f"RMSE ({REPS} independent replicates)")
@@ -225,8 +237,10 @@ def main() -> None:
     a1.set_ylabel("RMSE / CRLB")
     fig.tight_layout()
     fig.savefig(FIGURES / "mlae_convergence.pdf")
-    print("figure written", round(time.time() - t0, 1), "s")
 
 
 if __name__ == "__main__":
-    main()
+    if "--figure" in sys.argv:  # redraw the figure from the stored result, without a new run
+        figure(json.loads((RESULTS / "e1_montecarlo.json").read_text()))
+    else:
+        main()

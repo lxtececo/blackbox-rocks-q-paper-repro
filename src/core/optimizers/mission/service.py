@@ -1,6 +1,6 @@
 """Mission allocation solve orchestration: catalogue, execution, result (F7).
 
-Every method runs next to the exact referee and the greedy baseline."""
+Every method runs next to the exact benchmark and the greedy baseline."""
 
 from __future__ import annotations
 
@@ -10,7 +10,11 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from core import run_checks
+from core.diagnostics.vendor_links import vendor_link_artifacts_from_runs
+from core.hardware_platforms import GATE_PLATFORMS, MAX_JOB_LIMIT_USD
 from core.optimizers.mission import charts, sampling
+from core.optimizers.mission.devices import annealer_reads, device_blocks, qaoa_reads
 from core.optimizers.mission.exact import DEFAULT_TIME_LIMIT_S, exact_reference_with_plan
 from core.optimizers.mission.feasibility import check_plan, objective
 from core.optimizers.mission.greedy import solve_greedy
@@ -48,6 +52,7 @@ SAMPLING_DEFAULTS: Dict[str, Any] = {
     "sweeps": 1000,
     "seed": 0,
     "penalty_factor": DEFAULT_PENALTY_FACTOR,
+    "reps": 1,
 }
 #: Inclusive limits of the sampling configuration.
 SAMPLING_LIMITS: Dict[str, List[float]] = {
@@ -55,8 +60,17 @@ SAMPLING_LIMITS: Dict[str, List[float]] = {
     "sweeps": [100, 20000],
     "seed": [0, 2**32 - 1],
     "penalty_factor": [1.01, 5.0],
+    "reps": [1, 4],
+}
+#: Settings each sampling method reads.
+METHOD_SETTINGS: Dict[str, Tuple[str, ...]] = {
+    "qubo-annealing": ("reads", "sweeps", "seed", "penalty_factor"),
+    "qaoa": ("reads", "reps", "seed", "penalty_factor"),
 }
 EXACT_TIME_LIMIT_BOUNDS = [0.1, 600.0]
+
+#: Entitlement key required for a run on a device, shared with the other workspaces.
+HARDWARE_ENTITLEMENT = "solver.quantum_hardware"
 
 _SCOPE = "Support and logistics allocation only."
 
@@ -72,7 +86,7 @@ MISSION_METHODS: Dict[str, Dict[str, Any]] = {
         "description": (
             "The mixed-integer model solved with HiGHS. Proves the optimum "
             "when it finishes inside the time limit; otherwise returns the "
-            "best plan found and says so."
+            "best plan found, marked as not proven optimal."
         ),
         "entitlement": VERTICAL_ENTITLEMENT,
     },
@@ -92,22 +106,46 @@ MISSION_METHODS: Dict[str, Dict[str, Any]] = {
     },
     "qubo-annealing": {
         "label": "QUBO + simulated annealing",
+        "hardware_label": "QUBO + quantum annealing",
         "paradigm": "dwave-quantum",
         "family": "annealing",
         "backend": "dwave",
         "platforms": ["dwave"],
-        "execution_modes": ["simulator"],
+        "execution_modes": ["simulator", "real"],
         "baseline": False,
         "description": (
-            "One binary per allowed pair, sampled with simulated annealing. "
+            "One binary per allowed pair, sampled with simulated annealing, "
+            "or on hardware by a D-Wave quantum annealer. "
             "Every read is repaired and filled classically; a null of random "
             "bitstrings goes through the same stages. The QUBO does not "
-            "encode the duty limit; the repair enforces it. Measured on 60 "
+            "encode the duty limit; the repair enforces it. The averages are "
+            "those of simulated annealing. Measured on 60 "
             "generated scenarios: on average 0.10 percent below the optimum, "
             "the null 0.88 percent, the greedy baseline 4.13 percent. "
-            "Measured on 60 others: random bitstrings given the same time "
-            "end as close to the optimum (closer on 24 scenarios, further "
-            "on 16, level on 20), and the exact method is faster than both."
+            "Measured on 60 others: with the same time for both, the planned "
+            "test did not show it ahead of random bitstrings (closer on 16 "
+            "scenarios, the null on 24, level on 20), and the exact method "
+            "is faster than both."
+        ),
+        "entitlement": QUANTUM_ENTITLEMENT,
+    },
+    "qaoa": {
+        "label": "QUBO + QAOA (gate-based)",
+        "paradigm": "ibm-quantum",
+        "family": "gate",
+        "backend": "gate",
+        "platforms": list(GATE_PLATFORMS),
+        "execution_modes": ["simulator", "real"],
+        "baseline": False,
+        "description": (
+            "The same QUBO cut into blocks of up to 16 pairs, one QAOA circuit "
+            "per block, all circuits in one job. The angles are trained on a "
+            "simulator. Couplings between blocks are left to the repair. This "
+            "method puts the problem on a gate device; it is not the better "
+            "planner. Computed without noise on 40 small instances, a QAOA "
+            "sample ends at the optimum after repair and fill with probability "
+            "0.17, a random bitstring with 0.22. Every run shows the null of "
+            "random bitstrings next to the reads."
         ),
         "entitlement": QUANTUM_ENTITLEMENT,
     },
@@ -120,6 +158,7 @@ def list_methods() -> List[Dict[str, Any]]:
         {
             "method": key,
             "label": spec["label"],
+            "hardware_label": spec.get("hardware_label", spec["label"]),
             "paradigm": spec["paradigm"],
             "family": spec["family"],
             "backend": spec["backend"],
@@ -143,6 +182,29 @@ def resolve_method(method: Optional[str]) -> Tuple[str, Dict[str, Any]]:
             f"expected one of {sorted(MISSION_METHODS)}"
         )
     return key, MISSION_METHODS[key]
+
+
+def resolve_run(
+    method: Optional[str], platform: Optional[str] = None, execution_mode: Optional[str] = None
+) -> Tuple[str, str]:
+    """``(platform, execution_mode)`` a run uses; ValueError for a device the method does not have."""
+    key, spec = resolve_method(method)
+    asked = (execution_mode or "").strip().lower()
+    if asked not in ("", "classical", "simulator", "real"):
+        raise ValueError(
+            f"execution_mode must be 'classical', 'simulator' or 'real', got '{execution_mode}'"
+        )
+    if asked != "real":
+        # A gate circuit is simulated on this server, whichever device was named.
+        return ("cpu" if spec["backend"] == "gate" else spec["platforms"][0]), spec["execution_modes"][0]
+    if "real" not in spec["execution_modes"]:
+        raise ValueError(f"method '{key}' runs on the CPU; it has no quantum hardware to run on")
+    target = (platform or "").strip().lower() or (spec["platforms"][0] if len(spec["platforms"]) == 1 else "")
+    if target not in spec["platforms"]:
+        raise ValueError(
+            f"a hardware run of '{key}' needs a platform, one of {spec['platforms']}, got '{platform}'"
+        )
+    return target, "real"
 
 
 def _step(
@@ -195,12 +257,11 @@ def _validated(method: str, config: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     out: Dict[str, Any] = {
         "exact_time_limit_s": _number(cfg, "exact_time_limit_s", DEFAULT_TIME_LIMIT_S, EXACT_TIME_LIMIT_BOUNDS, False)
     }
-    if method == "qubo-annealing":
-        for key in ("reads", "sweeps", "seed"):
-            out[key] = _number(cfg, key, SAMPLING_DEFAULTS[key], SAMPLING_LIMITS[key], True)
-        out["penalty_factor"] = _number(
-            cfg, "penalty_factor", SAMPLING_DEFAULTS["penalty_factor"], SAMPLING_LIMITS["penalty_factor"], False
-        )
+    if method in METHOD_SETTINGS:
+        for key in METHOD_SETTINGS[method]:
+            out[key] = _number(cfg, key, SAMPLING_DEFAULTS[key], SAMPLING_LIMITS[key], key != "penalty_factor")
+        if cfg.get("max_cost_usd") is not None:
+            out["max_cost_usd"] = _number(cfg, "max_cost_usd", None, [0.01, MAX_JOB_LIMIT_USD], False)
     return out
 
 
@@ -345,13 +406,96 @@ def _gap(reference: float, returned: float) -> Optional[float]:
     return round(100.0 * (reference - returned) / reference, 4)
 
 
+def _device_draw(key: str, cfg: Dict[str, Any], platform: str, execution_mode: str):
+    """Where the reads come from; ``None`` for simulated annealing on this server."""
+    if key == "qaoa":
+        return lambda model: qaoa_reads(
+            model, reads=cfg["reads"], reps=cfg["reps"], seed=cfg["seed"], platform=platform,
+            execution_mode=execution_mode, max_cost_usd=cfg.get("max_cost_usd"),
+        )
+    if execution_mode == "real":
+        return lambda model: annealer_reads(
+            sampling._to_bqm(model), len(model.variables), reads=cfg["reads"]
+        )
+    return None
+
+
+def _sampler_name(key: str, execution_mode: str, source: Dict[str, Any]) -> str:
+    kind = "QAOA" if key == "qaoa" else "quantum annealing" if execution_mode == "real" else "simulated annealing"
+    return f"{kind} ({source.get('backend_name') if execution_mode == 'real' else 'simulator'})"
+
+
+def _controls(sampler: Dict[str, Any], returned: float, exact: Dict[str, Any]) -> Dict[str, Any]:
+    """The plan next to plans from random words, which take the same steps."""
+    null, longer = sampler["null"], sampler["null_same_time"]
+    columns = [
+        {"key": "run", "label": "This run", "sub": run_checks.plural(sampler["reads"], "read")},
+        {"key": "number", "label": "Random words", "sub": f"same number, {run_checks.count(null['draws'])}"},
+    ]
+    rows = [
+        {"label": "As sampled: words that keep every rule", "cells": {
+            "run": run_checks.cell(text=f"{100 * sampler['raw']['feasible_share']:.0f}%"), "number": run_checks.cell(text=f"{100 * null['feasible_share']:.0f}%")}},
+        {"label": "Best after repair", "cells": {"run": run_checks.cell(sampler["repaired"]["best"]), "number": run_checks.cell(null["repaired"]["best"])}},
+        {"label": "Best after repair and fill", "cells": {"run": run_checks.cell(returned), "number": run_checks.cell(null["filled"]["best"])}},
+    ]
+    if longer:
+        timed = run_checks.Timed(longer["best_filled"], longer["draws"], longer["seconds"], [])
+        columns.append({"key": "time", "label": "Random words", "sub": run_checks.time_label(
+            longer["limit"], longer["limit"] if longer["whole_time"] else float("inf"), timed, "word", "words")})
+        nothing = None if longer["draws"] else run_checks.cell(text="-")
+        rows[0]["cells"]["time"] = nothing or run_checks.cell(text="")
+        rows[1]["cells"]["time"] = nothing or run_checks.cell(longer["best_repaired"])
+        rows[2]["cells"]["time"] = nothing or run_checks.cell(longer["best_filled"])
+    return run_checks.controls_block(
+        measure="Plan value", better="higher", digits=0, columns=columns, rows=rows,
+        reference={"label": "Exact optimum" if exact["proven_optimal"] else "Best plan found by the exact solver", "value": exact["objective"]},
+        reading=run_checks.reading_of(returned, null["filled"]["best"], longer["best_filled"] if longer else None, what="plan value", better="higher", digits=2),
+    )
+
+
+def _effort(key: str, sampler: Optional[Dict[str, Any]], qubo: Optional[Dict[str, Any]], exact: Dict[str, Any], seconds_used: float) -> Dict[str, Any]:
+    """What the run and the exact solver have counted."""
+    ended = "the optimum is proven" if exact["proven_optimal"] else f"time limit of {exact['time_limit_s']:g} s"
+    if not sampler:
+        rule = ended if key == "exact" else "every task has been tried once"
+        rows = [run_checks.effort_row("Decisions", run_checks.plural(exact["binaries"], "possible assignment"))] if key == "exact" else []
+        rows += [run_checks.effort_row("Time", run_checks.seconds(seconds_used), None if key == "exact" else run_checks.seconds(exact["solve_seconds"])),
+                 run_checks.effort_row("Stopped when", rule, None if key == "exact" else ended)]
+        return run_checks.effort_block(rows, None if key == "exact" else MISSION_METHODS["exact"]["label"])
+    source = sampler["source"] or {}
+    rows = [run_checks.effort_row("Decisions", f"1 QUBO of {qubo['variables']} binaries", run_checks.plural(exact["binaries"], "possible assignment"))]
+    if sampler["sweeps"] is not None:
+        rows.append(run_checks.effort_row("Samples", f"{run_checks.plural(sampler['reads'], 'read')} of {run_checks.count(sampler['sweeps'])} sweeps",
+                                          note="A sweep tries to flip every binary once."))
+    else:
+        if source.get("evaluations"):
+            rows.append(run_checks.effort_row("Training", run_checks.plural(source["evaluations"], "evaluation"),
+                                              note="Of the exact state of a circuit, computed on this server, for its angles."))
+        blocks = f" in each of {run_checks.plural(len(source['blocks']), 'circuit')}" if source.get("blocks") else ""
+        rows.append(run_checks.effort_row("Final samples", f"{run_checks.count(sampler['reads'])} shots{blocks}"))
+    rows += [
+        run_checks.effort_row("Classical steps", f"{run_checks.plural(sampler['reads'], 'plan')} repaired and filled"),
+        run_checks.effort_row("Time", run_checks.seconds(seconds_used), run_checks.seconds(exact["solve_seconds"])),
+        run_checks.effort_row("Stopped when", "all reads drawn, repaired and filled", ended),
+    ]
+    return run_checks.effort_block(rows, MISSION_METHODS["exact"]["label"])
+
+
 def solve_mission_problem(
     problem: MissionProblem,
     method: Optional[str] = None,
     config: Optional[Dict[str, Any]] = None,
+    platform: Optional[str] = None,
+    execution_mode: Optional[str] = None,
+    with_controls: bool = False,
 ) -> Dict[str, Any]:
-    """Run ``method`` on ``problem`` next to the exact referee and the greedy baseline."""
+    """Run ``method`` on ``problem`` next to the exact benchmark and the greedy baseline.
+
+    A sampler always runs next to as many random words; ``with_controls`` adds
+    as many as fit into its time.
+    """
     key, spec = resolve_method(method)
+    platform, execution_mode = resolve_run(key, platform, execution_mode)
     cfg = _validated(key, config)
     started = time.monotonic()
     steps: List[Dict[str, Any]] = []
@@ -394,7 +538,7 @@ def solve_mission_problem(
     steps.append(
         _step(
             "exact_reference",
-            "Solve the exact model as the referee",
+            "Solve the exact model as the benchmark",
             "solve" if key == "exact" else "post",
             details=dict(exact_block),
             warnings=(
@@ -417,7 +561,9 @@ def solve_mission_problem(
         )
     )
 
+    greedy_started = time.monotonic()
     greedy_plan = solve_greedy(problem, st)
+    seconds_used = time.monotonic() - greedy_started if key == "greedy" else exact_block["solve_seconds"]
     greedy_objective = objective(problem, greedy_plan)
     steps.append(
         _step(
@@ -464,28 +610,39 @@ def solve_mission_problem(
             )
         )
         # A sampler failure propagates; no classical plan stands in for it.
+        timing: Dict[str, float] = {}
         plan, sampler_block = sampling.solve_sampling(
             problem,
             reads=cfg["reads"],
-            sweeps=cfg["sweeps"],
+            sweeps=cfg.get("sweeps", 0),
             seed=cfg["seed"],
             penalty_factor=cfg["penalty_factor"],
             qubo=model,
+            draw=_device_draw(key, cfg, platform, execution_mode),
+            equal_time=with_controls,
+            timing=timing,
         )
+        seconds_used = timing["seconds"]
+        source = sampler_block["source"] or {}
         steps.append(
             _step(
                 "sampling",
-                "Sample the QUBO with simulated annealing",
+                f"Sample the QUBO with {_sampler_name(key, execution_mode, source)}",
                 "solve",
                 details={
-                    "sampler": "simulated annealing (simulator)",
+                    "sampler": _sampler_name(key, execution_mode, source),
                     "reads": sampler_block["reads"],
-                    "sweeps": sampler_block["sweeps"],
+                    **({"sweeps": sampler_block["sweeps"]} if sampler_block["sweeps"] is not None else {}),
                     "seed": sampler_block["seed"],
                     "raw": dict(sampler_block["raw"]),
+                    **{
+                        k: source[k]
+                        for k in ("blocks", "cut_couplings", "reps", "parameter_training", "device_cost")
+                        if source.get(k) is not None
+                    },
                 },
                 explanation=(
-                    "Raw reads as the annealer returned them. A raw read counts "
+                    "Raw reads as the sampler returned them. A raw read counts "
                     "as feasible only when it satisfies every constraint, the "
                     "duty limit included."
                 ),
@@ -493,7 +650,13 @@ def solve_mission_problem(
                     "feasible_share": "Share of the raw reads that satisfy every constraint.",
                     "best_feasible_objective": "Best objective among the feasible raw reads; none when no read is feasible.",
                     "lowest_energy": "Lowest QUBO energy over the reads.",
+                    "blocks": "Pairs in each circuit.",
+                    "cut_couplings": "Penalised pairs between two circuits; the repair handles them.",
+                    "reps": "Layers of each circuit.",
+                    "parameter_training": "Where the angles of the circuits were trained.",
+                    "device_cost": "Tasks, shots and dollars of the run on the device.",
                 },
+                artifacts=vendor_link_artifacts_from_runs(source.get("vendor_runs")),
             )
         )
         steps.append(
@@ -551,6 +714,23 @@ def solve_mission_problem(
     solution = _solution(problem, plan, st)
     metrics = _metrics(problem, plan, verdict["feasible"])
 
+    controls = _controls(sampler_block, returned_objective, exact_block) if sampler_block else None
+    effort = _effort(key, sampler_block, qubo_block, exact_block, seconds_used)
+    steps.append(
+        _step(
+            "checks",
+            "Compare with random words" if controls else "What the run has counted",
+            "post",
+            details={**({"reading": controls["reading"]} if controls else {}), **run_checks.lines_of(effort)},
+            explanation=(
+                "Random bitstrings take the place of the reads and go through the same repair and fill. Where "
+                "they end at the same value, the classical steps decide the plan."
+                if controls else "How much work the run took, next to the exact solver on the same instance."
+            ),
+            field_notes=run_checks.notes_of(effort, controls),
+        )
+    )
+
     diagrams = [
         charts.allocation_map(problem, plan),
         charts.duty_chart(problem, solution["asset_usage"]),
@@ -590,20 +770,38 @@ def solve_mission_problem(
     return {
         "vertical": VERTICAL,
         "method": key,
-        "method_label": spec["label"],
+        "method_label": (execution_mode == "real" and spec.get("hardware_label")) or spec["label"],
         "paradigm": spec["paradigm"],
-        "platform": spec["platforms"][0],
-        "execution_mode": spec["execution_modes"][0],
+        "platform": platform,
+        "execution_mode": execution_mode,
         "problem": problem_block,
         "solution": solution,
         "metrics": metrics,
         "reference": reference,
         "qubo": qubo_block,
         "sampler": sampler_block,
+        "controls": controls,
+        "effort": effort,
         "execution_steps": steps,
         "duration_seconds": round(time.monotonic() - started, 4),
         "problem_size": len(st.pairs),
     }
+
+
+def device_circuits(scenario_id: str, platform: Optional[str], custom: Optional[Dict[str, Any]] = None) -> List[int]:
+    """Pairs in every circuit a gate run of this scenario measures; nothing is sampled."""
+    problem = _scenario(scenario_id, custom)
+    return [len(group) for group in device_blocks(build_qubo(problem), "real", platform)]
+
+
+def _scenario(scenario_id: Optional[str], custom: Optional[Dict[str, Any]]) -> MissionProblem:
+    if (scenario_id or "").strip().lower() == CUSTOM_SCENARIO_ID:
+        settings = dict(custom or {})
+        unknown = sorted(set(settings) - {"asset_count", "task_count", "seed"})
+        if unknown:
+            raise ValueError(f"unknown custom scenario setting(s): {unknown}")
+        return build_custom_scenario(**settings)
+    return get_scenario(scenario_id)
 
 
 def solve_scenario(
@@ -611,14 +809,11 @@ def solve_scenario(
     method: Optional[str] = None,
     config: Optional[Dict[str, Any]] = None,
     custom: Optional[Dict[str, Any]] = None,
+    platform: Optional[str] = None,
+    execution_mode: Optional[str] = None,
+    with_controls: bool = False,
 ) -> Dict[str, Any]:
     """Build a preset or a custom scenario and solve it."""
-    if (scenario_id or "").strip().lower() == CUSTOM_SCENARIO_ID:
-        settings = dict(custom or {})
-        unknown = sorted(set(settings) - {"asset_count", "task_count", "seed"})
-        if unknown:
-            raise ValueError(f"unknown custom scenario setting(s): {unknown}")
-        problem = build_custom_scenario(**settings)
-    else:
-        problem = get_scenario(scenario_id)
-    return solve_mission_problem(problem, method=method, config=config)
+    return solve_mission_problem(
+        _scenario(scenario_id, custom), method=method, config=config, platform=platform, execution_mode=execution_mode, with_controls=with_controls
+    )

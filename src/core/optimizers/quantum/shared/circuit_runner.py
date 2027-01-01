@@ -15,7 +15,8 @@ Execution modes
 ``simulator``  Local Qiskit Aer. Seeded, free, state-vector bound.
 ``real``       Vendor hardware via the tenant's BYOK credential. IBM goes
                through Qiskit Runtime ``SamplerV2``; IonQ through the
-               ``qiskit-ionq`` provider.
+               ``qiskit-ionq`` provider; the devices of Amazon Braket (IonQ,
+               IQM, Rigetti, AQT) through ``braket_runner``.
 
 Real-hardware runs submit every circuit as ONE job wherever the provider
 allows it. A QAOA outer loop that queues one job per objective evaluation
@@ -32,6 +33,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence
 
+from core.hardware_platforms import BRAKET_GATE_PLATFORMS, GATE_PLATFORMS, PLATFORMS
+from core.optimizers.quantum.shared.circuit_groups import group
 from core.vertical_hardware import SIM_BYOK_PLATFORMS
 
 logger = logging.getLogger(__name__)
@@ -40,10 +43,18 @@ logger = logging.getLogger(__name__)
 LOCAL_PLATFORMS = frozenset({"", "cpu", "local", "aer", "simulator", "none"})
 
 #: Platform -> BYOK vendor name in ``tenant_quantum_credentials``.
-PLATFORM_VENDOR = {
-    "ibm": "ibm_quantum",
-    "ionq": "ionq",
-}
+PLATFORM_VENDOR = {key: PLATFORMS[key].vendor for key in GATE_PLATFORMS}
+
+#: Longest wait for a device. After two hours the message broker hands an unanswered job to another
+#: worker, and the run would be sent and paid a second time.
+MAX_WAIT_SECONDS = 5_400
+
+
+def waited_too_long(name: str) -> "HardwareUnavailableError":
+    return HardwareUnavailableError(
+        f"{name} did not start the job within {MAX_WAIT_SECONDS // 60} minutes. It was cancelled and is not "
+        "billed. Try again when the queue is shorter, or pick another device."
+    )
 
 
 class HardwareUnavailableError(RuntimeError):
@@ -72,6 +83,8 @@ class CircuitRunResult:
     #: Qubit count after transpilation onto the device coupling map. Real
     #: devices route through SWAPs, so this exceeds the logical width.
     physical_qubits: Optional[int] = None
+    #: Tasks, shots and dollars where the provider has a price per shot.
+    cost: Optional[Dict[str, Any]] = None
 
     def provenance(self) -> Dict[str, Any]:
         return {
@@ -81,6 +94,7 @@ class CircuitRunResult:
             "shots": self.shots,
             "vendor_runs": self.vendor_runs,
             "physical_qubits": self.physical_qubits,
+            "device_cost": self.cost,
         }
 
 
@@ -287,6 +301,8 @@ def device_qubit_width(platform: Optional[str], *, hardware: bool = True) -> Opt
     if key == "ionq":
         backend = ionq_qpu_backend() if hardware else "ionq_simulator"
         return _DEVICE_QUBITS.get(backend.strip().lower())
+    if key in PLATFORMS:
+        return PLATFORMS[key].qubits
     return _DEVICE_QUBITS.get(key)
 
 
@@ -350,6 +366,19 @@ _LOCAL_SIMULATORS = {"aer": _run_aer, "statevector": _run_statevector}
 # ---------------------------------------------------------------------------
 
 
+def _ibm_result(job: Any, name: str) -> Any:
+    """The result of an IBM job; one that is still queued after the longest wait is cancelled."""
+    from qiskit_ibm_runtime.exceptions import RuntimeJobTimeoutError  # noqa: PLC0415
+
+    try:
+        return job.result(timeout=MAX_WAIT_SECONDS)
+    except RuntimeJobTimeoutError:
+        if "QUEUED" not in str(job.status()).upper():
+            return job.result(timeout=MAX_WAIT_SECONDS)
+        job.cancel()
+        raise waited_too_long(name) from None
+
+
 def _run_ibm(
     circuits: Sequence[Any],
     *,
@@ -389,7 +418,11 @@ def _run_ibm(
     )
 
     pm = generate_preset_pass_manager(optimization_level=3, backend=backend)
-    isa_circuits = [pm.run(c) for c in circuits]
+    # Circuits that differ in angles only are compiled once, so they run on the same qubits.
+    isa_circuits: List[Any] = [None] * len(circuits)
+    for entry in group(circuits):
+        for place, circuit in zip(entry.members, entry.bound(pm.run(entry.template))):
+            isa_circuits[place] = circuit
 
     sampler = SamplerV2(mode=backend)
     # Dynamical decoupling idles the qubits that are waiting on the critical
@@ -407,7 +440,7 @@ def _run_ibm(
         job_id = job.job_id()
     except Exception:  # noqa: BLE001  # nosec B110
         job_id = None
-    result = job.result()
+    result = _ibm_result(job, backend_name)
 
     counts = [
         _counts_from_databin(result[idx].data, _creg_name(circuits[idx]))
@@ -520,6 +553,31 @@ def _run_ionq(
 
 
 _REAL_RUNNERS = {"ibm": _run_ibm, "ionq": _run_ionq}
+#: Every platform a real run can name.
+REAL_PLATFORMS = frozenset(_REAL_RUNNERS) | frozenset(BRAKET_GATE_PLATFORMS)
+
+
+def check_hardware(
+    platform: Optional[str],
+    execution_mode: Optional[str],
+    *,
+    circuits: int,
+    shots: int,
+    min_qubits: int = 1,
+    max_cost_usd: Optional[float] = None,
+) -> Optional[float]:
+    """Refuse a hardware run that cannot be sent, before any time is spent on training.
+
+    Returns its largest cost in dollars where the provider has a price per shot, else ``None``.
+    """
+    key = (platform or "").strip().lower()
+    if (execution_mode or "").strip().lower() != "real" or key not in BRAKET_GATE_PLATFORMS:
+        return None
+    from core.optimizers.quantum.shared.braket_runner import check_braket  # noqa: PLC0415
+
+    return check_braket(
+        key, circuits=circuits, shots=shots, min_qubits=min_qubits, max_cost_usd=max_cost_usd
+    )
 
 
 def run_measured_circuits(
@@ -532,22 +590,31 @@ def run_measured_circuits(
     job_label: str = "sample",
     min_qubits: int = 1,
     simulator: str = "aer",
+    max_cost_usd: Optional[float] = None,
 ) -> CircuitRunResult:
     """Execute ``circuits`` and return per-circuit counts plus provenance.
 
     Every circuit must already contain its own measurements. Raises
     :class:`HardwareUnavailableError` when ``execution_mode='real'`` cannot
-    be honoured; the caller decides whether that is fatal.
+    be honoured; the caller decides whether that is fatal. ``max_cost_usd``
+    limits a run on Amazon Braket; without it the platform's limit holds.
     """
     key = (platform or "").strip().lower()
     mode = (execution_mode or "simulator").strip().lower()
 
     if mode == "real":
+        if key in BRAKET_GATE_PLATFORMS:
+            from core.optimizers.quantum.shared.braket_runner import run_braket  # noqa: PLC0415
+
+            return run_braket(
+                circuits, platform=key, shots=shots, job_label=job_label,
+                min_qubits=min_qubits, max_cost_usd=max_cost_usd,
+            )
         runner = _REAL_RUNNERS.get(key)
         if runner is None:
             raise HardwareUnavailableError(
                 f"real-hardware execution is not wired for platform '{platform}'; "
-                f"supported: {', '.join(sorted(_REAL_RUNNERS))}"
+                f"supported: {', '.join(sorted(REAL_PLATFORMS))}"
             )
         return runner(
             circuits, shots=shots, job_label=job_label, min_qubits=min_qubits
@@ -613,7 +680,7 @@ def runs_on_vendor_cloud(
     key = (platform or "").strip().lower()
     mode = (execution_mode or "simulator").strip().lower()
     if mode == "real":
-        return key in _REAL_RUNNERS
+        return key in REAL_PLATFORMS
     if key not in SIM_BYOK_PLATFORMS:
         return False
     return bool(resolve_tenant_token(PLATFORM_VENDOR.get(key, key)))

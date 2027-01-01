@@ -1,4 +1,4 @@
-"""E7 — Is the quantum sampler better than classical configuration selection?
+"""E7 - Is the quantum sampler better than classical configuration selection?
 
 SQD diagonalizes in the product of the distinct alpha- and beta-strings it is
 given. We therefore compare *subspaces*: for each N2 setting of E4, build

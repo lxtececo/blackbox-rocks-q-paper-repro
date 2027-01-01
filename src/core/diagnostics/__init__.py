@@ -47,14 +47,14 @@ __all__ = [
     "allocation_drift_chart",
     "iter_wallclock_chart",
     "spectrum_chart",
-    # 7-QAP.25 Slice 4b — D-Wave sampleset diagnostics
+    # 7-QAP.25 Slice 4b - D-Wave sampleset diagnostics
     "sample_energy_histogram_chart",
     "best_energy_trace_chart",
     # 7-QAP.25 Slice 1 recorder
     "OptimizationTrace",
     "DEFAULT_MAX_ITERS",
     "is_globally_enabled",
-    # F24 — Vendor portal deep-links
+    # F24 - Vendor portal deep-links
     "VENDOR_LABELS",
     "build_portal_url",
     "vendor_link_artifact",

@@ -1,7 +1,7 @@
-"""E12 - SqDRIFT subspaces against a proper classical selected-CI referee.
+"""E12 - SqDRIFT subspaces against a proper classical selected-CI benchmark.
 
 E7 compared SqDRIFT with random and singles-and-doubles string selection and
-named heat-bath selected CI as "the proper referee". This experiment runs it.
+named heat-bath selected CI as "the proper benchmark". This experiment runs it.
 
 For N2 (10 orbitals, 14 electrons, FCI dimension 14 400) at equilibrium and at
 1.8 A, and for each SqDRIFT effort level (circuits per time step) over 5 seeds:
@@ -28,6 +28,10 @@ For N2 (10 orbitals, 14 electrons, FCI dimension 14 400) at equilibrium and at
 
 All product-space diagonalisations use PySCF selected_ci.kernel_fixed_space,
 so every selection rule is scored by the same solver.
+
+The steps are functions of the problem (sqdrift_row, sci_row, check_solver,
+score_controls, summarise), so that E35 can run this protocol on the same
+molecule in other orbitals. main() is E12 as it was run.
 """
 
 from __future__ import annotations
@@ -84,9 +88,7 @@ def fixed_space_error(p, strs_a, strs_b):
     return 1000.0 * (float(e) - p.fci_energy), int(len(sa) * len(sb))
 
 
-def _sqdrift_cell(args):
-    bond, cpt, seed = args
-    p = problem_for(bond)
+def sqdrift_row(p, bond, cpt, seed):
     na, nb = p.nelec
     started = time.time()
     circuits, _ = build_sqdrift_circuits(p, circuits_per_time=cpt, seed=seed)
@@ -109,15 +111,23 @@ def _sqdrift_cell(args):
             "distinct_strings": len(strings), "wall_s": round(time.time() - started, 1)}
 
 
-def _sci_cell(args):
-    bond, cut = args
-    p = problem_for(bond)
+def _sqdrift_cell(args):
+    bond, cpt, seed = args
+    return sqdrift_row(problem_for(bond), bond, cpt, seed)
+
+
+def sci_row(p, bond, cut):
     sci = selected_ci.SCI()
     sci.select_cutoff = float(cut)
     sci.ci_coeff_cutoff = float(cut)
     e, c = sci.kernel(p.h1e, p.h2e, p.norb, p.nelec, ecore=p.ecore)
     return {"bond": bond, "cutoff": float(cut), "dim": int(len(c._strs[0]) * len(c._strs[1])),
             "err": 1000.0 * (float(e) - p.fci_energy)}
+
+
+def _sci_cell(args):
+    bond, cut = args
+    return sci_row(problem_for(bond), bond, cut)
 
 
 def fci_marginal_order(p):
@@ -137,44 +147,31 @@ def interp_err(curve, dim):
     return None  # outside the measured range of resolvable errors: not extrapolated
 
 
-def main() -> None:
-    t0 = time.time()
-    for bond in (None, 1.8):  # solver sanity: the full product space reproduces FCI
-        p = problem_for(bond)
-        allstr = [int(s) for s in cistring.make_strings(range(p.norb), p.nelec[0])]
-        err, dim = fixed_space_error(p, allstr, allstr)
-        assert abs(err) < SOLVER_FLOOR_MHA and dim == math.comb(p.norb, p.nelec[0]) ** 2, (err, dim)
-        # string convention: the lowest-orbital determinant alone gives the Hartree-Fock energy
-        hf = to_int([1] * p.nelec[0] + [0] * (p.norb - p.nelec[0]))
-        hf_err, _ = fixed_space_error(p, [hf], [hf])
-        assert abs(hf_err - 1000.0 * (p.hf_energy - p.fci_energy)) < SOLVER_FLOOR_MHA, (hf_err, p.hf_energy, p.fci_energy)
-    workers = pool_workers()
-    with ProcessPoolExecutor(max_workers=workers) as ex:
-        sq_rows = list(ex.map(_sqdrift_cell, [(b, c, s) for b, c in SETTINGS for s in SEEDS]))
-        sci = list(ex.map(_sci_cell, [(b, c) for b in (None, 1.8) for c in SCI_CUTOFFS]))
-        repeat = ex.submit(_sqdrift_cell, tuple(SETTINGS[0]) + (SEEDS[0],)).result()
+def check_solver(p):
+    """Solver sanity: the full product space reproduces FCI, the lowest determinant Hartree-Fock."""
+    allstr = [int(s) for s in cistring.make_strings(range(p.norb), p.nelec[0])]
+    err, dim = fixed_space_error(p, allstr, allstr)
+    assert abs(err) < SOLVER_FLOOR_MHA and dim == math.comb(p.norb, p.nelec[0]) ** 2, (err, dim)
+    # string convention: the lowest-orbital determinant alone gives the Hartree-Fock energy
+    hf = to_int([1] * p.nelec[0] + [0] * (p.norb - p.nelec[0]))
+    hf_err, _ = fixed_space_error(p, [hf], [hf])
+    assert abs(hf_err - 1000.0 * (p.hf_energy - p.fci_energy)) < SOLVER_FLOOR_MHA, (hf_err, p.hf_energy, p.fci_energy)
 
-    first = sq_rows[0]
-    reproducibility = {
-        "setting": [SETTINGS[0][0], SETTINGS[0][1], SEEDS[0]],
-        "platform_err": [first["platform_err"], repeat["platform_err"]],
-        "platform_dim": [first["platform_dim"], repeat["platform_dim"]],
-        "bit_identical": first["platform_err"] == repeat["platform_err"] and first["platform_dim"] == repeat["platform_dim"],
-    }
-    print("same seed, second process:", reproducibility)
 
+def score_controls(sq_rows, sci, problem_of):
+    """Add the classical selections at each run's dimension to ``sq_rows``; return the S+D point per bond."""
     fci_dim = math.comb(10, 7) ** 2
     sd = {}
     for bond in (None, 1.8):
-        p = problem_for(bond)
+        p = problem_of(bond)
         strs = sd_strings(p)
         err, dim = fixed_space_error(p, strs, strs)
         sd["eq" if bond is None else str(bond)] = {"err": err, "dim": dim, "strings": len(strs), "coverage": dim / fci_dim}
         print(f"N2 {bond} S+D strings: {err:.4f} mHa at dim {dim}")
 
-    oracle_order = {b: fci_marginal_order(problem_for(b)) for b in (None, 1.8)}
+    oracle_order = {b: fci_marginal_order(problem_of(b)) for b in (None, 1.8)}
     for r in sq_rows:
-        p = problem_for(r["bond"])
+        p = problem_of(r["bond"])
         k = max(2, int(round(math.sqrt(r["platform_dim"]))))
         top = oracle_order[r["bond"]][:k]
         r["oracle_err"], r["oracle_dim"] = fixed_space_error(p, top, top)
@@ -192,7 +189,12 @@ def main() -> None:
         print(f"N2 {r['bond']} cpt={r['cpt']:3d} s={r['seed']} D={r['platform_dim']:5d} "
               f"platform={r['platform_err']:.2f} full={r['sq_full_err']:.2f}@{r['sq_full_dim']} "
               f"random={r['random_err']:.1f} sci={r['sci_err_at_dim']} oracle={r['oracle_err']:.3f}")
+    return sd
 
+
+def summarise(sq_rows):
+    """One entry per setting: means with 95% intervals over the seeds, and the counts."""
+    fci_dim = math.comb(10, 7) ** 2
     summary = []
     for bond, cpt in SETTINGS:
         sel = [r for r in sq_rows if r["bond"] == bond and r["cpt"] == cpt]
@@ -215,6 +217,30 @@ def main() -> None:
             "platform_worse_than_sci_runs": sum(r["platform_err"] > r["sci_err_at_dim"] for r in sel if r["sci_err_at_dim"]),
             "sq_full_over_sci": mean_ci([f / s for f, s in full_pairs]) if full_pairs else None,
         })
+    return summary
+
+
+def main() -> None:
+    t0 = time.time()
+    for bond in (None, 1.8):
+        check_solver(problem_for(bond))
+    workers = pool_workers()
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        sq_rows = list(ex.map(_sqdrift_cell, [(b, c, s) for b, c in SETTINGS for s in SEEDS]))
+        sci = list(ex.map(_sci_cell, [(b, c) for b in (None, 1.8) for c in SCI_CUTOFFS]))
+        repeat = ex.submit(_sqdrift_cell, tuple(SETTINGS[0]) + (SEEDS[0],)).result()
+
+    first = sq_rows[0]
+    reproducibility = {
+        "setting": [SETTINGS[0][0], SETTINGS[0][1], SEEDS[0]],
+        "platform_err": [first["platform_err"], repeat["platform_err"]],
+        "platform_dim": [first["platform_dim"], repeat["platform_dim"]],
+        "bit_identical": first["platform_err"] == repeat["platform_err"] and first["platform_dim"] == repeat["platform_dim"],
+    }
+    print("same seed, second process:", reproducibility)
+
+    sd = score_controls(sq_rows, sci, problem_for)
+    summary = summarise(sq_rows)
     save("e12_sqd_selected_ci", {"settings": SETTINGS, "seeds": SEEDS, "shots": SHOTS,
                                  "sci_curve": sci, "sd_strings": sd, "reproducibility": reproducibility,
                                  "rows": sq_rows, "summary": summary,

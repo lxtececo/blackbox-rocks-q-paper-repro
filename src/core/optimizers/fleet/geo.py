@@ -2,7 +2,7 @@
 
 Distances are great-circle (haversine) kilometres. Road networks are
 approximated with a configurable detour factor so the classical baseline
-and the quantum encodings share one consistent cost model — the whole
+and the quantum encodings share one consistent cost model - the whole
 point of the comparison is that only the *assignment* differs.
 """
 
@@ -61,7 +61,7 @@ class DistanceOracle:
 
     620 delivery points + 3 depots is a 623x623 matrix (~388k entries).
     Materialising it eagerly costs ~3 MB and a noticeable startup burn on
-    every replan, so entries are cached on first use instead — routes only
+    every replan, so entries are cached on first use instead - routes only
     ever touch a sparse slice of the matrix.
     """
 
@@ -80,6 +80,10 @@ class DistanceOracle:
     def has(self, point_id: str) -> bool:
         return point_id in self._coords
 
+    def add_point(self, point_id: str, lat: float, lon: float) -> None:
+        """One more point, such as the place where a truck is now. An id is used once."""
+        self._coords[point_id] = (float(lat), float(lon))
+
     def coords(self, point_id: str) -> Tuple[float, float]:
         return self._coords[point_id]
 
@@ -93,11 +97,18 @@ class DistanceOracle:
         try:
             lat1, lon1 = self._coords[a]
             lat2, lon2 = self._coords[b]
-        except KeyError as exc:  # pragma: no cover — programming error
+        except KeyError as exc:  # pragma: no cover - programming error
             raise KeyError(f"unknown point in distance oracle: {exc}") from exc
         value = road_km(lat1, lon1, lat2, lon2, self._detour)
         self._cache[key] = value
         return value
+
+    def fill(self) -> None:
+        """Every distance at once, so that none of two runs that are timed pays for the other."""
+        ids = list(self._coords)
+        for i, a in enumerate(ids):
+            for b in ids[:i]:
+                self.km(a, b)
 
     def path_km(self, sequence: Sequence[str]) -> float:
         """Total distance along an ordered sequence of point ids."""
@@ -116,7 +127,7 @@ def centroid(points: Sequence[Tuple[float, float]]) -> Tuple[float, float]:
 
 
 def bounding_box(points: Sequence[Tuple[float, float]]) -> Tuple[float, float, float, float]:
-    """(min_lat, min_lon, max_lat, max_lon) — used for the SVG map viewport."""
+    """(min_lat, min_lon, max_lat, max_lon) - used for the SVG map viewport."""
     if not points:
         return (0.0, 0.0, 0.0, 0.0)
     lats: List[float] = [p[0] for p in points]

@@ -3,11 +3,12 @@
 One authority for "what does this network cost", used by the classical
 baseline, the quantum decode path and the comparison block alike. If the
 baseline and the QUBO disagreed on cost, the optimality gap would be
-meaningless — the same reason F6 shares one distance oracle across solvers.
+meaningless - the same reason F6 shares one distance oracle across solvers.
 """
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -76,6 +77,33 @@ def build_solution(
     )
 
 
+def plan_violations(problem: NetworkProblem, solution: NetworkSolution) -> List[str]:
+    """What this plan breaks, in words. Empty for a plan that can be carried out.
+
+    Every rule of the instance is checked here on the plan itself: the most
+    sites, the required sites, one serving site for each demand point, and the
+    capacity. No solver's own bookkeeping counts.
+    """
+    out: List[str] = []
+    opened = {a.site_id for a in solution.allocations}
+    if problem.max_open_sites and len(opened) > problem.max_open_sites:
+        out.append(f"{len(opened)} sites are open, at most {problem.max_open_sites} are allowed")
+    closed = [s.name or s.id for s in problem.sites if s.must_open and s.id not in opened]
+    if closed:
+        out.append(f"required sites are not open: {', '.join(closed)}")
+    served = Counter(d for a in solution.allocations for d in a.demand_point_ids)
+    lost = sum(served[d.id] == 0 for d in problem.demand_points)
+    if lost:
+        out.append(f"{lost} of {len(problem.demand_points)} demand points are not served")
+    twice = sum(served[d.id] > 1 for d in problem.demand_points)
+    if twice:
+        out.append(f"{twice} demand points are served by more than one site")
+    overflow = sum(a.overflow for a in solution.allocations)
+    if overflow > 1e-6:
+        out.append(f"{overflow:,.1f} units are assigned beyond the capacity of their site")
+    return out
+
+
 def finalise_solution(
     problem: NetworkProblem, solution: NetworkSolution
 ) -> NetworkSolution:
@@ -86,6 +114,7 @@ def finalise_solution(
     open_capacity = sum(a.capacity for a in solution.allocations)
 
     utilisations = [a.utilization_pct for a in solution.allocations if a.capacity > 0]
+    violations = plan_violations(problem, solution)
 
     solution.metrics = {
         "open_site_count": len(solution.allocations),
@@ -108,7 +137,9 @@ def finalise_solution(
         "fixed_cost": round(solution.fixed_cost, 3),
         "transport_cost": round(solution.transport_cost, 3),
         "total_cost": solution.total_cost,
-        "feasible": len(solution.unassigned) == 0 and overflow <= 1e-6,
+        "max_open_sites": problem.max_open_sites,
+        "feasible": not violations,
+        "violations": violations,
     }
     return solution
 
@@ -120,15 +151,22 @@ def compare_solutions(
 
     Positive ``total_cost_gap_pct`` means the candidate is WORSE. F6 shipped a
     first cut 38-51% worse than its baseline and only caught it because this
-    number was in the envelope, so it stays prominent here.
+    number was in the envelope, so it stays prominent here. A plan that breaks
+    a rule can cost less than any valid one, so there is no gap when either of
+    the two is not feasible; both costs stay.
     """
     base_cost = baseline.total_cost
     cand_cost = candidate.total_cost
-    gap_pct = (
-        100.0 * (cand_cost - base_cost) / base_cost if base_cost > 0 else 0.0
-    )
+    feasible = [bool(s.metrics.get("feasible", False)) for s in (candidate, baseline)]
+    gap_pct = None
+    if all(feasible):
+        gap_pct = 100.0 * (cand_cost - base_cost) / base_cost if base_cost > 0 else 0.0
 
     caveats: List[str] = []
+    for label, solution, ok in (("This plan", candidate, feasible[0]), ("The baseline", baseline, feasible[1])):
+        if not ok:
+            broken = "; ".join(solution.metrics.get("violations") or []) or "a rule is not met"
+            caveats.append(f"{label} cannot be carried out, so its cost is not compared: {broken}.")
     if candidate.unassigned:
         caveats.append(
             f"{len(candidate.unassigned)} demand point(s) left unassigned - "
@@ -141,7 +179,7 @@ def compare_solutions(
             "no capacity term: capacity is handled by a classical repair after "
             "sampling, and this plan still exceeds it. Treat the plan as advisory."
         )
-    if gap_pct > 0:
+    if gap_pct is not None and gap_pct > 0:
         caveats.append(
             f"Costs {gap_pct:.2f}% more than the classical baseline on the "
             "identical instance."
@@ -150,11 +188,11 @@ def compare_solutions(
     return {
         "baseline_total_cost": base_cost,
         "candidate_total_cost": cand_cost,
-        "total_cost_gap": round(cand_cost - base_cost, 3),
-        "total_cost_gap_pct": round(gap_pct, 3),
+        "total_cost_gap": None if gap_pct is None else round(cand_cost - base_cost, 3),
+        "total_cost_gap_pct": None if gap_pct is None else round(gap_pct, 3),
         "baseline_open_sites": len(baseline.allocations),
         "candidate_open_sites": len(candidate.allocations),
-        "baseline_feasible": bool(baseline.metrics.get("feasible", False)),
-        "candidate_feasible": bool(candidate.metrics.get("feasible", False)),
+        "baseline_feasible": feasible[1],
+        "candidate_feasible": feasible[0],
         "caveats": caveats,
     }

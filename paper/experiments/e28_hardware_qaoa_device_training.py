@@ -528,7 +528,7 @@ def analyse_counts(instances: list, bindings: dict, counts: list, training: dict
                      "sampled_mean_cost": mean_cost[0], "p_optimum": row["p_optimum"], "optimum_shots": row["optimum_shots"],
                      "p_optimum_uniform": row["p_optimum_uniform"], "batches": row["batches"],
                      "batch_optimal": row["batch_optimal"], "batch_gap": row["batch_gap"], "ideal_ratio": row["ideal_ratio"],
-                     "ideal_p_optimum": row["ideal_p_optimum"], "referee_agrees": row["referee_agrees"]})
+                     "ideal_p_optimum": row["ideal_p_optimum"], "benchmark_agrees": row["benchmark_agrees"]})
 
     def grouped(field: str) -> dict:
         return {group: {i: float(np.mean([r[field] for r in rows if r["instance"] == i and r["arm"] in members]))

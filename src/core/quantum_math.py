@@ -3,7 +3,7 @@
 Single authority for the QUBO → Ising conversion used across the IBM,
 Google Cirq, and IonQ optimizer paths. Every gate-based optimizer that
 encodes a portfolio selection problem as a QUBO must convert through
-these helpers — never hand-roll the substitution again.
+these helpers - never hand-roll the substitution again.
 
 Canonical forms
 ---------------
@@ -30,7 +30,7 @@ Traps (learned the hard way in F29, 2026-07-29)
    already adds ``Q_ji/4`` shares into ``h[i]``, the diagonal term MUST
    accumulate (``h[i] -= q_i/2``), never assign.
 2. ``z = 1 − 2·bits`` matches ``x = (1−z)/2`` (x=1 ↔ z=−1). Evaluating
-   ``z @ J @ z`` with an upper-triangular J counts each pair ONCE — do
+   ``z @ J @ z`` with an upper-triangular J counts each pair ONCE - do
    not divide by 2.
 3. Qiskit ``SparsePauliOp`` strings: leftmost char acts on qubit n−1,
    rightmost on qubit 0. Logical qubit i sits at string index ``n−1−i``.
@@ -101,7 +101,7 @@ def symmetric_matrix_to_pair(
         binary variables (when ``diagonal_into_linear``).
 
     Returns:
-        (q_out, Q) — Q upper-triangular pair coefficients, ready for
+        (q_out, Q) - Q upper-triangular pair coefficients, ready for
         ``qubo_pair_to_ising``.
     """
     q = np.asarray(q, dtype=float).copy()
@@ -137,7 +137,7 @@ def ising_energy(
 
     ``bits`` are x-values in {0,1}; internally mapped with z = 1 − 2·bits
     (x=1 ↔ z=−1, matching x = (1−z)/2). ``J`` is upper-triangular so
-    ``z @ J @ z`` counts each pair exactly once — no /2.
+    ``z @ J @ z`` counts each pair exactly once - no /2.
     """
     bits = np.asarray(bits, dtype=int)
     z = 1.0 - 2.0 * bits
@@ -172,7 +172,7 @@ def cardinality_penalty_params(
       (using xᵢ² = xᵢ), i.e.
         q_i += λ(1 − 2K),  Q_ij += 2λ,  const += λK².
 
-    Returns the updated (q, Q, const_add) — Q stays upper-triangular.
+    Returns the updated (q, Q, const_add) - Q stays upper-triangular.
     """
     q = np.asarray(q, dtype=float).copy()
     Q = np.asarray(Q, dtype=float).copy()
@@ -193,7 +193,7 @@ def cardinality_penalty_lambda(
     """Heuristic λ scale for the cardinality penalty.
 
     Matches the historical IonQ heuristic: ``max(cov_scale, ret_scale) * n``
-    — large enough to dominate any single covariance/return term so a
+    - large enough to dominate any single covariance/return term so a
     violation of Σx = K always costs more than any plausible objective gain.
     """
     cov = np.asarray(covariance, dtype=float)
@@ -252,7 +252,7 @@ def pauli_labels_for_qubit_pair(
     """Qiskit Pauli-string label with Z on logical qubit i (and j).
 
     Qiskit convention: leftmost char acts on qubit n−1, rightmost on
-    qubit 0 — so logical qubit ``i`` sits at string index ``n−1−i``.
+    qubit 0 - so logical qubit ``i`` sits at string index ``n−1−i``.
     """
     label = ["I"] * n
     label[n - 1 - i] = "Z"

@@ -12,9 +12,11 @@ from __future__ import annotations
 import logging
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from core import run_checks
 from core.diagnostics.vendor_links import vendor_link_artifacts_from_runs
+from core.hardware_platforms import GATE_PLATFORMS
 from core.optimizers.quantum.shared.circuit_runner import runs_on_vendor_cloud
 from core.optimizers.network.classical import solve_classical
 from core.optimizers.network.evaluate import compare_solutions
@@ -118,13 +120,13 @@ NETWORK_METHODS: Dict[str, Dict[str, Any]] = {
         "paradigm": "ibm-quantum",
         "family": "gate",
         "backend": "gate",
-        "platforms": ["ibm", "ionq"],
+        "platforms": list(GATE_PLATFORMS),
         "execution_modes": ["simulator", "real"],
         "baseline": False,
         "description": (
             "The same QUBO mapped to an Ising Hamiltonian and sampled with "
-            "QAOA. Parameters train on a simulator; in real mode the final "
-            "circuit is measured on an IBM or IonQ device. Small scenarios "
+            "QAOA. Parameters train on a simulator; on real hardware the final "
+            "circuit is measured on the chosen device. Small scenarios "
             f"only (<= {MAX_GATE_QUBITS} binaries on a simulator, "
             f"<= {MAX_REAL_GATE_QUBITS} on hardware). " + _NO_CAPACITY_TERM
         ),
@@ -374,6 +376,87 @@ def _comparison_artifact(comparison: Dict[str, Any]) -> Dict[str, Any]:
     )
 
 
+def _effort(key: str, diagnostics: Dict[str, Any], summary: Dict[str, Any], exact_ref: Optional[Dict[str, Any]], seconds_used: float) -> Dict[str, Any]:
+    """What the run and the exact solver have counted."""
+    d = diagnostics
+    exact = exact_ref if exact_ref and exact_ref.get("available") else None
+    rows: List[Optional[Dict[str, Any]]] = []
+    if "reads" in d:
+        rows.append(run_checks.effort_row("Decisions", f"1 QUBO of {summary['n_vars']} binaries"))
+        if "optimizer_iterations" in d:
+            rows.append(run_checks.effort_row(
+                "Training", f"{run_checks.plural(d['optimizer_iterations'], 'evaluation')} of {run_checks.count(d['shots'])} shots",
+                note="On the simulator, for the angles of the circuit."))
+            rows.append(run_checks.effort_row("Final samples", f"{run_checks.count(d['shots'])} shots"))
+        elif "sweeps" in d:
+            rows.append(run_checks.effort_row("Samples", f"{run_checks.plural(d['restarts'], 'start')} of {run_checks.count(d['sweeps'])} sweeps",
+                                              note="A sweep tries to flip every binary once."))
+        else:
+            rows.append(run_checks.effort_row("Samples", run_checks.plural(d["reads"], "read")))
+        rows.append(run_checks.effort_row(
+            "Classical steps", f"every demand point assigned again, {run_checks.plural(d.get('sites_closed', 0), 'site')} closed, "
+                               f"{run_checks.plural(d.get('sites_exchanged', 0), 'site')} exchanged" if d.get("classical_polish_applied") else "none"))
+        ended = "all samples drawn, no exchange of sites lowers the cost any more"
+    elif key == "exact-milp":
+        ended = "the optimum is proven" if d.get("proven_optimal") else "time limit"
+    else:
+        ended = "no exchange of sites lowers the cost any more"
+    rows.append(run_checks.effort_row("Time", run_checks.seconds(seconds_used), run_checks.seconds(exact["elapsed_ms"] / 1000) if exact else None))
+    rows.append(run_checks.effort_row(
+        "Stopped when", ended, None if exact is None else "the optimum is proven" if exact["proven_optimal"] else "time limit"))
+    return run_checks.effort_block(rows, "Exact solver (HiGHS)" if exact else None)
+
+
+def _controls(problem: NetworkProblem, solution: NetworkSolution, diagnostics: Dict[str, Any], exact_ref: Optional[Dict[str, Any]],
+              once: Callable[[int, int], Tuple[NetworkSolution, Dict[str, Any]]], seconds_used: float) -> Dict[str, Any]:
+    """The plan next to plans from random words, which take the same steps. ``once(words, number)`` makes one."""
+    words = diagnostics["reads"]
+
+    def cost(plan: Tuple[NetworkSolution, Dict[str, Any]]) -> Tuple[bool, float]:
+        return not plan[0].metrics.get("feasible"), plan[0].total_cost
+
+    started = time.monotonic()
+    first = once(words, 0)
+    spent = time.monotonic() - started
+    budget = min(seconds_used, run_checks.CONTROL_SECONDS)
+    timed = run_checks.passes_in_time(budget, first, spent, lambda number: once(words, number), cost)
+    plans = {"run": (solution, diagnostics), "number": first, "time": timed.best}
+    valid = {k: p is not None and bool(p[0].metrics.get("feasible")) for k, p in plans.items()}
+
+    def row(label: str, value: Callable[[NetworkSolution, Dict[str, Any]], Dict[str, Any]]) -> Dict[str, Any]:
+        return {"label": label, "cells": {k: run_checks.cell(text="-") if p is None else value(*p) for k, p in plans.items()}}
+
+    return run_checks.controls_block(
+        measure="Total cost", better="lower", digits=0,
+        columns=[
+            {"key": "run", "label": "This run", "sub": ""},
+            {"key": "number", "label": "Random words", "sub": f"same number, {run_checks.count(words)}"},
+            {"key": "time", "label": "Random words", "sub": run_checks.time_label(budget, seconds_used, timed)},
+        ],
+        rows=[
+            row("As sampled", lambda _, d: run_checks.cell(d["raw_total_cost"], valid=d["raw_feasible"])),
+            row("Sites kept, demand assigned again", lambda _, d: run_checks.cell(d["repaired_total_cost"], valid=bool(d["repaired_feasible"]))),
+            row("Returned plan, after local search", lambda s, _: run_checks.cell(s.total_cost, valid=bool(s.metrics.get("feasible")))),
+        ],
+        reference={"label": "Exact optimum" if exact_ref["proven_optimal"] else "Best plan found by the exact solver", "value": round(exact_ref["exact_total_cost"], 3)}
+        if exact_ref and exact_ref.get("available") else None,
+        reading=_reading(solution.total_cost, {k: p and p[0].total_cost for k, p in plans.items()}, valid),
+    )
+
+
+def _reading(run: float, costs: Dict[str, Optional[float]], valid: Dict[str, bool]) -> str:
+    """Where the plan stands against the plans of random words. One that breaks a rule is named and not compared by its cost."""
+    kept = valid["number"] or valid["time"]
+    if not valid["run"]:
+        return "This run's plan breaks a rule, so its cost is not compared. " + (
+            "Random words through the same steps end at a plan that keeps every rule." if kept else "No plan from random words keeps every rule either.")
+    if not kept:
+        return "No plan from random words keeps every rule; this run's plan does."
+    number, in_time = (costs[k] if valid[k] else None for k in ("number", "time"))
+    text = run_checks.reading_of(run, number, in_time, what="total cost")
+    return text if valid["number"] else f"{text} The plan with the same number of words breaks a rule."
+
+
 def solve_network_problem(
     problem: NetworkProblem,
     *,
@@ -382,12 +465,23 @@ def solve_network_problem(
     execution_mode: str = "simulator",
     config: Optional[Dict[str, Any]] = None,
     run_baseline: bool = True,
+    run_controls: bool = False,
 ) -> Dict[str, Any]:
-    """Run ``method`` on ``problem`` and emit the Job History envelope."""
+    """Run ``method`` on ``problem`` and emit the Job History envelope.
+
+    ``run_controls`` adds the plans that random words give through the same steps.
+    """
     key, spec = resolve_method(method)
     cfg = dict(config or {})
     started = time.monotonic()
     steps: List[Dict[str, Any]] = []
+
+    # The stored credential belongs to the platform, so a device has to match the method.
+    if (execution_mode or "").strip().lower() == "real" and platform not in spec["platforms"]:
+        raise ValueError(
+            f"platform '{platform}' is not supported by method '{key}'; "
+            f"expected one of {spec['platforms']}"
+        )
 
     # Gate methods only dispatch on the vendor in `real` mode - or on a
     # vendor-hosted simulator the tenant can submit to with their own key.
@@ -462,6 +556,7 @@ def solve_network_problem(
         )
     )
 
+    solve_started = time.monotonic()
     if spec["backend"] is None:
         solution, diagnostics = solve_classical(
             problem,
@@ -481,18 +576,26 @@ def solve_network_problem(
                 "reps": cfg.get("reps"),
                 "sweeps": cfg.get("sweeps"),
                 "restarts": cfg.get("restarts"),
+                "max_cost_usd": cfg.get("max_cost_usd"),
             }.items()
             if v is not None
         }
-        solution, diagnostics = solve_quantum(
-            problem,
-            backend=spec["backend"],
-            platform=platform,
-            execution_mode=execution_mode,
-            sampler_options=sampler_options,
-            classical_polish=bool(cfg.get("classical_polish", True)),
-            seed=int(cfg.get("seed", 42)),
-        )
+        run_seed = int(cfg.get("seed", 42))
+
+        def sample(seed: int, words: Optional[int] = None) -> Tuple[NetworkSolution, Dict[str, Any]]:
+            return solve_quantum(
+                problem,
+                backend=spec["backend"],
+                platform=platform,
+                execution_mode=execution_mode,
+                sampler_options=sampler_options,
+                classical_polish=bool(cfg.get("classical_polish", True)),
+                seed=seed,
+                words=words,
+            )
+
+        solution, diagnostics = sample(run_seed)
+    solve_seconds = time.monotonic() - solve_started
 
     solve_artifacts = [a for a in [_convergence_artifact(diagnostics)] if a]
     solve_artifacts.extend(
@@ -519,7 +622,8 @@ def solve_network_problem(
                 "classical_polish_applied": "True when the sampler broke the one-hot and assignment was repaired classically.",
                 "raw_unassigned": "Demand points the sampler left unassigned before repair.",
                 "raw_total_cost": "Total cost of the sampler's own solution, before the classical drop/swap polish. Only comparable to the baseline when raw_feasible is true.",
-                "raw_feasible": "False when the sampler's own solution breaks capacity; a lower raw_total_cost is then an artefact, not a win.",
+                "raw_feasible": "Whether the plan decoded from the sample meets every rule before the classical polish; if not, a lower raw_total_cost is an artefact, not a win.",
+                "raw_violations": "The rules that the decoded plan breaks.",
                 "polish_improvement": "How much the classical polish took off the sampler's raw cost.",
                 "elapsed_ms": "Solver wall time.",
             },
@@ -549,21 +653,33 @@ def solve_network_problem(
                 warnings=exact_ref.get("caveats", []),
                 explanation=(
                     "The comparison baseline is a heuristic, so beating or "
-                    "matching it says little on its own. This step solves the "
+                    "matching it proves little on its own. This step solves the "
                     "same instance as a mixed-integer program and reports how "
                     "far both this run and the baseline are from the true "
                     "optimum. When the solver cannot prove optimality inside its "
-                    "time limit it says so and gives the remaining gap."
+                    "time limit, the result gives the remaining gap."
                 ),
                 field_notes={
                     "exact_total_cost": "Total cost of the proven optimum (or best plan found in time).",
                     "proven_optimal": "True when the solver proved no cheaper plan exists.",
                     "mip_gap": "Remaining relative gap between the best plan and the lower bound; 0 when proven.",
-                    "candidate_gap_to_exact_pct": "How much more this run costs than the exact optimum.",
-                    "baseline_gap_to_exact_pct": "How much more the heuristic baseline costs than the exact optimum.",
+                    "candidate_gap_to_exact_pct": "How much more this run costs than the exact optimum. Empty when the plan breaks a rule: its cost is then not comparable.",
+                    "baseline_gap_to_exact_pct": "How much more the heuristic baseline costs than the exact optimum. Empty when the baseline breaks a rule.",
                 },
             )
         )
+
+    controls: Optional[Dict[str, Any]] = None
+    check_warnings: List[str] = []
+    if run_controls and "reads" in diagnostics:
+        # A finished run is worth keeping, so a check that fails leaves a note and not an error.
+        try:
+            controls = _controls(
+                problem, solution, diagnostics, exact_ref, lambda words, number: sample(run_seed + 7919 * (number + 1), words), solve_seconds)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("[network] the control failed")
+            check_warnings.append(f"The control with random words could not be computed: {exc}")
+    effort = _effort(key, diagnostics, summary, exact_ref, solve_seconds)
 
     result_artifacts = [
         _network_map_artifact(problem, solution),
@@ -601,8 +717,28 @@ def solve_network_problem(
                 "fixed_cost": "Sum of opening costs for the chosen sites.",
                 "transport_cost": "Cost of moving demand from sites to demand points.",
                 "total_cost": "fixed_cost + transport_cost. The number to optimise.",
-                "feasible": "True when nothing is unassigned and no site overflows.",
+                "feasible": "True when the plan meets every rule: the most sites, the required sites, one site for each demand point, and the capacity.",
+                "violations": "The rules the plan breaks.",
             },
+        )
+    )
+
+    chart = run_checks.artifact_of(controls) if controls else None
+    steps.append(
+        _step(
+            "checks",
+            "Compare with random words" if controls else "What the run has counted",
+            "post",
+            details={**({"reading": controls["reading"]} if controls else {}), **run_checks.lines_of(effort)},
+            artifacts=[chart] if chart else [],
+            warnings=check_warnings,
+            explanation=(
+                "Random words take the place of the sampler and go through the same steps, once with "
+                "as many words as the run looked at and once for as long as it took. Where they end at "
+                "the same cost, the classical steps decide the plan."
+                if controls else "How much work the run took, next to the exact solver on the same network."
+            ),
+            field_notes=run_checks.notes_of(effort, controls),
         )
     )
 
@@ -619,6 +755,8 @@ def solve_network_problem(
         "baseline": baseline.to_dict() if baseline else None,
         "comparison": comparison,
         "exact_reference": exact_ref,
+        "controls": controls,
+        "effort": effort,
         "metrics": solution.metrics,
         "qubo": summary,
         # Lifted out of the solve step so the UI can separate what the sampler
@@ -629,6 +767,7 @@ def solve_network_problem(
             "raw_total_cost": diagnostics.get("raw_total_cost"),
             "raw_unassigned": diagnostics.get("raw_unassigned"),
             "raw_feasible": diagnostics.get("raw_feasible"),
+            "raw_violations": diagnostics.get("raw_violations"),
             "raw_capacity_overflow": diagnostics.get("raw_capacity_overflow"),
             "polish_improvement": diagnostics.get("polish_improvement"),
         },
@@ -645,6 +784,7 @@ def solve_scenario(
     execution_mode: str = "simulator",
     config: Optional[Dict[str, Any]] = None,
     run_baseline: bool = True,
+    run_controls: bool = False,
     custom: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Build a seeded scenario and solve it."""
@@ -659,6 +799,7 @@ def solve_scenario(
         execution_mode=execution_mode,
         config=config,
         run_baseline=run_baseline,
+        run_controls=run_controls,
     )
     result["scenario_id"] = scenario_id or "regional_3of6"
     return result

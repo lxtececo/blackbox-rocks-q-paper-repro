@@ -1,0 +1,338 @@
+{
+ "experiment": "e37",
+ "jobs": [
+  {
+   "service": "braket",
+   "device": "ionq-forte-enterprise-1",
+   "device_name": "Forte Enterprise 1",
+   "tag": "ionq-forte-enterprise-1_20261228T200010Z",
+   "planned_utc": "2026-12-28T20:00:10Z",
+   "state": "DONE",
+   "published": {
+    "name": "Forte Enterprise 1",
+    "status": "ONLINE",
+    "usd_per_shot": 0.08,
+    "unit": "shot",
+    "min_shots": 100,
+    "max_shots": 5000,
+    "fidelity": {
+     "1Q": 0.9998,
+     "2Q": 0.9786,
+     "spam": 0.9961
+    },
+    "timing_s": {
+     "T1": 188.0,
+     "T2": 0.95,
+     "1Q": 6.3e-05,
+     "2Q": 0.00065,
+     "readout": 0.00025,
+     "reset": 0.00015
+    },
+    "figures_updated": "2026-12-26T00:00:00+00:00",
+    "native_gates": [
+     "GPI",
+     "GPI2",
+     "ZZ"
+    ],
+    "read_utc": "2026-12-28T20:00:10Z"
+   },
+   "task_fee_usd": 0.3,
+   "limit_usd": 200.0,
+   "options": {},
+   "provenance": {
+    "commit": "c3bf32d4",
+    "uncommitted_changes": [],
+    "python": "3.12.3",
+    "machine": "x86_64"
+   },
+   "code_sha256": "707e55286cf4d9f1969c287d7191a8f823a181b8f7da212933317b5bc8f86ffa",
+   "kind": "matched null",
+   "gates": {
+    "zz": 45,
+    "gpi2": 54,
+    "zz_angles_rad": [
+     0.156,
+     0.312,
+     0.3305
+    ]
+   },
+   "flipped_qubits": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+   ],
+   "parameters": {
+    "gamma": 0.4146880408103094,
+    "beta": 2.7275993151100137
+   },
+   "native_check_largest_difference": {
+    "trained": {
+     "qiskit": 1.5720931501039814e-18,
+     "braket local simulator": 2.1141942363467336e-18,
+     "vendor gate classes": 2.3852447794681098e-18
+    },
+    "null": {
+     "qiskit": 4.319868030996932e-20,
+     "braket local simulator": 5.505714157152952e-20,
+     "vendor gate classes": 5.421010862427522e-20
+    }
+   },
+   "rule_row": {
+    "scenario": "gate and readout errors, figures as average gate fidelities",
+    "q2": 0.026749999999999968,
+    "q1": 0.00029999999999996696,
+    "flip": 0.0039000000000000146,
+    "idle": 0.0,
+    "rate": 0.017534836922245126,
+    "se": 0.0001332276052776416,
+    "kept_share": 0.6387046005679669,
+    "kept_share_se": 0.005082799922559119,
+    "simulated_weight": 0.9998725416443408,
+    "chance": 0.9931829868758125,
+    "chance_at_lower_end": 0.9920918819751642
+   },
+   "vendor_model_row": {
+    "noise_model": "forte-enterprise-1",
+    "kept_share": 0.6294956555546525,
+    "chance": 0.994501814268409,
+    "chance_at_lower_end": 0.9780708613125854
+   },
+   "tasks": [
+    {
+     "index": 0,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "739384ee-e328-42bd-bf90-209ba1f862bc",
+     "created_utc": "2026-12-28T20:00:13Z"
+    },
+    {
+     "index": 1,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "fda268fe-2931-4581-8e2d-73ee190ab221",
+     "created_utc": "2026-12-28T20:00:13Z"
+    },
+    {
+     "index": 2,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "d7f7877f-d286-4603-80d8-3259718f7ed0",
+     "created_utc": "2026-12-28T20:00:14Z"
+    },
+    {
+     "index": 3,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "93c86c88-64e9-4b0c-9a49-f9294dfadd6d",
+     "created_utc": "2026-12-28T20:00:14Z"
+    },
+    {
+     "index": 4,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "2695cbcb-a97a-457b-b4e3-c6e02a8ef196",
+     "created_utc": "2026-12-28T20:00:15Z"
+    },
+    {
+     "index": 5,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "f8abd605-2d86-48fe-bd48-9616f208fa6c",
+     "created_utc": "2026-12-28T20:00:15Z"
+    },
+    {
+     "index": 6,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "98c7f7ee-7335-4a99-8a7a-586902550405",
+     "created_utc": "2026-12-28T20:00:18Z"
+    },
+    {
+     "index": 7,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "4334be33-bdb1-4fda-986e-b903437a29a1",
+     "created_utc": "2026-12-28T20:00:19Z"
+    },
+    {
+     "index": 8,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "4a2a3be4-a216-4052-94dd-ed5fd4ef0d57",
+     "created_utc": "2026-12-28T20:00:19Z"
+    },
+    {
+     "index": 9,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "8fbb6016-45c5-47d3-9eb9-35ad5deb32a6",
+     "created_utc": "2026-12-28T20:00:19Z"
+    },
+    {
+     "index": 10,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "a5ada035-9a48-4022-ae8e-350dac567bfe",
+     "created_utc": "2026-12-28T20:00:20Z"
+    },
+    {
+     "index": 11,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "caac545f-0172-4711-85e6-3a6e56f22425",
+     "created_utc": "2026-12-28T20:00:20Z"
+    },
+    {
+     "index": 12,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "29751c87-560d-44fc-8f0d-cacc2c27b8c7",
+     "created_utc": "2026-12-28T20:00:21Z"
+    },
+    {
+     "index": 13,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "e1d452c4-575f-4a36-91e7-29b065cd713d",
+     "created_utc": "2026-12-28T20:00:21Z"
+    },
+    {
+     "index": 14,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "52a41e41-9a0d-40aa-a817-7a9842a5850f",
+     "created_utc": "2026-12-28T20:00:22Z"
+    },
+    {
+     "index": 15,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "aa2aa6bd-9f1a-4a7a-b2f2-44e540c41b63",
+     "created_utc": "2026-12-28T20:00:22Z"
+    },
+    {
+     "index": 16,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "9d796853-d780-4c7c-b77d-67bf4b0eb8a4",
+     "created_utc": "2026-12-28T20:00:23Z"
+    },
+    {
+     "index": 17,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "1ee94bf3-9a4e-4f5b-a5ce-037b723946a9",
+     "created_utc": "2026-12-28T20:00:23Z"
+    },
+    {
+     "index": 18,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "05c5c794-dd45-44bf-9b8a-0821d7172bec",
+     "created_utc": "2026-12-28T20:00:24Z"
+    },
+    {
+     "index": 19,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "6d4c5dff-b9b3-4611-b3e9-3bef90f425fd",
+     "created_utc": "2026-12-28T20:00:24Z"
+    },
+    {
+     "index": 20,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "ce25c177-bfb8-4cbc-9c54-a15a89aada6a",
+     "created_utc": "2026-12-28T20:00:24Z"
+    },
+    {
+     "index": 21,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "589a4478-ccf6-4f83-8d0d-4fa5750eb85b",
+     "created_utc": "2026-12-28T20:00:25Z"
+    },
+    {
+     "index": 22,
+     "label": "trained",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "70407624-9a00-499d-91cc-ddb720318c0f",
+     "created_utc": "2026-12-28T20:00:25Z"
+    },
+    {
+     "index": 23,
+     "label": "null",
+     "shots": 100,
+     "cost_usd": 8.3,
+     "state": "COMPLETED",
+     "task_id": "c3f0b278-6083-41e5-bc8e-85788c96c08f",
+     "created_utc": "2026-12-28T20:00:26Z"
+    }
+   ],
+   "provider_limit_when_planned": {
+    "limit_usd": 200.0,
+    "spent_usd": 0.0,
+    "queued_usd": 0.0,
+    "from_utc": "2026-12-28T12:03:47Z",
+    "to_utc": "2125-12-30T00:00:00Z",
+    "read_utc": "2026-12-28T20:00:10Z"
+   },
+   "archive": "e37_ionq-forte-enterprise-1_20261228T200010Z_tasks.json.gz"
+  }
+ ]
+}

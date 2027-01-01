@@ -1,8 +1,8 @@
 """Classical CVRP-TW baseline: Clarke-Wright savings + local search.
 
 Deliberately dependency-free (no OR-Tools) so the comparison baseline runs
-in every environment the API runs in — including the slim runtime image and
-CI — with no extra wheels to build. Quality is competitive with OR-Tools'
+in every environment the API runs in - including the slim runtime image and
+CI - with no extra wheels to build. Quality is competitive with OR-Tools'
 default first-solution + guided-local-search on regional instances of this
 size, which is what matters for the quantum-vs-classical narrative.
 
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import time
+from dataclasses import replace
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from core.optimizers.fleet.evaluate import evaluate_route
@@ -395,7 +396,7 @@ def sequence_stops(
 
     # Nearest-neighbour construction seeded at the depot, then improved.
     remaining = list(stop_ids)
-    here = vehicle.depot_id
+    here = vehicle.start_at or vehicle.depot_id
     seq: List[str] = []
     while remaining:
         nxt = min(remaining, key=lambda sid: oracle.km(here, sid))
@@ -406,6 +407,94 @@ def sequence_stops(
     seq = _or_opt(problem, oracle, vehicle, seq, deadline)
     seq = _two_opt(problem, oracle, vehicle, seq, deadline)
     return seq
+
+
+def _repair_route(
+    problem: FleetProblem,
+    oracle: DistanceOracle,
+    vehicle: Vehicle,
+    stop_ids: List[str],
+    *,
+    sequence_budget_s: float,
+) -> Tuple[Route, List[str]]:
+    """Sequence a stop set and shed stops until the route is feasible."""
+    dropped: List[str] = []
+    remaining = list(stop_ids)
+
+    while remaining:
+        seq = sequence_stops(
+            problem, oracle, vehicle, remaining, time_budget_s=sequence_budget_s
+        )
+        route = evaluate_route(problem, oracle, vehicle, seq)
+        if route.feasible:
+            return route, dropped
+
+        # Distance-optimal ordering can violate time windows. Try the
+        # classic earliest-deadline-first ordering before shedding work.
+        edf = sorted(
+            remaining,
+            key=lambda sid: (problem.stop(sid).tw_end, problem.stop(sid).tw_start),
+        )
+        edf_route = evaluate_route(problem, oracle, vehicle, edf)
+        if edf_route.feasible:
+            return edf_route, dropped
+
+        # Shed the stop contributing the most detour; the classical
+        # insertion sweep gets a chance to re-home it afterwards.
+        worst = max(route.visits, key=lambda v: v.leg_km + v.late_min)
+        remaining = [s for s in remaining if s != worst.stop_id]
+        dropped.append(worst.stop_id)
+
+    return Route(vehicle_id=vehicle.id, depot_id=vehicle.depot_id), dropped
+
+
+def _serve_with_spare_vehicles(
+    problem: FleetProblem,
+    oracle: DistanceOracle,
+    spare: Sequence[Vehicle],
+    stop_ids: Sequence[str],
+    *,
+    sequence_budget_s: float,
+) -> Tuple[List[str], List[Route]]:
+    """Open new routes on unused trucks for stops no batch could place."""
+    pending = list(stop_ids)
+    extra: List[Route] = []
+    available = list(spare)
+
+    while pending and available:
+        vehicle = available.pop(0)
+        depot = problem.depot(vehicle.depot_id)
+        if not depot.open:
+            continue
+        # Fill the truck with the nearest pending stops it can legally carry.
+        ranked = sorted(pending, key=lambda sid: oracle.km(depot.id, sid))
+        chosen: List[str] = []
+        load = 0.0
+        for sid in ranked:
+            demand = problem.stop(sid).demand
+            if load + demand > vehicle.capacity:
+                continue
+            chosen.append(sid)
+            load += demand
+        if not chosen:
+            continue
+
+        route, dropped = _repair_route(
+            problem, oracle, vehicle, chosen, sequence_budget_s=sequence_budget_s
+        )
+        placed = set(route.stop_ids)
+        if not placed:
+            continue
+        extra.append(route)
+        pending = [sid for sid in pending if sid not in placed]
+        _ = dropped  # dropped stops stay in ``pending`` for the next truck
+
+    return pending, extra
+
+
+def with_vehicles(problem: FleetProblem, vehicles: Optional[Sequence[Vehicle]]) -> FleetProblem:
+    """The problem with these trucks alone, so that every later pass reads their clocks and limits."""
+    return problem if vehicles is None else replace(problem, vehicles=list(vehicles), _index={})
 
 
 def solve_classical(
@@ -427,7 +516,8 @@ def solve_classical(
     started = time.monotonic()
     deadline = started + max(time_budget_s, 0.5)
 
-    pool = list(vehicles) if vehicles is not None else problem.usable_vehicles
+    problem = with_vehicles(problem, vehicles)
+    pool = problem.usable_vehicles
     by_depot, unassigned = assign_stops_to_depots(problem, oracle, stop_ids)
 
     vehicles_by_depot: Dict[str, List[Vehicle]] = {}
@@ -457,14 +547,15 @@ def solve_classical(
             neighbours=neighbours,
             deadline=deadline,
         )
-        # Heaviest routes get the biggest trucks; overflow routes are dropped
-        # to the unassigned pool and picked up by the relocate pass below.
+        # Heaviest routes get the biggest trucks. A route without a truck, or
+        # one its own truck cannot drive (the savings pass knows the biggest
+        # truck only, and starts from single trips it never checked), goes to
+        # the unassigned pool and is picked up by the insertion below.
         sequences.sort(key=lambda seq: -sum(problem.stop(s).demand for s in seq))
         for idx, seq in enumerate(sequences):
-            if idx < len(depot_vehicles):
-                routes.append(
-                    evaluate_route(problem, oracle, depot_vehicles[idx], seq)
-                )
+            route = evaluate_route(problem, oracle, depot_vehicles[idx], seq) if idx < len(depot_vehicles) else None
+            if route is not None and route.feasible:
+                routes.append(route)
             else:
                 unassigned.extend(seq)
 
@@ -527,9 +618,18 @@ def solve_classical(
     unassigned, inserted = _insert_unassigned(
         problem, oracle, routes, unassigned, deadline
     )
+    spare_routes = 0
+    if unassigned:
+        used = {r.vehicle_id for r in routes if not r.is_empty}
+        unassigned, extra = _serve_with_spare_vehicles(
+            problem, oracle, [v for v in pool if v.id not in used], unassigned, sequence_budget_s=1.0
+        )
+        routes = [r for r in routes if not r.is_empty] + extra
+        spare_routes = len(extra)
 
     diagnostics = {
         "algorithm": "clarke_wright_savings+2opt+oropt",
+        "spare_vehicle_routes": spare_routes,
         "objective_trace": trace,
         "neighbours": neighbours,
         "late_insertions": inserted,
@@ -547,7 +647,11 @@ def _insert_unassigned(
     unassigned: List[str],
     deadline: float,
 ) -> Tuple[List[str], int]:
-    """Cheapest-insertion sweep for stops no route picked up."""
+    """Insertion sweep for stops no route picked up.
+
+    A stop joins the route that stays the cheapest with it, which favours
+    short routes and leaves room for the stops that follow.
+    """
     if not unassigned or not routes:
         return unassigned, 0
 

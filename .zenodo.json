@@ -1,11 +1,26 @@
 {
-  "title": "Every Quantum Run Needs a Referee — reproduction package",
+  "title": "Benchmark First: reproduction package",
   "upload_type": "software",
-  "description": "Experiment scripts, raw results (including IBM Quantum job identifiers, the raw counts of the hardware rounds from round 2 on and the calibration snapshots of round 8), solver modules and LaTeX source for the paper 'Every Quantum Run Needs a Referee: Design and Empirical Lessons from a Vendor-Neutral Hybrid Quantum-Classical Platform', with a summary of the paper in plain words as a slide deck (paper/summary-deck.pdf). Version 2.1.3 covers experiments E1 to E32 on seven workloads: amplitude estimation against classical Monte Carlo with the Cramer-Rao bound; facility location against an exact MILP referee; Rydberg MIS mappings with a tuned control; sample-based diagonalization (SqDRIFT and SQD) against random strings, an FCI-weight oracle and selected CI; vehicle routing; QAOA evaluated exactly; portfolio selection (QAOA, CVaR-VQE, PCE, BF-DCQO) against the exact optimum and uniform nulls; mission resource allocation against an exact MILP referee, a greedy baseline and uniform bitstrings at an equal number and at equal time; and eight hardware rounds on three IBM Heron processors (ibm_marrakesh, ibm_kingston, ibm_fez). New since version 2.0.1: hardware rounds 4 to 8, the mission workload with its solver modules, and a paper that reports the platform as it stands. Version 2.1.1 added the summary deck. Version 2.1.2 changed the arrangement of the paper to a main text in two columns and a Supplementary Information with the full account of every result. Version 2.1.3 adds a statement of competing interests to the paper. Code and results are those of version 2.1.0. CHANGES.md says what changed from version to version and keeps the record of corrections to earlier versions, which remain available.",
+  "description": "Experiment scripts, raw results (including the job and task identifiers and the raw counts of the hardware rounds from round 2 on, and the calibration snapshots of round 8), solver modules and LaTeX source for the paper 'Benchmark First: Design and Empirical Lessons from a Vendor-Neutral Hybrid Quantum-Classical Platform', with a summary of the paper in plain words as a slide deck (paper/summary-deck.pdf). Version 2.2.0 covers experiments E1 to E47 on seven workloads: amplitude estimation against classical Monte Carlo and quasi-Monte Carlo with the Cramer-Rao bound; facility location against an exact MILP benchmark; Rydberg MIS mappings with a tuned control; sample-based diagonalization (SqDRIFT, LUCJ and SQD) against random strings, an FCI-weight oracle and selected CI; vehicle routing against the specialist solver PyVRP and against random input; QAOA evaluated exactly; portfolio selection (QAOA, CVaR-VQE, PCE, BF-DCQO) against the exact optimum and uniform nulls; and mission resource allocation against an exact MILP benchmark, a greedy baseline and uniform bitstrings at an equal number and at equal time. It holds fifteen hardware rounds on eight devices of five vendors: eleven on three IBM Heron processors, one on a trapped-ion device of IonQ, one on superconducting devices of IQM and Rigetti, one with protocols of quantum communication on five gate devices, and one on a neutral-atom machine of QuEra. New since version 2.1.3: hardware rounds 9 to 15, the nitrogen experiments at four orientations of the orbitals and at equal subspace dimension, stronger classical benchmarks for routing, pricing and the displayed portfolio, a control for routing, one table of all devices, a new title, and corrections after a review. CHANGES.md lists what changed from version to version and keeps the record of corrections to earlier versions, which remain available.",
   "creators": [
-    {"name": "Nachtigall, Alexander", "affiliation": "BLACKBOX.ROCKS, Cologne, Germany"}
+    {
+      "name": "Nachtigall, Alexander",
+      "affiliation": "BLACKBOX.ROCKS, Cologne, Germany"
+    }
   ],
   "license": "Apache-2.0",
-  "keywords": ["quantum computing", "benchmarking", "amplitude estimation", "QAOA", "sample-based quantum diagonalization", "Rydberg arrays", "resource allocation", "reproducibility"],
+  "keywords": [
+    "quantum computing",
+    "benchmarking",
+    "amplitude estimation",
+    "QAOA",
+    "sample-based quantum diagonalization",
+    "Rydberg arrays",
+    "neutral atoms",
+    "trapped ions",
+    "quantum communication",
+    "resource allocation",
+    "reproducibility"
+  ],
   "access_right": "open"
 }

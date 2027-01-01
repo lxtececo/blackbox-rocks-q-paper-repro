@@ -1,0 +1,705 @@
+{
+  "provenance": {
+    "commit": "90806832",
+    "uncommitted_changes": [
+      "reports/paper/quantumfpo-arxiv/experiments/results/e41ibm_submission.json"
+    ],
+    "python": "3.12.3",
+    "machine": "x86_64"
+  },
+  "design": "E41 - protocols of quantum communication against their proven limits, on gate devices of several vendors.\n\nAnalysis plan fixed before any task of this script was sent.\nState when this text was last changed: no task and no job of this script exists.\n\nQuestion\n    On the seven workloads of the paper no quantum method came out above its best classical method. Nobody has\n    proven that one can. For the protocols of quantum communication there is such a proof: without entanglement\n    or superposition the measured value cannot pass a known limit, whatever the program. Do the devices pass\n    these limits, does a control that differs in one angle stay below them, how far do the protocols reach, and\n    what does the proof cost on each device?\n\n    No computational advantage is tested. All qubits of a run sit on one chip. A result describes how well the\n    chip prepares, couples and reads the qubits of a protocol. It is no transmission over a distance.\n\nDevices\n    Every gate device the accounts reach whose spending limit leaves room: IQM Garnet, IQM Emerald, Rigetti\n    Cepheus-1-108Q and AQT Ibex-Q1 through Amazon Braket, and the Heron r2 devices of IBM that are operational.\n    IonQ Forte Enterprise 1 is left out: USD 0.80 of its limit of USD 200 is left. A device that is closed or\n    whose queue does not move is reported as not measured.\n\nWhat is run. The circuits of the platform's workspace (core/quantum_security/protocols.py), compiled and sent by\nthe platform's own code.\n  - bell        two pairs side by side, 4 qubits: ZZ, XX and the four settings of the CHSH value S; two copies\n  - teleport    six states over one pair, 3 qubits\n  - chain       1 to 6 links joined in their nodes, 2 to 12 qubits, the two ends read in Z, X and Y\n  - key         BB84, 64 bits on 8 qubits at a time; an eavesdropper measures half of them, each with a qubit\n                of her own, in a basis of her choice; bits and bases are balanced\n  - factoring   order finding for 2 modulo 15, 7 qubits; three copies of each circuit\n  - random      8 qubits in an equal superposition; six copies; no control on the device\n    Each protocol but random has a control arm: the same gates at the same places with the angle zero where the\n    protocol creates superposition. 100 circuits in all.\n  - All circuits of a protocol that have the same gates are one program with open angles. The provider compiles\n    it once. So all settings and the control run on the same qubits with the same two-qubit gates.\n  - The provider's compiler chooses the qubits (Amazon Braket). On IBM Qiskit does, at level 3 with the data of\n    the device and the transpiler seed 41, with dynamical decoupling (XY4) and gate twirling, as the platform\n    does it. No error mitigation, no selection of shots: every shot counts.\n  - One job is one program set: 200 shots for each circuit, 80 on AQT Ibex-Q1, where a shot costs 16 times as\n    much as on IQM Garnet. --plan states the cost and the chance to pass each test.\n  - Two jobs for each device on two different days (UTC); one on AQT Ibex-Q1, because of its limit.\n\nTests, for each job on its own, alpha = 0.01 for each protocol\n  - bell. Each round of the CHSH game is won with a probability of at most 3/4 without entanglement; the share of\n    wins is 1/2 + S/8. Exact binomial test of the wins of each pair against 3/4. Passed when both pairs reject.\n  - teleport. A state that is measured and sent on arrives with an average fidelity of at most 2/3 (the six\n    states have the average of all states). Exact binomial test of the arrived states against 2/3.\n  - chain. A pair without entanglement has a fidelity of at most 1/2 with a perfect pair, which is a mean error of\n    at least 1/3 over the three bases. Exact binomial test of the errors against 1/3, for 1, 2, 3, ... links in\n    this order until one does not reject. The reach is the last length that rejects; the order keeps the chance\n    of a reach that is too long at alpha. Passed when one link rejects.\n  - key. Two conditions, both needed. (a) The error rate of the bits nobody read is below 11.0% in Z and in X, so\n    a secret key is left on this link. (b) The eavesdropper is seen: the errors of the bits she read, less those\n    she left alone, are larger than the same difference in the control. The control takes away what her gate\n    does without any superposition. Bits of one shot may depend on each other, so the bounds are one-sided 99%\n    bootstrap bounds over shots, 10,000 draws.\n  - factoring. No limit is proven here, a classical program factors 15 at once. The test asks whether a signal is\n    left: outcomes that lead to the order are more frequent than in random numbers (exact binomial test\n    against 1/4) and more frequent than in the control (one-sided Fisher exact test). Both are needed.\n    For bell, teleport and chain the settings have different chances; the binomial test against their mean is\n    then conservative (Hoeffding 1956). The tests take shots as independent of each other.\n  - Five tests a job: at most 0.05 false passes are expected in a job. No joint statement is made.\n\nChecks that can void a result\n  - Control. The control goes through the same test. If it passes (bell: one pair is enough), the protocol is\n    reported as not interpretable on that job, whatever its own test said.\n  - No signalling. On one chip the setting of one side could act on the other. For each pair and side the share of\n    ones must not depend on the other side's setting: 8 two-sided Fisher exact tests, each at 0.01/8. If one\n    rejects, bell passes only if S less the four changes of the mean values is still above 2 for that pair (the\n    bound for systems with direct influences: Dzhafarov, Kujala and Larsson 2015, Theorem 35).\n\nReported descriptively only, whatever the outcome\n  - S, its standard error and S less the four changes, for each pair; the errors in ZZ and XX and the key they\n    allow; fidelities of each state and of each chain with standard errors; the decay of the chain with the\n    links and the length at which it would reach 1/2; what the eavesdropper knows; the share of the signal of the\n    factoring that is left; min-entropy, bias and correlation of the random numbers next to a generator whose\n    seed is public;\n  - rounds of the CHSH game and dollars that a pass of the bell test needs with a chance of 90%, from the\n    measured share of wins;\n  - what the provider returns of the compiled programs and the figures it lists for its gates, archived with the\n    job. Whether listed figures predict the measured values is looked at afterwards and marked as exploratory.\n  - No test is made between devices: they differ in day, qubits, compiler and suppression of errors.\n\nNo run is excluded. Every job is listed in results/e41_submission.json or results/e41ibm_submission.json and in\nevery result. Raw counts are archived before any analysis, and a device result is never replaced.\n\n    python e41_protocol_limits.py --plan\n    python e41_protocol_limits.py --dry-run [--noise 0.03]\n    python e41_protocol_limits.py --submit --device iqm-garnet      (or ibm_fez)\n    python e41_protocol_limits.py --status | --collect | --analyse\n",
+  "verdict": {
+    "bell": "passed",
+    "teleport": "passed",
+    "chain": "passed",
+    "key": "passed",
+    "factoring": "passed"
+  },
+  "bell": {
+    "quantum": {
+      "pairs": [
+        {
+          "s": 2.75390625,
+          "s_error": 0.0639538937580011,
+          "wins": 1729,
+          "rounds": 2048,
+          "p": 2.5344223870499263e-25,
+          "correlations": {
+            "A0B0": 0.73046875,
+            "A0B1": 0.72265625,
+            "A1B0": 0.60546875,
+            "A1B1": -0.6953125
+          },
+          "changes": [
+            0.08203125,
+            0.0,
+            0.00390625,
+            0.01953125
+          ],
+          "s_less_changes": 2.6484375,
+          "p_no_signalling": [
+            0.21073376965047808,
+            1.0,
+            1.0,
+            0.8023330228411474
+          ]
+        },
+        {
+          "s": 2.7109375,
+          "s_error": 0.06494278296825495,
+          "wins": 1718,
+          "rounds": 2048,
+          "p": 1.4100518173480853e-22,
+          "correlations": {
+            "A0B0": 0.72265625,
+            "A0B1": 0.6796875,
+            "A1B0": 0.64453125,
+            "A1B1": -0.6640625
+          },
+          "changes": [
+            0.05078125,
+            0.0703125,
+            0.04296875,
+            0.0546875
+          ],
+          "s_less_changes": 2.4921875,
+          "p_no_signalling": [
+            0.45233063316301697,
+            0.2874736507646788,
+            0.5319846046472384,
+            0.416461061280901
+          ]
+        }
+      ],
+      "whole": {
+        "s": 2.732421875,
+        "s_error": 0.04557319822678555,
+        "s_each": [
+          2.75390625,
+          2.7109375
+        ],
+        "correlations": {
+          "A0B0": 0.7265625,
+          "A0B1": 0.701171875,
+          "A1B0": 0.625,
+          "A1B1": -0.6796875
+        },
+        "error_z": {
+          "errors": 21,
+          "bits": 1024,
+          "rate": 0.0205078125,
+          "low": 0.013451850255046905,
+          "high": 0.03114801805150928
+        },
+        "error_x": {
+          "errors": 20,
+          "bits": 1024,
+          "rate": 0.01953125,
+          "low": 0.012678444702636814,
+          "high": 0.02997559848845411
+        }
+      }
+    },
+    "control": {
+      "pairs": [
+        {
+          "s": 1.453125,
+          "s_error": 0.07628876935567559,
+          "wins": 1396,
+          "rounds": 2048,
+          "p": 0.9999999999985546,
+          "correlations": {
+            "A0B0": 0.75,
+            "A0B1": 0.67578125,
+            "A1B0": 0.03125,
+            "A1B1": 0.00390625
+          },
+          "changes": [
+            0.0234375,
+            0.03125,
+            0.03125,
+            0.0078125
+          ],
+          "s_less_changes": 1.359375,
+          "p_no_signalling": [
+            0.06924492066138475,
+            0.6616512534144396,
+            0.516691227105001,
+            0.931087812616958
+          ]
+        },
+        {
+          "s": 1.4375,
+          "s_error": 0.077530314146557,
+          "wins": 1392,
+          "rounds": 2048,
+          "p": 0.9999999999996431,
+          "correlations": {
+            "A0B0": 0.66796875,
+            "A0B1": 0.6875,
+            "A1B0": 0.03125,
+            "A1B1": -0.05078125
+          },
+          "changes": [
+            0.01171875,
+            0.07421875,
+            0.015625,
+            0.015625
+          ],
+          "s_less_changes": 1.3203125,
+          "p_no_signalling": [
+            0.249266862170088,
+            0.2603159964549562,
+            0.7983092677573365,
+            0.7942544959361478
+          ]
+        }
+      ],
+      "whole": {
+        "s": 1.4453125,
+        "s_error": 0.054385029974863684,
+        "s_each": [
+          1.453125,
+          1.4375
+        ],
+        "correlations": {
+          "A0B0": 0.708984375,
+          "A0B1": 0.681640625,
+          "A1B0": 0.03125,
+          "A1B1": -0.0234375
+        },
+        "error_z": {
+          "errors": 12,
+          "bits": 1024,
+          "rate": 0.01171875,
+          "low": 0.0067160895006905435,
+          "high": 0.020371352766678282
+        },
+        "error_x": {
+          "errors": 518,
+          "bits": 1024,
+          "rate": 0.505859375,
+          "low": 0.4752718511623813,
+          "high": 0.5364030995304102
+        }
+      }
+    },
+    "depends_on_the_other_side": [
+      false,
+      false
+    ],
+    "rounds_for_a_pass": 286,
+    "lowest_share_of_wins": 0.8388671875
+  },
+  "teleport": {
+    "quantum": {
+      "fidelity": 0.95703125,
+      "fidelity_error": 0.005160429317216045,
+      "each": {
+        "0": 0.96484375,
+        "1": 0.96484375,
+        "+": 0.9765625,
+        "-": 0.94921875,
+        "+i": 0.9296875,
+        "-i": 0.95703125
+      },
+      "arrived": 1470,
+      "sent": 1536,
+      "p": 4.43877424831573e-174
+    },
+    "control": {
+      "fidelity": 0.638671875,
+      "fidelity_error": 0.010830372748166957,
+      "each": {
+        "0": 0.953125,
+        "1": 0.953125,
+        "+": 0.48828125,
+        "-": 0.546875,
+        "+i": 0.44140625,
+        "-i": 0.44921875
+      },
+      "arrived": 981,
+      "sent": 1536,
+      "p": 0.9904010514492719
+    }
+  },
+  "chain": {
+    "quantum": {
+      "rows": [
+        {
+          "links": 1,
+          "fidelity": 0.986328125,
+          "fidelity_error": 0.0051371155792238315,
+          "error_z": 0.015625,
+          "error_x": 0.00390625,
+          "error_y": 0.0078125,
+          "key_fraction": 0.8470104184413583,
+          "errors": 7,
+          "rounds": 768,
+          "p": 1.39934172871043e-121
+        },
+        {
+          "links": 2,
+          "fidelity": 0.916015625,
+          "fidelity_error": 0.012383369890538126,
+          "error_z": 0.05078125,
+          "error_x": 0.03125,
+          "error_y": 0.0859375,
+          "key_fraction": 0.5096712487811875,
+          "errors": 43,
+          "rounds": 768,
+          "p": 4.377741877828632e-78
+        },
+        {
+          "links": 3,
+          "fidelity": 0.908203125,
+          "fidelity_error": 0.012950388767784362,
+          "error_z": 0.0625,
+          "error_x": 0.04296875,
+          "error_y": 0.078125,
+          "key_fraction": 0.4069679133073613,
+          "errors": 47,
+          "rounds": 768,
+          "p": 1.774823897391894e-74
+        },
+        {
+          "links": 4,
+          "fidelity": 0.841796875,
+          "fidelity_error": 0.016606498433280225,
+          "error_z": 0.08984375,
+          "error_x": 0.1015625,
+          "error_y": 0.125,
+          "key_fraction": 0.09012281672903621,
+          "errors": 81,
+          "rounds": 768,
+          "p": 3.513945459944503e-49
+        },
+        {
+          "links": 5,
+          "fidelity": 0.8125,
+          "fidelity_error": 0.017877362928733213,
+          "error_z": 0.1328125,
+          "error_x": 0.1015625,
+          "error_y": 0.140625,
+          "key_fraction": 0.0,
+          "errors": 96,
+          "rounds": 768,
+          "p": 2.059241036525619e-40
+        },
+        {
+          "links": 6,
+          "fidelity": 0.76171875,
+          "fidelity_error": 0.019762576625803302,
+          "error_z": 0.1484375,
+          "error_x": 0.14453125,
+          "error_y": 0.18359375,
+          "key_fraction": 0.0,
+          "errors": 122,
+          "rounds": 768,
+          "p": 7.0248610540229565e-28
+        }
+      ],
+      "reach": 6,
+      "decay": {
+        "factor_per_link": 0.9328569474135651,
+        "start": 1.0486400472982491,
+        "lengths_used": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "links_at_one_half": 16.489929533982977
+      }
+    },
+    "control": {
+      "rows": [
+        {
+          "links": 1,
+          "fidelity": 0.484375,
+          "fidelity_error": 0.02251328711777856,
+          "error_z": 0.01953125,
+          "error_x": 0.51171875,
+          "error_y": 0.5,
+          "key_fraction": 0.0,
+          "errors": 264,
+          "rounds": 768,
+          "p": 0.7431414200172106
+        },
+        {
+          "links": 2,
+          "fidelity": 0.46484375,
+          "fidelity_error": 0.022801348952492806,
+          "error_z": 0.03515625,
+          "error_x": 0.5390625,
+          "error_y": 0.49609375,
+          "key_fraction": 0.0,
+          "errors": 274,
+          "rounds": 768,
+          "p": 0.921037577757782
+        },
+        {
+          "links": 3,
+          "fidelity": 0.458984375,
+          "fidelity_error": 0.023202031170786196,
+          "error_z": 0.0546875,
+          "error_x": 0.51953125,
+          "error_y": 0.5078125,
+          "key_fraction": 0.0,
+          "errors": 277,
+          "rounds": 768,
+          "p": 0.9493876074198823
+        },
+        {
+          "links": 4,
+          "fidelity": 0.47265625,
+          "fidelity_error": 0.023056752302779093,
+          "error_z": 0.046875,
+          "error_x": 0.515625,
+          "error_y": 0.4921875,
+          "key_fraction": 0.0,
+          "errors": 270,
+          "rounds": 768,
+          "p": 0.8662865833454161
+        },
+        {
+          "links": 5,
+          "fidelity": 0.41796875,
+          "fidelity_error": 0.023819668629452916,
+          "error_z": 0.09375,
+          "error_x": 0.5625,
+          "error_y": 0.5078125,
+          "key_fraction": 0.0,
+          "errors": 298,
+          "rounds": 768,
+          "p": 0.9993523584113179
+        },
+        {
+          "links": 6,
+          "fidelity": 0.39453125,
+          "fidelity_error": 0.023904596408675673,
+          "error_z": 0.1015625,
+          "error_x": 0.546875,
+          "error_y": 0.5625,
+          "key_fraction": 0.0,
+          "errors": 310,
+          "rounds": 768,
+          "p": 0.9999803682302121
+        }
+      ],
+      "reach": 0,
+      "decay": {
+        "factor_per_link": 0.9154426961440013,
+        "start": 0.35622562474249053,
+        "lengths_used": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "links_at_one_half": 0.751818781446317
+      }
+    }
+  },
+  "key": {
+    "quantum": {
+      "sent": 16384,
+      "sifted": 8192,
+      "error": {
+        "errors": 1058,
+        "bits": 8192,
+        "rate": 0.129150390625,
+        "low": 0.12206143275879798,
+        "high": 0.1365870018327149
+      },
+      "error_z": {
+        "errors": 515,
+        "bits": 4096,
+        "rate": 0.125732421875,
+        "low": 0.11592817209388886,
+        "high": 0.1362380579380226
+      },
+      "error_x": {
+        "errors": 543,
+        "bits": 4096,
+        "rate": 0.132568359375,
+        "low": 0.1225266344361426,
+        "high": 0.14329865988742346
+      },
+      "attacked": {
+        "errors": 1030,
+        "bits": 4096,
+        "rate": 0.25146484375,
+        "low": 0.23841509543133582,
+        "high": 0.2649803528220797
+      },
+      "untouched": {
+        "errors": 28,
+        "bits": 4096,
+        "rate": 0.0068359375,
+        "low": 0.004733841394925911,
+        "high": 0.00986223470713618
+      },
+      "eavesdropper_knows": 0.744384765625
+    },
+    "control": {
+      "sent": 16384,
+      "sifted": 16384,
+      "error": {
+        "errors": 134,
+        "bits": 16384,
+        "rate": 0.0081787109375,
+        "low": 0.006910222874270512,
+        "high": 0.009677782223362354
+      },
+      "error_z": {
+        "errors": 134,
+        "bits": 16384,
+        "rate": 0.0081787109375,
+        "low": 0.006910222874270512,
+        "high": 0.009677782223362354
+      },
+      "error_x": {
+        "errors": 0,
+        "bits": 0,
+        "rate": null,
+        "low": 0.0,
+        "high": 1.0
+      },
+      "attacked": {
+        "errors": 66,
+        "bits": 8192,
+        "rate": 0.008056640625,
+        "low": 0.006338099445315526,
+        "high": 0.010236354604650498
+      },
+      "untouched": {
+        "errors": 68,
+        "bits": 8192,
+        "rate": 0.00830078125,
+        "low": 0.00655347450193419,
+        "high": 0.010509031928155919
+      },
+      "eavesdropper_knows": 0.9876708984375
+    },
+    "free_error": {
+      "free_z": {
+        "rate": 0.00537109375,
+        "upper_99": 0.00927734375
+      },
+      "free_x": {
+        "rate": 0.00830078125,
+        "upper_99": 0.01318359375
+      }
+    },
+    "disturbance": {
+      "quantum": 0.24462890625,
+      "control": -0.0002441406249999705,
+      "difference": 0.24487304687499997,
+      "lower_99": 0.23071166992187475,
+      "exact": 0.25
+    },
+    "key_left": true,
+    "eavesdropper_seen": true
+  },
+  "factoring": {
+    "quantum": {
+      "share": 0.5013020833333334,
+      "share_error": 0.01804213473383616,
+      "outcomes": [
+        0.22786458333333334,
+        0.00390625,
+        0.25390625,
+        0.006510416666666667,
+        0.24609375,
+        0.006510416666666667,
+        0.24739583333333334,
+        0.0078125
+      ],
+      "shots": 768
+    },
+    "control": {
+      "share": 0.21875,
+      "share_error": 0.014917238590351042,
+      "outcomes": [
+        0.12369791666666667,
+        0.13802083333333334,
+        0.11197916666666667,
+        0.14192708333333334,
+        0.12239583333333333,
+        0.13541666666666666,
+        0.10677083333333333,
+        0.11979166666666667
+      ],
+      "shots": 768
+    },
+    "p_against_random": {
+      "quantum": 1.507491491201461e-50,
+      "control": 0.9805582942708212
+    },
+    "p_against_control": 2.1352695790908457e-31,
+    "signal_left": 1.0052083333333335
+  },
+  "random": {
+    "measured": {
+      "bits": 12288,
+      "ones": [
+        0.5026,
+        0.49414,
+        0.48633,
+        0.49544,
+        0.47852,
+        0.50911,
+        0.49805,
+        0.52148
+      ],
+      "ones_interval": [
+        [
+          0.47762401088457285,
+          0.5275713286880168
+        ],
+        [
+          0.4691829567990848,
+          0.5191275291625881
+        ],
+        [
+          0.46139755156365686,
+          0.5113269156802467
+        ],
+        [
+          0.47048111588220165,
+          0.5204270398657661
+        ],
+        [
+          0.4536182354669702,
+          0.503520213059164
+        ],
+        [
+          0.4841219869135575,
+          0.534061701590507
+        ],
+        [
+          0.4730779409316758,
+          0.5230255543888819
+        ],
+        [
+          0.4964797869408361,
+          0.5463817645330298
+        ]
+      ],
+      "min_entropy": 0.88123,
+      "min_entropy_lowest": 0.85119,
+      "largest_bias": 0.02148,
+      "largest_correlation": 0.04992,
+      "correlation_p": 1.0,
+      "uniform_p": 0.2805298156306781,
+      "bits_after_hashing": 10331
+    },
+    "known_generator": {
+      "bits": 12288,
+      "ones": [
+        0.49935,
+        0.50456,
+        0.51562,
+        0.50521,
+        0.4681,
+        0.51758,
+        0.48828,
+        0.52734
+      ],
+      "ones_interval": [
+        [
+          0.4743766068808879,
+          0.5243245582259647
+        ],
+        [
+          0.4795729601342338,
+          0.5295188841177982
+        ],
+        [
+          0.4906241888029792,
+          0.5405478486325597
+        ],
+        [
+          0.4802226943644823,
+          0.5301679847806975
+        ],
+        [
+          0.44325530398806035,
+          0.4931017862477145
+        ],
+        [
+          0.4925756739660172,
+          0.542492868148964
+        ],
+        [
+          0.46334333230922375,
+          0.5132776396141221
+        ],
+        [
+          0.5023388157705191,
+          0.5522122497416739
+        ]
+      ],
+      "min_entropy": 0.87018,
+      "min_entropy_lowest": 0.82442,
+      "largest_bias": 0.0319,
+      "largest_correlation": 0.07432,
+      "correlation_p": 0.10030702772585974,
+      "uniform_p": 0.5531350147360371,
+      "bits_after_hashing": 10002
+    }
+  },
+  "job": {
+    "job_id": "dcr1k5h8s8ec73d9e250",
+    "device": "ibm_kingston",
+    "submitted_utc": "2026-12-31T09:02:14Z",
+    "usage_s": 10.0,
+    "estimate": {
+      "pubs": 16,
+      "shots": 20000,
+      "seconds": 6.346320346320346,
+      "seconds_per_shot": 0.0003173160173160173
+    },
+    "archive": "e41ibm_ibm_kingston_20261231T090214Z_dcr1k5h8s8ec73d9e250.json.gz",
+    "provenance_at_submission": {
+      "commit": "0a8e1551",
+      "uncommitted_changes": [
+        "reports/paper/quantumfpo-arxiv/experiments/results/e41_submission.json"
+      ],
+      "python": "3.12.3",
+      "machine": "x86_64"
+    },
+    "analysis_code_changed_since_submission": false
+  },
+  "submissions": [
+    {
+      "job_id": "dcqnae8q40ec73fug840",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-30T21:18:49Z",
+      "state": "DONE"
+    },
+    {
+      "job_id": "dcqnbr8q40ec73fugb4g",
+      "device": "ibm_fez",
+      "submitted_utc": "2026-12-30T21:21:49Z",
+      "state": "DONE"
+    },
+    {
+      "job_id": "dcr1k5h8s8ec73d9e250",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-31T09:02:14Z",
+      "state": "DONE"
+    },
+    {
+      "job_id": "dcr1n6gq40ec73fv5h3g",
+      "device": "ibm_fez",
+      "submitted_utc": "2026-12-31T09:08:42Z",
+      "state": "DONE"
+    }
+  ]
+}

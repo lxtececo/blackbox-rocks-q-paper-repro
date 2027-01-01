@@ -23,7 +23,7 @@
         "respects_capacity": true,
         "wall_s": 0.0
       },
-      "referee_cost": 44521.522,
+      "benchmark_cost": 44521.522,
       "qubo_target": {
         "status": 0,
         "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
@@ -37,8 +37,8 @@
         "wall_s": 0.0,
         "gap_to_exact_pct": -19.69826994490357
       },
-      "referee_overflow": 0.0,
-      "referee_gap_to_exact_pct": -7.845686741220215e-07,
+      "benchmark_overflow": 0.0,
+      "benchmark_gap_to_exact_pct": -7.845686741220215e-07,
       "samplers": {
         "dwave": {
           "raw_gap_pct": {
@@ -75,12 +75,12 @@
             -7.845686741220215e-07,
             -7.845686741220215e-07
           ],
-          "refined_minus_referee_pct": {
+          "refined_minus_benchmark_pct": {
             "mean": 0.0,
             "ci95": 0.0,
             "n": 10
           },
-          "refined_vs_referee_p": null,
+          "refined_vs_benchmark_p": null,
           "refined_optimal_runs": 10,
           "raw_feasible_runs": 0,
           "best_raw_gap_pct": -19.69826925614871,
@@ -126,12 +126,12 @@
             -7.845686741220215e-07,
             -7.845686741220215e-07
           ],
-          "refined_minus_referee_pct": {
+          "refined_minus_benchmark_pct": {
             "mean": 0.0,
             "ci95": 0.0,
             "n": 10
           },
-          "refined_vs_referee_p": null,
+          "refined_vs_benchmark_p": null,
           "refined_optimal_runs": 10,
           "raw_feasible_runs": 0,
           "best_raw_gap_pct": -19.69826925614871,
@@ -161,7 +161,7 @@
         "respects_capacity": true,
         "wall_s": 0.01
       },
-      "referee_cost": 64553.168,
+      "benchmark_cost": 64553.168,
       "qubo_target": {
         "status": 0,
         "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
@@ -175,8 +175,8 @@
         "wall_s": 0.0,
         "gap_to_exact_pct": -33.418820183299076
       },
-      "referee_overflow": 0.0,
-      "referee_gap_to_exact_pct": 6.167395982324813e-07,
+      "benchmark_overflow": 0.0,
+      "benchmark_gap_to_exact_pct": 6.167395982324813e-07,
       "samplers": {
         "dwave": {
           "raw_gap_pct": {
@@ -213,12 +213,12 @@
             6.167395982324813e-07,
             6.167395982324813e-07
           ],
-          "refined_minus_referee_pct": {
+          "refined_minus_benchmark_pct": {
             "mean": 0.0,
             "ci95": 0.0,
             "n": 10
           },
-          "refined_vs_referee_p": null,
+          "refined_vs_benchmark_p": null,
           "refined_optimal_runs": 10,
           "raw_feasible_runs": 1,
           "best_raw_gap_pct": -33.41881956114642,
@@ -264,12 +264,12 @@
             6.167395982324813e-07,
             6.167395982324813e-07
           ],
-          "refined_minus_referee_pct": {
+          "refined_minus_benchmark_pct": {
             "mean": 0.0,
             "ci95": 0.0,
             "n": 10
           },
-          "refined_vs_referee_p": null,
+          "refined_vs_benchmark_p": null,
           "refined_optimal_runs": 10,
           "raw_feasible_runs": 1,
           "best_raw_gap_pct": -33.41881956114642,
@@ -301,7 +301,7 @@
         "respects_capacity": true,
         "wall_s": 3.0
       },
-      "referee_cost": 146133.556,
+      "benchmark_cost": 146133.556,
       "qubo_target": {
         "status": 0,
         "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
@@ -315,8 +315,8 @@
         "wall_s": 0.0,
         "gap_to_exact_pct": -52.16111041550909
       },
-      "referee_overflow": 0.0,
-      "referee_gap_to_exact_pct": 3.356175624117186,
+      "benchmark_overflow": 0.0,
+      "benchmark_gap_to_exact_pct": 3.356175624117186,
       "samplers": {
         "dwave": {
           "raw_gap_pct": {
@@ -353,12 +353,12 @@
             3.356175624117186,
             4.3269050596737175
           ],
-          "refined_minus_referee_pct": {
+          "refined_minus_benchmark_pct": {
             "mean": 0.5839474041919306,
             "ci95": 0.6676429318497127,
             "n": 10
           },
-          "refined_vs_referee_p": 0.07924132112361042,
+          "refined_vs_benchmark_p": 0.07924132112361042,
           "refined_optimal_runs": 0,
           "raw_feasible_runs": 0,
           "best_raw_gap_pct": -0.567177566874791,
@@ -404,12 +404,12 @@
             1.4298141815842391,
             4.3269050596737175
           ],
-          "refined_minus_referee_pct": {
+          "refined_minus_benchmark_pct": {
             "mean": 0.2647167114603733,
             "ci95": 0.7999257564586558,
             "n": 10
           },
-          "refined_vs_referee_p": 0.47320269157210215,
+          "refined_vs_benchmark_p": 0.47320269157210215,
           "refined_optimal_runs": 0,
           "raw_feasible_runs": 0,
           "best_raw_gap_pct": 28.542246903154986,
@@ -446,7 +446,7 @@
         "respects_capacity": true,
         "wall_s": 118.01
       },
-      "referee_cost": 296571.345,
+      "benchmark_cost": 296571.345,
       "qubo_target": {
         "status": 0,
         "message": "Optimization terminated successfully. (HiGHS Status 7: Optimal)",
@@ -461,8 +461,8 @@
         "wall_s": 0.02,
         "gap_to_exact_pct": -53.96107054522982
       },
-      "referee_overflow": 0.0,
-      "referee_gap_to_exact_pct": 2.167677721547591,
+      "benchmark_overflow": 0.0,
+      "benchmark_gap_to_exact_pct": 2.167677721547591,
       "samplers": {
         "dwave": {
           "raw_gap_pct": {
@@ -499,12 +499,12 @@
             4.712510178682028,
             3.785973739003773
           ],
-          "refined_minus_referee_pct": {
+          "refined_minus_benchmark_pct": {
             "mean": 1.3321831705110552,
             "ci95": 0.906993136564407,
             "n": 10
           },
-          "refined_vs_referee_p": 0.008902865918303787,
+          "refined_vs_benchmark_p": 0.008902865918303787,
           "refined_optimal_runs": 0,
           "raw_feasible_runs": 0,
           "best_raw_gap_pct": 19.387915369601938,
@@ -555,12 +555,12 @@
         4.3269050596737175,
         4.3269050596737175
       ],
-      "refined_minus_referee_pct": {
+      "refined_minus_benchmark_pct": {
         "mean": 0.34071719239460785,
         "ci95": 0.8009438728609282,
         "n": 10
       },
-      "refined_vs_referee_p": 0.36103477581848525,
+      "refined_vs_benchmark_p": 0.36103477581848525,
       "refined_optimal_runs": 0,
       "raw_feasible_runs": 0,
       "best_raw_gap_pct": -17.345569659733926,
@@ -606,12 +606,12 @@
         4.3269050596737175,
         1.8946029417004897
       ],
-      "refined_minus_referee_pct": {
+      "refined_minus_benchmark_pct": {
         "mean": 0.34071719239460785,
         "ci95": 0.8009438728609282,
         "n": 10
       },
-      "refined_vs_referee_p": 0.36103477581848525,
+      "refined_vs_benchmark_p": 0.36103477581848525,
       "refined_optimal_runs": 0,
       "raw_feasible_runs": 0,
       "best_raw_gap_pct": 5.01128056443895,
@@ -657,12 +657,12 @@
         3.356175624117186,
         1.8946029417004897
       ],
-      "refined_minus_referee_pct": {
+      "refined_minus_benchmark_pct": {
         "mean": -0.2387009832232878,
         "ci95": 0.9949662398448599,
         "n": 10
       },
-      "refined_vs_referee_p": 0.6005080787039371,
+      "refined_vs_benchmark_p": 0.6005080787039371,
       "refined_optimal_runs": 0,
       "raw_feasible_runs": 1,
       "best_raw_gap_pct": -0.5952598025055811,

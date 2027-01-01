@@ -12,8 +12,9 @@ Backends
              available, used as the reference and the universal fallback.
 ``dwave``    ``dimod`` / Ocean. Simulated annealing in ``simulator`` mode,
              Leap hybrid or QPU + embedding in ``real`` mode.
-``gate``     QAOA on the Ising form. Aer in ``simulator`` mode; IBM Quantum
-             or IonQ hardware in ``real`` mode. Small instances only.
+``gate``     QAOA on the Ising form. Aer in ``simulator`` mode; any gate
+             device of ``core.hardware_platforms`` in ``real`` mode. Small
+             instances only.
 
 A ``real`` request never degrades to a simulator. Silently answering a
 hardware run with simulated counts would bill QPU intent against a free
@@ -27,7 +28,7 @@ import logging
 import os
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -46,6 +47,9 @@ logger = logging.getLogger(__name__)
 #: Raise either with the matching env var on a bigger worker.
 INTERACTIVE_GATE_QUBITS = 20
 BATCH_GATE_QUBITS = 24
+
+#: Shots of a QAOA circuit when the request names none.
+DEFAULT_GATE_SHOTS = 1024
 
 #: Problem size is NOT capped by any of these - the fleet solver decomposes
 #: into batches of the allowed width, so a 620-stop scenario runs as many
@@ -149,7 +153,7 @@ def anneal_numpy(
     """Seeded simulated annealing over the pair-form QUBO.
 
     Returns ``(best_bits, best_energy, trace)`` where ``trace`` is the
-    best-so-far energy per sweep of the best restart — the fleet analogue
+    best-so-far energy per sweep of the best restart - the fleet analogue
     of the portfolio ``cost_vs_iter`` artifact.
     """
     q = np.asarray(qubo.q, dtype=float)
@@ -196,9 +200,21 @@ def anneal_numpy(
     return best_bits, float(best_energy), best_trace
 
 
+def random_words(qubo: FleetQubo, *, words: int, seed: int) -> SampleOutcome:
+    """The lowest-energy one of uniformly random words: the control of every sampler."""
+    started = time.monotonic()
+    drawn = np.random.default_rng(seed).integers(0, 2, size=(max(int(words), 1), qubo.n_vars))
+    energies = drawn @ np.asarray(qubo.q, float) + np.einsum("ij,ij->i", drawn @ np.asarray(qubo.Q, float), drawn) + qubo.const
+    best = int(np.argmin(energies))
+    return SampleOutcome(
+        bits=drawn[best], energy=float(energies[best]), backend_name="random-words", platform="cpu", execution_mode="simulator",
+        reads=len(drawn), elapsed_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
 def _to_dimod_bqm(qubo: FleetQubo):
     """Build a dimod BQM from the pair-form arrays (import kept local)."""
-    import dimod  # noqa: PLC0415 — optional heavy SDK
+    import dimod  # noqa: PLC0415 - optional heavy SDK
 
     linear = {i: float(qubo.q[i]) for i in range(qubo.n_vars)}
     quadratic = {}
@@ -243,11 +259,12 @@ def _sample_dwave(
     else:
         try:
             from dwave.samplers import SimulatedAnnealingSampler  # noqa: PLC0415
-        except ImportError:  # pragma: no cover — older Ocean layout
+        except ImportError:  # pragma: no cover - older Ocean layout
             from neal import SimulatedAnnealingSampler  # type: ignore  # noqa: PLC0415
 
         sampler = SimulatedAnnealingSampler()
-        sampleset = sampler.sample(bqm, num_reads=reads, seed=seed)
+        # The library takes seeds of 31 bits.
+        sampleset = sampler.sample(bqm, num_reads=reads, seed=int(seed) % 2**31)
         backend_name = "dwave-simulated-annealing"
 
     best = sampleset.first
@@ -321,64 +338,85 @@ def _sample_gate(
     reps: int,
     seed: int,
     maxiter: int = 60,
+    max_cost_usd: Optional[float] = None,
 ) -> SampleOutcome:
-    """QAOA on the Ising form, on a simulator or on vendor hardware.
+    """QAOA on the Ising form of one QUBO: a batch of one."""
+    return sample_gate_batches(
+        [qubo], platform=platform, execution_mode=execution_mode, shots=shots,
+        reps=reps, seeds=[seed], maxiter=maxiter, max_cost_usd=max_cost_usd,
+    )[0]
+
+
+def sample_gate_batches(
+    qubos: Sequence[FleetQubo],
+    *,
+    platform: str,
+    execution_mode: str,
+    shots: int = DEFAULT_GATE_SHOTS,
+    reps: int = 2,
+    seeds: Sequence[int],
+    maxiter: int = 60,
+    max_cost_usd: Optional[float] = None,
+) -> List[SampleOutcome]:
+    """QAOA on the Ising forms, on a simulator or on vendor hardware.
 
     The variational loop always trains on Aer. Training on a device would
     queue one job per objective evaluation - sixty round trips through a
     shared queue for a solve worth seconds of QPU time - and the parameters
     it converges on are the same ones the noiseless landscape gives. In
-    ``real`` mode the *final* optimised circuit is then executed on the
-    device, so the returned bitstring is a genuine hardware measurement.
-    ``parameter_training`` in the outcome extras records the split so the
-    quantum contribution is never overstated.
+    ``real`` mode the *final* optimised circuits are then executed on the
+    device, all of them in one submit, so the returned bitstrings are genuine
+    hardware measurements. ``parameter_training`` in the outcome extras
+    records the split so the quantum contribution is never overstated.
     """
     hardware = (execution_mode or "").strip().lower() == "real"
     cap = gate_qubit_cap(execution_mode, platform)
-    if qubo.n_vars > cap:
+    widest = max(qubo.n_vars for qubo in qubos)
+    if widest > cap:
         raise ValueError(
             f"gate-based sampling needs <= {cap} qubits in "
             f"{'real' if hardware else 'simulator'} mode, "
-            f"problem has {qubo.n_vars}"
+            f"problem has {widest}"
         )
 
     started = time.monotonic()
-    from qiskit import QuantumCircuit  # noqa: PLC0415
     from scipy.optimize import minimize  # noqa: PLC0415
 
     from core.optimizers.quantum.shared.circuit_runner import (  # noqa: PLC0415
+        check_hardware,
         run_measured_circuits,
     )
 
-    _, _, offset = qubo.to_ising()
-    n = qubo.n_vars
-    trace: List[float] = []
+    # A closed device or a run above its limit stops here, not after the training.
+    check_hardware(
+        platform, execution_mode, circuits=len(qubos), shots=shots,
+        min_qubits=widest, max_cost_usd=max_cost_usd,
+    )
 
-    def build(params: np.ndarray) -> QuantumCircuit:
-        return build_qaoa_circuit(qubo, params, reps)
+    def train(qubo: FleetQubo, seed: int) -> Tuple[Any, List[float]]:
+        trace: List[float] = []
 
-    def energy_from_counts(counts: Dict[str, int]) -> float:
-        total = sum(counts.values())
-        energy = 0.0
-        for bitstring, freq in counts.items():
-            bits = np.array([int(b) for b in reversed(bitstring)], dtype=int)
-            energy += qubo.energy(bits) * freq
-        return energy / max(total, 1)
+        def expectation(params: np.ndarray) -> float:
+            run = run_measured_circuits(
+                [build_qaoa_circuit(qubo, params, reps)], shots=shots,
+                execution_mode="simulator", seed=seed,
+            )
+            counts = run.counts[0]
+            # A plain running sum: sum() rounds differently, and a seeded run would take another path.
+            energy = 0.0
+            for word, freq in counts.items():
+                energy += qubo.energy(np.array([int(b) for b in reversed(word)], dtype=int)) * freq
+            value = energy / max(sum(counts.values()), 1)
+            trace.append(value)
+            return value
 
-    def expectation(params: np.ndarray) -> float:
-        run = run_measured_circuits(
-            [build(params)], shots=shots, execution_mode="simulator", seed=seed
-        )
-        value = energy_from_counts(run.counts[0])
-        trace.append(value)
-        return value
+        x0 = np.random.default_rng(seed).uniform(0.0, np.pi, size=2 * reps)
+        return minimize(expectation, x0, method="COBYLA", options={"maxiter": maxiter}), trace
 
-    rng = np.random.default_rng(seed)
-    x0 = rng.uniform(0.0, np.pi, size=2 * reps)
-    result = minimize(expectation, x0, method="COBYLA", options={"maxiter": maxiter})
+    trained = [train(qubo, seed) for qubo, seed in zip(qubos, seeds)]
 
     final = run_measured_circuits(
-        [build(result.x)],
+        [build_qaoa_circuit(qubo, result.x, reps) for qubo, (result, _) in zip(qubos, trained)],
         shots=shots,
         # Forward the vendor in both modes. IonQ's hosted simulator is a real
         # cloud job with a portal deep link, and run_measured_circuits is what
@@ -388,44 +426,51 @@ def _sample_gate(
         # vendor that never saw it.
         platform=platform,
         execution_mode=execution_mode,
-        seed=seed,
+        seed=seeds[0],
         job_label="qaoa final sample",
-        min_qubits=n,
+        min_qubits=widest,
+        max_cost_usd=max_cost_usd,
     )
-    best_bits, best_energy = None, float("inf")
-    for bitstring in final.counts[0]:
-        bits = np.array([int(b) for b in reversed(bitstring)], dtype=int)
-        energy = qubo.energy(bits)
-        if energy < best_energy:
-            best_bits, best_energy = bits, energy
 
-    if best_bits is None:
-        raise ValueError("the final QAOA sample returned no measurement outcomes")
-    return SampleOutcome(
-        bits=best_bits,
-        energy=float(best_energy),
-        backend_name=f"{final.backend_name}(qaoa)",
-        platform=final.platform,
-        execution_mode=final.execution_mode,
-        reads=shots,
-        energy_trace=trace,
-        elapsed_ms=int((time.monotonic() - started) * 1000),
-        extra={
-            "qubits_used": n,
-            "reps": reps,
-            "shots": shots,
-            "ising_offset": round(float(offset), 6),
-            "optimizer_iterations": int(getattr(result, "nfev", len(trace))),
-            # gammas then betas; lets an auditor rebuild the exact final state
-            "final_parameters": [round(float(x), 10) for x in result.x],
-            "hamiltonian_scale": round(ising_scale(qubo), 6),
-            "hamiltonian_normalized": True,
-            "parameter_training": "simulator",
-            "final_sample_on": final.execution_mode,
-            "vendor_runs": final.vendor_runs,
-            "physical_qubits": final.physical_qubits,
-        },
-    )
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    outcomes: List[SampleOutcome] = []
+    for qubo, (result, trace), counts in zip(qubos, trained, final.counts):
+        best_bits, best_energy = None, float("inf")
+        for bitstring in counts:
+            bits = np.array([int(b) for b in reversed(bitstring)], dtype=int)
+            energy = qubo.energy(bits)
+            if energy < best_energy:
+                best_bits, best_energy = bits, energy
+        if best_bits is None:
+            raise ValueError("the final QAOA sample returned no measurement outcomes")
+        _, _, offset = qubo.to_ising()
+        outcomes.append(SampleOutcome(
+            bits=best_bits,
+            energy=float(best_energy),
+            backend_name=f"{final.backend_name}(qaoa)",
+            platform=final.platform,
+            execution_mode=final.execution_mode,
+            reads=shots,
+            energy_trace=trace,
+            elapsed_ms=elapsed_ms,
+            extra={
+                "qubits_used": qubo.n_vars,
+                "reps": reps,
+                "shots": shots,
+                "ising_offset": round(float(offset), 6),
+                "optimizer_iterations": int(getattr(result, "nfev", len(trace))),
+                # gammas then betas; lets an auditor rebuild the exact final state
+                "final_parameters": [round(float(x), 10) for x in result.x],
+                "hamiltonian_scale": round(ising_scale(qubo), 6),
+                "hamiltonian_normalized": True,
+                "parameter_training": "simulator",
+                "final_sample_on": final.execution_mode,
+                "vendor_runs": final.vendor_runs,
+                "physical_qubits": final.physical_qubits,
+                "device_cost": final.cost,
+            },
+        ))
+    return outcomes
 
 
 def sample_qubo(
@@ -434,13 +479,14 @@ def sample_qubo(
     backend: str = "numpy",
     platform: str = "cpu",
     execution_mode: str = "simulator",
-    shots: int = 1024,
+    shots: int = DEFAULT_GATE_SHOTS,
     reads: int = 200,
     reps: int = 2,
     seed: int = 42,
     sweeps: int = 500,
     restarts: int = 5,
     maxiter: int = 60,
+    max_cost_usd: Optional[float] = None,
 ) -> SampleOutcome:
     """Sample the fleet QUBO on ``backend``, falling back to NumPy SA.
 
@@ -457,7 +503,7 @@ def sample_qubo(
             return _sample_dwave(
                 qubo, execution_mode=execution_mode, reads=reads, seed=seed
             )
-        except Exception as exc:  # noqa: BLE001 — degrade, never fail the job
+        except Exception as exc:  # noqa: BLE001 - degrade, never fail the job
             if hardware:
                 raise
             fallback_reason = f"dwave backend unavailable: {exc}"
@@ -472,6 +518,7 @@ def sample_qubo(
                 reps=reps,
                 seed=seed,
                 maxiter=maxiter,
+                max_cost_usd=max_cost_usd,
             )
         except Exception as exc:  # noqa: BLE001
             if hardware:

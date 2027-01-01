@@ -13,6 +13,7 @@ import os
 import platform
 import random
 import subprocess
+from importlib import metadata
 from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple
 
@@ -30,6 +31,24 @@ def pool_workers() -> int:
     return max(1, int(os.environ.get("QFPO_WORKERS") or (os.cpu_count() or 2) // 2))
 
 
+#: Libraries whose version can change a number; those installed are written into every result.
+LIBRARIES = (
+    "numpy", "scipy", "pandas", "scikit-learn", "networkx", "qiskit", "qiskit-aer", "qiskit-algorithms", "qiskit-addon-sqd",
+    "qiskit-fermions", "qiskit-ibm-runtime", "qiskit-ionq", "amazon-braket-sdk", "amazon-braket-default-simulator", "pyscf", "dimod",
+    "dwave-samplers", "pyportfolioopt", "cvxpy", "clarabel", "ecos", "osqp", "scs", "cirq-core", "pyvrp",
+)
+
+
+def library_versions() -> Dict[str, str]:
+    found = {}
+    for name in LIBRARIES:
+        try:
+            found[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            continue
+    return found
+
+
 def provenance() -> Dict[str, Any]:
     def git(*args: str):
         try:
@@ -38,11 +57,14 @@ def provenance() -> Dict[str, Any]:
             return None
 
     status = git("status", "--porcelain", "--untracked-files=no")
+    new = git("ls-files", "--others", "--exclude-standard", "--full-name", "--", ":/*.py")
     return {"commit": (git("rev-parse", "--short", "HEAD") or "unknown").strip(),
             # Tracked files that differed from the commit when the result was written (None: not known).
             # A porcelain line is two status characters, a space and the path.
             "uncommitted_changes": None if status is None else [line[3:] for line in status.splitlines() if line],
-            "python": platform.python_version(), "machine": platform.machine()}
+            # Python files that no commit holds yet: a result may depend on one of them.
+            "untracked_sources": None if new is None else new.splitlines(),
+            "python": platform.python_version(), "machine": platform.machine(), "libraries": library_versions()}
 
 
 def save(name: str, payload: Dict[str, Any]) -> Path:

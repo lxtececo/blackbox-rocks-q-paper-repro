@@ -1,4 +1,4 @@
-"""E4 — Molecular ground-state energy with SqDRIFT + SQD.
+"""E4 - Molecular ground-state energy with SqDRIFT + SQD.
 
 Error vs FCI and, crucially, the SQD subspace dimension relative to the full
 FCI space: when the subspace covers the whole space, SQD is exact regardless of

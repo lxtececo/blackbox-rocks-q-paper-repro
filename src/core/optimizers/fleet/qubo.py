@@ -7,7 +7,7 @@ which is what production annealing demos actually run:
 
 1. Delivery points are grouped into geographic micro-clusters whose demand
    fits inside a single truck.
-2. The QUBO decides **which vehicle serves which cluster** — one binary
+2. The QUBO decides **which vehicle serves which cluster** - one binary
    ``x[c, v]`` per (cluster, vehicle) pair. That is the combinatorially
    hard, globally-coupled part of the problem.
 3. Intra-route sequencing is handed back to the classical improver in
@@ -31,7 +31,7 @@ Three details matter and are easy to get wrong:
   pair genuinely overflows the vehicle.
 * ``y_v`` makes "open a truck" cost something. Without it the objective is
   blind to ``Vehicle.fixed_cost``, which :mod:`core.optimizers.fleet.evaluate`
-  *does* charge — so the device optimised a different problem than it was
+  *does* charge - so the device optimised a different problem than it was
   scored on and always spread load across the whole fleet.
 * The affinity term is pruned to the ``AFFINITY_NEIGHBOURS`` nearest cluster
   pairs. Clusters far apart carry negligible detour information, and the
@@ -297,7 +297,7 @@ def build_cluster_qubo(
     """Build the cluster-to-vehicle assignment QUBO.
 
     Raises ``ValueError`` when the encoding would exceed ``max_vars`` even
-    after cluster sizing — the caller is expected to fall back to the
+    after cluster sizing - the caller is expected to fall back to the
     classical solver rather than silently truncating the problem.
     """
     if not stop_ids:

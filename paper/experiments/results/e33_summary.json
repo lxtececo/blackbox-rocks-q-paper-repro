@@ -1,0 +1,1682 @@
+{
+  "provenance": {
+    "commit": "c776e543",
+    "uncommitted_changes": [
+      "reports/paper/quantumfpo-arxiv/experiments/results/e33_submission.json"
+    ],
+    "python": "3.12.3",
+    "machine": "x86_64"
+  },
+  "design": "E33 - Portfolio QAOA on IBM hardware from 8 to 24 assets, with one layer and with two. Hardware round 9.\n\nAnalysis plan fixed before the submission.\n\nQuestions\n 1. Round 3 (E22, ibm_marrakesh) found that the product's rule returned better selections from the\n    device samples of the trained circuit than from the device samples of its null circuits, at 8,\n    12 and 16 assets with two layers (213, 465 and 827 two-qubit gates). Does that hold on a second\n    device?\n 2. Up to which size does it hold? 20 and 24 assets are new. 24 qubits is the product's limit for\n    a circuit that runs on a device.\n 3. A circuit with one layer has half the gates and a weaker exact state. Does it give the better\n    result on the device at some size?\n\nWhat is run\n - Sizes: 8, 12, 16, 20 and 24 assets. Ten instances per size from the generator of E19 with the\n   seeds 1000 + 100 (n // 4) + i, i = 10..19. At 8, 12 and 16 assets these are the instances of\n   E21 and E22.\n - Two circuits per instance: the product's ansatz with its measurements (QAOAAnsatz of the\n   product's Hamiltonian, measure_all) with one layer and with two layers. Each is transpiled once\n   for the device with free angles (optimisation level 3, the best of eight seeds by two-qubit\n   gate count) and bound seven ways, as in E22. On the device every angle is a virtual Z rotation,\n   so the seven bindings of a circuit run the same physical gate sequence:\n     qaoa        the angles trained by seeds 0..4                        (5 bindings)\n     null_gamma  every gamma = 0, the betas of seed 0            exact output uniform\n     null_beta   every beta = 0, the gammas of seed 0            exact output uniform\n - Angles: trained beforehand by the product's simulator path with its defaults (15 iterations of\n   100 shots), by --train, and stored with the exact values of every binding in\n   results/e33_trained.json. That file is committed before the first submission and a job records\n   its checksum. Two layers use the seed rule of E21 at every size, and --train stops unless every\n   run at 8, 12 and 16 assets equals its E21 record. One layer: point_seed(33, 0, n, instance, rep).\n - Shots: 4 000 per binding. One job per size: 20 circuits x 7 bindings x 4 000 = 560 000 shots.\n   Sampler settings of hardware_jobs.submit (XY4 dynamical decoupling, gate twirling).\n - Device: one device for all five jobs, and not ibm_marrakesh. Of the other devices of the plan\n   with at least 24 qubits it is the one with the smallest median two-qubit error in its reported\n   calibration data when the first job is submitted (--devices prints them).\n - Order: the job of 8 assets first. A larger size is submitted only after every smaller one has\n   finished, and only if the job of 8 assets recorded at most 1.5 times its estimated QPU seconds.\n\nAmendment of 26 December 2026, made after the jobs of 8, 12 and 16 assets had run and before any\ncount of this experiment was fetched or read. The job of 20 assets could not be sent. A transpiled\ncircuit carries a global phase that is a symbolic expression in its angles, and for the circuits\nwith two layers at 20 and 24 assets this expression is longer than the 65 535 bytes that the\ncircuit format of the service allows for it. The error was raised while the request was encoded;\nno job was created. From the job of 20 assets on, prepare() sets the global phase of every\ntranspiled circuit to zero. A global phase does not change the probability of any measurement\noutcome. The gates of the circuits, the bindings, the shots and the analysis are unchanged. The\nthree earlier jobs ran with their global phases.\n\nBenchmark. The minimum over all 2^n selections of the product's QUBO, by the product's enumeration\n(core.portfolio_benchmark.enumerate_costs). The product offers its exact benchmark up to 20 assets\nand every returned selection is checked against it there. At 24 assets the same enumeration is\ncalled from here.\n\nOutcomes, per binding\n gap    g = (c - c_min) / (c_mean - c_min) of the selection that the product's rule returns\n        (qaoa_circuit._select_sample: the cheapest sampled selection). 0 at the optimum, 1 for the\n        average selection. On batches of 200 shots as in E22: the shots of a binding, sorted by\n        outcome, are permuted with a fixed seed and cut into 20 disjoint batches; the binding's\n        value is the mean over its batches. Also on all 4 000 shots.\n ratio  (c_mean - mean cost of the sampled selections) / (c_mean - c_min). 0 for uniform bits, 1\n        if every sample is an optimum.\n\nHypotheses. A cell is a size with a number of layers: ten cells. Every test is a Wilcoxon\nsigned-rank test over the ten instances of a cell, two-sided, with scipy's default method. With\nten instances its smallest p-value is 2 / 1024.\n H1 (primary; the product's rule). Per instance, the mean batch gap of the five qaoa bindings\n    against the mean batch gap of the two nulls. Ten comparisons, threshold 0.05 / 10.\n H2 (secondary; the signal in the samples). Per instance, the mean ratio of the five qaoa bindings\n    against the mean ratio of the two nulls. Ten comparisons, threshold 0.05 / 10.\n H3 (secondary; one layer against two). Per instance, the mean batch gap of the qaoa bindings with\n    one layer against that with two layers. Five comparisons, threshold 0.05 / 5. The two circuits\n    of an instance run in the same job, each on the qubits the transpiler chose for it.\n\nDescribed, not tested\n - per cell, against the number of two-qubit gates: the retained fraction\n   (ratio_qaoa - ratio_null) / ratio_exact, where ratio_exact is the exact ratio of the trained\n   states, and the same for the probability of an optimum,\n   (p_qaoa - p_null) / (p_exact - p_uniform); both with a bootstrap interval over instances;\n - the gap on batches and on all shots for qaoa and for the nulls, next to its exact expectation\n   for uniform sampling and for sampling the trained state without error; the share of batches\n   that return an optimum;\n - whether the nulls differ from uniform sampling (their ratio against 0) and from each other;\n - the simulator record of the training runs: the selection the product returned from its own 200\n   samples, at each size and number of layers;\n - per circuit: two-qubit gates, depth, physical qubits, reported errors, calibration date; QPU\n   seconds per job, estimated and recorded;\n - for the cells of round 3 (two layers at 8, 12 and 16 assets): its values next to these.\n\nWhat this round cannot show. An advantage over classical computing: the benchmark of every\ninstance is an enumeration that takes seconds. The comparison is between the device samples of a\ntrained circuit and the device samples of its nulls.\n\nExact state. The cost operator is diagonal, so the state of a binding is computed directly: the\nuniform superposition, then per layer the phases exp(-i gamma c) on the enumerated costs c and the\nrotation exp(-i beta X) on every qubit. --dry-run --quick compares these probabilities with the\nsimulated circuit (Statevector) at 8 and 12 assets, and --train compares the probability of an\noptimum with the E21 record for every run at 8, 12 and 16 assets with two layers.\n\nBatches are subsets of one run of a binding, not separate jobs of 200 shots: the comparison\nassumes that the device's distribution is stable over a job.\n\nNo run is excluded. A job that ends in an error is submitted once more and both are listed. Raw\ncounts are archived before any analysis, and the result of a job is never replaced.",
+  "thresholds": {
+    "h1": 0.005,
+    "h2": 0.005,
+    "h3": 0.01
+  },
+  "table": [
+    {
+      "n": 8,
+      "depth": 1,
+      "two_qubit_gates": [
+        95,
+        95
+      ],
+      "circuit_depth": 202.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.002458479470818478,
+          "ci95": 0.0020381361329361598,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.02858207317754512,
+          "ci95": 0.009651539363978614,
+          "n": 10
+        },
+        "uniform_exact": 0.029833904110496356,
+        "trained_state_exact": 0.0014057463806575535,
+        "optimal_share": {
+          "qaoa": 0.929,
+          "null": 0.5575,
+          "uniform_exact": 0.5428665256077704
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "uniform_exact": 5.29644492332966e-09,
+        "trained_state_exact": 5.000796606756426e-14,
+        "optimal_share": {
+          "qaoa": 1.0,
+          "null": 1.0,
+          "uniform_exact": 0.9999998411963469
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.2932337933898871,
+          "ci95": 0.07240111707634281,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.00793471231867812,
+          "ci95": 0.007472086342489737,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.3584995515656664,
+          "ci95": 0.08757940399005955,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.7958143317759513,
+          "ci95": [
+            0.7843324851929393,
+            0.8081485134439683
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 0.048828125,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": -0.008727638819648229,
+            "ci95": 0.009114815748633143,
+            "n": 10
+          },
+          "negative": 8,
+          "positive": 2,
+          "ties": 0,
+          "wilcoxon_p": 0.083984375
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 0.022239999999999996,
+          "ci95": 0.009501715368587156,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.004125000000000001,
+          "ci95": 0.0005702326432960212,
+          "n": 10
+        },
+        "uniform": 0.00390625,
+        "exact": {
+          "mean": 0.028413111600896553,
+          "ci95": 0.013190047215338284,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 4448,
+        "null_optimum_shots": 330,
+        "retained": {
+          "estimate": 0.7391807361958286,
+          "ci95": [
+            0.7086882975016562,
+            0.7792635638642921
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.02612359370672665,
+          "ci95": 0.010087640368244877,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.28529908107120894,
+          "ci95": 0.06879211133438128,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      }
+    },
+    {
+      "n": 8,
+      "depth": 2,
+      "two_qubit_gates": [
+        213,
+        213
+      ],
+      "circuit_depth": 394.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.00046114717957395555,
+          "ci95": 0.0007838517128930932,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.027430631337813212,
+          "ci95": 0.009326528544577967,
+          "n": 10
+        },
+        "uniform_exact": 0.029833904110496356,
+        "trained_state_exact": 2.4009750114816358e-05,
+        "optimal_share": {
+          "qaoa": 0.9890000000000001,
+          "null": 0.5575000000000001,
+          "uniform_exact": 0.5428665256077704
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "uniform_exact": 5.29644492332966e-09,
+        "trained_state_exact": 1.0665397858379885e-45,
+        "optimal_share": {
+          "qaoa": 1.0,
+          "null": 1.0,
+          "uniform_exact": 0.9999998411963469
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.4337869119742498,
+          "ci95": 0.057418001464549076,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.0008879248389136935,
+          "ci95": 0.01187119650162603,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.6306631654671532,
+          "ci95": 0.0768490741712301,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.686418695175694,
+          "ci95": [
+            0.6755573727728218,
+            0.696526179959291
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 0.845703125,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": 0.01050313773244258,
+            "ci95": 0.0130215851671244,
+            "n": 10
+          },
+          "negative": 4,
+          "positive": 6,
+          "ties": 0,
+          "wilcoxon_p": 0.275390625
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 0.043475,
+          "ci95": 0.015058590904223287,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.004150000000000001,
+          "ci95": 0.0003972217433629601,
+          "n": 10
+        },
+        "uniform": 0.00390625,
+        "exact": {
+          "mean": 0.0805492243524164,
+          "ci95": 0.031045114669215283,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 8695,
+        "null_optimum_shots": 332,
+        "retained": {
+          "estimate": 0.5130933439401436,
+          "ci95": [
+            0.49266893672767786,
+            0.5396267283089194
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.02696948415823926,
+          "ci95": 0.009191877675771459,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.43289898713533603,
+          "ci95": 0.05578701762967215,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "round_3": {
+        "device": "ibm_marrakesh",
+        "two_qubit_gates": [
+          213,
+          213
+        ],
+        "batch_gap_qaoa": 0.000591041052842155,
+        "batch_gap_null": 0.02860673253236933,
+        "h1_wilcoxon_p": 0.001953125,
+        "ratio_qaoa": 0.3939790521026591,
+        "ratio_null": 0.0003429878593349221,
+        "ratio_exact": 0.6306631654671523,
+        "p_optimum_retained": 0.38568440551482946
+      }
+    },
+    {
+      "n": 12,
+      "depth": 1,
+      "two_qubit_gates": [
+        235,
+        235
+      ],
+      "circuit_depth": 357.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.0391686347997935,
+          "ci95": 0.01497996068376555,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.12867135127605978,
+          "ci95": 0.0279237999225507,
+          "n": 10
+        },
+        "uniform_exact": 0.12798565287631408,
+        "trained_state_exact": 0.02448300139094314,
+        "optimal_share": {
+          "qaoa": 0.33199999999999996,
+          "null": 0.037500000000000006,
+          "uniform_exact": 0.0476608774293165
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.0005387775039834285,
+          "ci95": 0.001218799389790651,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.01536590928113124,
+          "ci95": 0.008269684991878919,
+          "n": 10
+        },
+        "uniform_exact": 0.012378244641256692,
+        "trained_state_exact": 0.0001064085398617295,
+        "optimal_share": {
+          "qaoa": 0.98,
+          "null": 0.45,
+          "uniform_exact": 0.6234414485506348
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.2732247767053003,
+          "ci95": 0.06424258097860402,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.005450956160973175,
+          "ci95": 0.008687930977281894,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.38606147476836433,
+          "ci95": 0.08677477410499225,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.6936040968734075,
+          "ci95": [
+            0.6758482889528713,
+            0.7070951649572973
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 0.275390625,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": 0.003011329370832667,
+            "ci95": 0.009553905666719128,
+            "n": 10
+          },
+          "negative": 5,
+          "positive": 5,
+          "ties": 0,
+          "wilcoxon_p": 0.921875
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 0.0024600000000000004,
+          "ci95": 0.0014211237075017911,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.00018750000000000003,
+          "ci95": 0.00012107472869015071,
+          "n": 10
+        },
+        "uniform": 0.000244140625,
+        "exact": {
+          "mean": 0.005002503153181972,
+          "ci95": 0.0034174559764622993,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 492,
+        "null_optimum_shots": 15,
+        "retained": {
+          "estimate": 0.4775802571873931,
+          "ci95": [
+            0.4150704094823196,
+            0.6166813957874067
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.08950271647626627,
+          "ci95": 0.02583857882473732,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.2677738205443271,
+          "ci95": 0.06336376056897457,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      }
+    },
+    {
+      "n": 12,
+      "depth": 2,
+      "two_qubit_gates": [
+        465,
+        465
+      ],
+      "circuit_depth": 580.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.012314283031566807,
+          "ci95": 0.006744385550401013,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.1291157620952741,
+          "ci95": 0.025938960820857046,
+          "n": 10
+        },
+        "uniform_exact": 0.12798565287631408,
+        "trained_state_exact": 0.004206183208657813,
+        "optimal_share": {
+          "qaoa": 0.6480000000000001,
+          "null": 0.035,
+          "uniform_exact": 0.0476608774293165
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.0169511055329235,
+          "ci95": 0.01338415125646394,
+          "n": 10
+        },
+        "uniform_exact": 0.012378244641256692,
+        "trained_state_exact": 5.312767382410625e-06,
+        "optimal_share": {
+          "qaoa": 1.0,
+          "null": 0.55,
+          "uniform_exact": 0.6234414485506348
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.3733791782314138,
+          "ci95": 0.05346881197515472,
+          "n": 10
+        },
+        "null": {
+          "mean": -0.0012354464303806142,
+          "ci95": 0.006327497320253854,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.6453727174977446,
+          "ci95": 0.08478065661722813,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.5804624436469203,
+          "ci95": [
+            0.5701160136625418,
+            0.590540473903061
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 0.76953125,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": 0.009438100413852735,
+            "ci95": 0.012892541974599263,
+            "n": 10
+          },
+          "negative": 2,
+          "positive": 8,
+          "ties": 0,
+          "wilcoxon_p": 0.130859375
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 0.00683,
+          "ci95": 0.003087989533889296,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.00017500000000000003,
+          "ci95": 9.612319596601448e-05,
+          "n": 10
+        },
+        "uniform": 0.000244140625,
+        "exact": {
+          "mean": 0.023963288525585734,
+          "ci95": 0.01340650469563512,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 1366,
+        "null_optimum_shots": 14,
+        "retained": {
+          "estimate": 0.2805750032797619,
+          "ci95": [
+            0.26451595792077065,
+            0.31917569173210714
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.11680147906370728,
+          "ci95": 0.02878141449831929,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.3746146246617945,
+          "ci95": 0.05491510895209918,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "round_3": {
+        "device": "ibm_marrakesh",
+        "two_qubit_gates": [
+          465,
+          465
+        ],
+        "batch_gap_qaoa": 0.024639561471762068,
+        "batch_gap_null": 0.12407528730820286,
+        "h1_wilcoxon_p": 0.001953125,
+        "ratio_qaoa": 0.29681106936899876,
+        "ratio_null": 0.00221370888377731,
+        "ratio_exact": 0.645372717497743,
+        "p_optimum_retained": 0.1344904974398862
+      }
+    },
+    {
+      "n": 16,
+      "depth": 1,
+      "two_qubit_gates": [
+        403,
+        403
+      ],
+      "circuit_depth": 456.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.05990752914264234,
+          "ci95": 0.024739464209461604,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.20956680437002673,
+          "ci95": 0.023112989488134183,
+          "n": 10
+        },
+        "uniform_exact": 0.2047651801547227,
+        "trained_state_exact": 0.032754412958835084,
+        "optimal_share": {
+          "qaoa": 0.14300000000000002,
+          "null": 0.005,
+          "uniform_exact": 0.003047129145320952
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.003987814610584114,
+          "ci95": 0.004338505294041096,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.06622703371078734,
+          "ci95": 0.021394310840629784,
+          "n": 10
+        },
+        "uniform_exact": 0.06512556677855295,
+        "trained_state_exact": 0.00106816677970252,
+        "optimal_share": {
+          "qaoa": 0.84,
+          "null": 0.1,
+          "uniform_exact": 0.05921027355352324
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.3407013470419587,
+          "ci95": 0.05855844108881396,
+          "n": 10
+        },
+        "null": {
+          "mean": -0.0002124570984804992,
+          "ci95": 0.005020772238054865,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.5447906199313834,
+          "ci95": 0.08534303246835687,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.6257703265584444,
+          "ci95": [
+            0.6123303783020184,
+            0.637294696193505
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 1.0,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": 0.005907181882033297,
+            "ci95": 0.009134152371421015,
+            "n": 10
+          },
+          "negative": 4,
+          "positive": 6,
+          "ties": 0,
+          "wilcoxon_p": 0.322265625
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 0.0008750000000000001,
+          "ci95": 0.0006181965031894101,
+          "n": 10
+        },
+        "null": {
+          "mean": 2.5e-05,
+          "ci95": 3.770261937997008e-05,
+          "n": 10
+        },
+        "uniform": 1.52587890625e-05,
+        "exact": {
+          "mean": 0.003319415784365072,
+          "ci95": 0.0028230866907311422,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 175,
+        "null_optimum_shots": 2,
+        "retained": {
+          "estimate": 0.25725169875657283,
+          "ci95": [
+            0.21953651232133564,
+            0.33287757711266686
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.14965927522738437,
+          "ci95": 0.014985689505931758,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.3409138041404392,
+          "ci95": 0.057890164978786095,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      }
+    },
+    {
+      "n": 16,
+      "depth": 2,
+      "two_qubit_gates": [
+        827,
+        827
+      ],
+      "circuit_depth": 829.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.04497413838417107,
+          "ci95": 0.014265079706046463,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.2051957952903179,
+          "ci95": 0.026620379887748118,
+          "n": 10
+        },
+        "uniform_exact": 0.2047651801547227,
+        "trained_state_exact": 0.006272699423403319,
+        "optimal_share": {
+          "qaoa": 0.17900000000000002,
+          "null": 0.0025,
+          "uniform_exact": 0.003047129145320952
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.001803813502643169,
+          "ci95": 0.0019436360558675743,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.06543895490542088,
+          "ci95": 0.025769842763646543,
+          "n": 10
+        },
+        "uniform_exact": 0.06512556677855295,
+        "trained_state_exact": 9.727480978082273e-07,
+        "optimal_share": {
+          "qaoa": 0.9,
+          "null": 0.05,
+          "uniform_exact": 0.05921027355352324
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.3263527328939971,
+          "ci95": 0.038129767073742146,
+          "n": 10
+        },
+        "null": {
+          "mean": -0.0011347958517983394,
+          "ci95": 0.006854623164290884,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.7326753454688989,
+          "ci95": 0.059588775645562087,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.4469749538742966,
+          "ci95": [
+            0.4328842567408233,
+            0.4596134757296054
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 0.6953125,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": 0.01683490923437831,
+            "ci95": 0.006905701454350515,
+            "n": 10
+          },
+          "negative": 0,
+          "positive": 10,
+          "ties": 0,
+          "wilcoxon_p": 0.001953125
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 0.0010999999999999998,
+          "ci95": 0.0005424462316017647,
+          "n": 10
+        },
+        "null": {
+          "mean": 1.25e-05,
+          "ci95": 2.8276964534977558e-05,
+          "n": 10
+        },
+        "uniform": 1.52587890625e-05,
+        "exact": {
+          "mean": 0.015081399719678298,
+          "ci95": 0.010569066987593754,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 220,
+        "null_optimum_shots": 1,
+        "retained": {
+          "estimate": 0.07218172224780527,
+          "ci95": [
+            0.05375199148872887,
+            0.10746117372642679
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.16022165690614681,
+          "ci95": 0.02395716061425648,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.3274875287457954,
+          "ci95": 0.0356754358623934,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "round_3": {
+        "device": "ibm_marrakesh",
+        "two_qubit_gates": [
+          827,
+          827
+        ],
+        "batch_gap_qaoa": 0.12565467007303693,
+        "batch_gap_null": 0.2017558593431658,
+        "h1_wilcoxon_p": 0.001953125,
+        "ratio_qaoa": 0.14682051020089562,
+        "ratio_null": 0.004642813545113514,
+        "ratio_exact": 0.7326753454688968,
+        "p_optimum_retained": 0.0044470578304395105
+      }
+    },
+    {
+      "n": 20,
+      "depth": 1,
+      "two_qubit_gates": [
+        659,
+        659
+      ],
+      "circuit_depth": 694.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.10875283687461376,
+          "ci95": 0.02810806011443698,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.2665545621834668,
+          "ci95": 0.015180750860871627,
+          "n": 10
+        },
+        "uniform_exact": 0.2608055169550877,
+        "trained_state_exact": 0.05450382564812066,
+        "optimal_share": {
+          "qaoa": 0.019,
+          "null": 0.0,
+          "uniform_exact": 0.00019071676547582412
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.027391023451640944,
+          "ci95": 0.010236700418741276,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.10728923236472017,
+          "ci95": 0.022348995874590754,
+          "n": 10
+        },
+        "uniform_exact": 0.11441357521154097,
+        "trained_state_exact": 0.0068842945942166195,
+        "optimal_share": {
+          "qaoa": 0.26,
+          "null": 0.0,
+          "uniform_exact": 0.0038074323631177008
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.290698635350847,
+          "ci95": 0.057884133896625875,
+          "n": 10
+        },
+        "null": {
+          "mean": -0.0009742063853810463,
+          "ci95": 0.005602709557615935,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.543076420948285,
+          "ci95": 0.0869355602829022,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.5370751343373144,
+          "ci95": [
+            0.5204184558057878,
+            0.5520360628208939
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 0.76953125,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": 0.014735409148935067,
+            "ci95": 0.011839290948888699,
+            "n": 10
+          },
+          "negative": 1,
+          "positive": 9,
+          "ties": 0,
+          "wilcoxon_p": 0.037109375
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 0.0001,
+          "ci95": 0.00013060570468907836,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "uniform": 9.5367431640625e-07,
+        "exact": {
+          "mean": 0.0013404926619094283,
+          "ci95": 0.0020643140845774824,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 20,
+        "null_optimum_shots": 0,
+        "retained": {
+          "estimate": 0.07465254906815892,
+          "ci95": [
+            0.04983572347043933,
+            0.18566237122061896
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.15780172530885306,
+          "ci95": 0.0155261355234211,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.291672841736228,
+          "ci95": 0.05576343038590558,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      }
+    },
+    {
+      "n": 20,
+      "depth": 2,
+      "two_qubit_gates": [
+        1293,
+        1293
+      ],
+      "circuit_depth": 1005.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.10897493877590388,
+          "ci95": 0.02437705876414939,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.2669561386577868,
+          "ci95": 0.020634387741486016,
+          "n": 10
+        },
+        "uniform_exact": 0.2608055169550877,
+        "trained_state_exact": 0.016593947135154156,
+        "optimal_share": {
+          "qaoa": 0.019000000000000003,
+          "null": 0.0,
+          "uniform_exact": 0.00019071676547582412
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.019867538704737536,
+          "ci95": 0.012731558202394296,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.12418091297051212,
+          "ci95": 0.02750850653449597,
+          "n": 10
+        },
+        "uniform_exact": 0.11441357521154097,
+        "trained_state_exact": 0.00017337952241207628,
+        "optimal_share": {
+          "qaoa": 0.28,
+          "null": 0.0,
+          "uniform_exact": 0.0038074323631177008
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.22911999225656526,
+          "ci95": 0.03912052145133898,
+          "n": 10
+        },
+        "null": {
+          "mean": 7.802862965460167e-05,
+          "ci95": 0.008457130630425998,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.708274756175391,
+          "ci95": 0.0789247084537709,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.3233801030319266,
+          "ci95": [
+            0.31052581046463834,
+            0.33705268126981014
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 0.921875,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": 0.012617261987920864,
+            "ci95": 0.007701982582430297,
+            "n": 10
+          },
+          "negative": 0,
+          "positive": 10,
+          "ties": 0,
+          "wilcoxon_p": 0.001953125
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 9.5e-05,
+          "ci95": 9.455768834958654e-05,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "uniform": 9.5367431640625e-07,
+        "exact": {
+          "mean": 0.004410324328376579,
+          "ci95": 0.005153345420783982,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 19,
+        "null_optimum_shots": 0,
+        "retained": {
+          "estimate": 0.021545024778654862,
+          "ci95": [
+            0.013104405877831576,
+            0.04814784245432331
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.15798119988188286,
+          "ci95": 0.017332030609783586,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.22904196362691062,
+          "ci95": 0.03451583652353251,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      }
+    },
+    {
+      "n": 24,
+      "depth": 1,
+      "two_qubit_gates": [
+        891,
+        891
+      ],
+      "circuit_depth": 676.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.14955962899055963,
+          "ci95": 0.033585126826908576,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.30113300893823036,
+          "ci95": 0.011760685399661044,
+          "n": 10
+        },
+        "uniform_exact": 0.309608331988698,
+        "trained_state_exact": 0.08398093592551384,
+        "optimal_share": {
+          "qaoa": 0.0,
+          "null": 0.0,
+          "uniform_exact": 1.1920858256354038e-05
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.05823889559889407,
+          "ci95": 0.02221560298469186,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.1523816421042546,
+          "ci95": 0.021428677396698168,
+          "n": 10
+        },
+        "uniform_exact": 0.16261184685521868,
+        "trained_state_exact": 0.024725804789343282,
+        "optimal_share": {
+          "qaoa": 0.0,
+          "null": 0.0,
+          "uniform_exact": 0.0002383901667544858
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.2759923695931933,
+          "ci95": 0.04717230673475843,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.0070043667481636904,
+          "ci95": 0.007048535113272572,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.5254326364358876,
+          "ci95": 0.09253027586682017,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.5119362296747075,
+          "ci95": [
+            0.5037073279933467,
+            0.5197759520024924
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 0.083984375,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": 0.01803909298000236,
+            "ci95": 0.008741310827758017,
+            "n": 10
+          },
+          "negative": 0,
+          "positive": 10,
+          "ties": 0,
+          "wilcoxon_p": 0.001953125
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "uniform": 5.960464477539063e-08,
+        "exact": {
+          "mean": 7.508718139928456e-05,
+          "ci95": 4.9715189223529756e-05,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 0,
+        "null_optimum_shots": 0,
+        "retained": {
+          "estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.15157337994767067,
+          "ci95": 0.02681460502201043,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.2689880028450296,
+          "ci95": 0.047672483632634925,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      }
+    },
+    {
+      "n": 24,
+      "depth": 2,
+      "two_qubit_gates": [
+        1823,
+        1823
+      ],
+      "circuit_depth": 1172.0,
+      "batch_gap": {
+        "qaoa": {
+          "mean": 0.15033506532308286,
+          "ci95": 0.019612874078238994,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.31388665787933756,
+          "ci95": 0.016837316780083097,
+          "n": 10
+        },
+        "uniform_exact": 0.309608331988698,
+        "trained_state_exact": 0.03072902316093406,
+        "optimal_share": {
+          "qaoa": 0.0,
+          "null": 0.0,
+          "uniform_exact": 1.1920858256354038e-05
+        }
+      },
+      "full_gap": {
+        "qaoa": {
+          "mean": 0.057508463044347126,
+          "ci95": 0.011560528520508533,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.15708419538984214,
+          "ci95": 0.02587287636733509,
+          "n": 10
+        },
+        "uniform_exact": 0.16261184685521868,
+        "trained_state_exact": 0.0033595135555968504,
+        "optimal_share": {
+          "qaoa": 0.0,
+          "null": 0.0,
+          "uniform_exact": 0.0002383901667544858
+        }
+      },
+      "ratio": {
+        "qaoa": {
+          "mean": 0.22091551062541664,
+          "ci95": 0.022738526744434422,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.003930341219500336,
+          "ci95": 0.00498388467303967,
+          "n": 10
+        },
+        "exact": {
+          "mean": 0.7087756819266517,
+          "ci95": 0.053817790395293524,
+          "n": 10
+        },
+        "retained": {
+          "estimate": 0.30614082133304793,
+          "ci95": [
+            0.2934660729410338,
+            0.3166334626241718
+          ]
+        },
+        "null_against_zero_wilcoxon_p": 0.16015625,
+        "null_gamma_minus_null_beta": {
+          "instances": 10,
+          "difference": {
+            "mean": 0.016235411001800513,
+            "ci95": 0.003847604703128226,
+            "n": 10
+          },
+          "negative": 0,
+          "positive": 10,
+          "ties": 0,
+          "wilcoxon_p": 0.001953125
+        }
+      },
+      "p_optimum": {
+        "qaoa": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "null": {
+          "mean": 0.0,
+          "ci95": 0.0,
+          "n": 10
+        },
+        "uniform": 5.960464477539063e-08,
+        "exact": {
+          "mean": 0.000536992462064145,
+          "ci95": 0.0002809245076276398,
+          "n": 10
+        },
+        "qaoa_optimum_shots": 0,
+        "null_optimum_shots": 0,
+        "retained": {
+          "estimate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "h1": {
+        "instances": 10,
+        "difference": {
+          "mean": -0.16355159255625468,
+          "ci95": 0.019693070744714363,
+          "n": 10
+        },
+        "negative": 10,
+        "positive": 0,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      },
+      "h2": {
+        "instances": 10,
+        "difference": {
+          "mean": 0.2169851694059163,
+          "ci95": 0.02168288614679373,
+          "n": 10
+        },
+        "negative": 0,
+        "positive": 10,
+        "ties": 0,
+        "wilcoxon_p": 0.001953125,
+        "threshold": 0.005,
+        "rejects": true
+      }
+    }
+  ],
+  "h3_one_layer_minus_two": [
+    {
+      "n": 8,
+      "instances": 10,
+      "difference": {
+        "mean": 0.0019973322912445225,
+        "ci95": 0.0022617967996215907,
+        "n": 10
+      },
+      "negative": 1,
+      "positive": 8,
+      "ties": 1,
+      "wilcoxon_p": 0.07421875,
+      "threshold": 0.01,
+      "rejects": false
+    },
+    {
+      "n": 12,
+      "instances": 10,
+      "difference": {
+        "mean": 0.026854351768226696,
+        "ci95": 0.012161283535195818,
+        "n": 10
+      },
+      "negative": 0,
+      "positive": 10,
+      "ties": 0,
+      "wilcoxon_p": 0.001953125,
+      "threshold": 0.01,
+      "rejects": true
+    },
+    {
+      "n": 16,
+      "instances": 10,
+      "difference": {
+        "mean": 0.014933390758471277,
+        "ci95": 0.015101537567879617,
+        "n": 10
+      },
+      "negative": 0,
+      "positive": 10,
+      "ties": 0,
+      "wilcoxon_p": 0.001953125,
+      "threshold": 0.01,
+      "rejects": true
+    },
+    {
+      "n": 20,
+      "instances": 10,
+      "difference": {
+        "mean": -0.00022210190129011708,
+        "ci95": 0.00897863576303508,
+        "n": 10
+      },
+      "negative": 5,
+      "positive": 5,
+      "ties": 0,
+      "wilcoxon_p": 0.921875,
+      "threshold": 0.01,
+      "rejects": false
+    },
+    {
+      "n": 24,
+      "instances": 10,
+      "difference": {
+        "mean": -0.0007754363325232106,
+        "ci95": 0.018361930600696467,
+        "n": 10
+      },
+      "negative": 6,
+      "positive": 4,
+      "ties": 0,
+      "wilcoxon_p": 0.921875,
+      "threshold": 0.01,
+      "rejects": false
+    }
+  ],
+  "jobs": [
+    {
+      "n": 8,
+      "job_id": "dco35b63bgfs73dvimqg",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T21:33:33Z",
+      "usage_s": 164.0,
+      "estimate": {
+        "pubs": 20,
+        "shots": 560000,
+        "seconds": 177.6969696969697,
+        "seconds_per_shot": 0.0003173160173160173
+      },
+      "archive": "e33_ibm_kingston_20261226T213333Z_dco35b63bgfs73dvimqg.json.gz",
+      "provenance_at_submission": {
+        "commit": "8f0246c2",
+        "uncommitted_changes": [],
+        "python": "3.12.3",
+        "machine": "x86_64"
+      },
+      "analysis_code_changed_since_submission": true
+    },
+    {
+      "n": 12,
+      "job_id": "dco3799kg2os73erfmng",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T21:37:42Z",
+      "usage_s": 169.0,
+      "estimate": {
+        "pubs": 20,
+        "shots": 560000,
+        "seconds": 177.6969696969697,
+        "seconds_per_shot": 0.0003173160173160173
+      },
+      "archive": "e33_ibm_kingston_20261226T213742Z_dco3799kg2os73erfmng.json.gz",
+      "provenance_at_submission": {
+        "commit": "79f3530a",
+        "uncommitted_changes": [
+          "reports/paper/quantumfpo-arxiv/experiments/results/e33_submission.json"
+        ],
+        "python": "3.12.3",
+        "machine": "x86_64"
+      },
+      "analysis_code_changed_since_submission": true
+    },
+    {
+      "n": 16,
+      "job_id": "dco39lsf4m3s73clbq20",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T21:42:48Z",
+      "usage_s": 173.0,
+      "estimate": {
+        "pubs": 20,
+        "shots": 560000,
+        "seconds": 177.6969696969697,
+        "seconds_per_shot": 0.0003173160173160173
+      },
+      "archive": "e33_ibm_kingston_20261226T214248Z_dco39lsf4m3s73clbq20.json.gz",
+      "provenance_at_submission": {
+        "commit": "322dd913",
+        "uncommitted_changes": [
+          "reports/paper/quantumfpo-arxiv/experiments/results/e33_submission.json",
+          "reports/release-notes/RELEASE_NOTES_v0.8.1.md"
+        ],
+        "python": "3.12.3",
+        "machine": "x86_64"
+      },
+      "analysis_code_changed_since_submission": true
+    },
+    {
+      "n": 20,
+      "job_id": "dco3hrpkg2os73erg1kg",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T22:00:16Z",
+      "usage_s": 180.0,
+      "estimate": {
+        "pubs": 20,
+        "shots": 560000,
+        "seconds": 177.6969696969697,
+        "seconds_per_shot": 0.0003173160173160173
+      },
+      "archive": "e33_ibm_kingston_20261226T220016Z_dco3hrpkg2os73erg1kg.json.gz",
+      "provenance_at_submission": {
+        "commit": "f63fd78a",
+        "uncommitted_changes": [],
+        "python": "3.12.3",
+        "machine": "x86_64"
+      },
+      "analysis_code_changed_since_submission": false
+    },
+    {
+      "n": 24,
+      "job_id": "dco3lmcs3rfc73bhcum0",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T22:08:26Z",
+      "usage_s": 183.0,
+      "estimate": {
+        "pubs": 20,
+        "shots": 560000,
+        "seconds": 177.6969696969697,
+        "seconds_per_shot": 0.0003173160173160173
+      },
+      "archive": "e33_ibm_kingston_20261226T220826Z_dco3lmcs3rfc73bhcum0.json.gz",
+      "provenance_at_submission": {
+        "commit": "f16aea51",
+        "uncommitted_changes": [
+          "reports/paper/quantumfpo-arxiv/experiments/results/e33_submission.json"
+        ],
+        "python": "3.12.3",
+        "machine": "x86_64"
+      },
+      "analysis_code_changed_since_submission": false
+    }
+  ],
+  "qpu_seconds": {
+    "recorded": 869.0,
+    "estimated": 888.4848484848485
+  },
+  "submissions": [
+    {
+      "job_id": "dco35b63bgfs73dvimqg",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T21:33:33Z",
+      "state": "DONE",
+      "n": 8
+    },
+    {
+      "job_id": "dco3799kg2os73erfmng",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T21:37:42Z",
+      "state": "DONE",
+      "n": 12
+    },
+    {
+      "job_id": "dco39lsf4m3s73clbq20",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T21:42:48Z",
+      "state": "DONE",
+      "n": 16
+    },
+    {
+      "job_id": "dco3hrpkg2os73erg1kg",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T22:00:16Z",
+      "state": "DONE",
+      "n": 20
+    },
+    {
+      "job_id": "dco3lmcs3rfc73bhcum0",
+      "device": "ibm_kingston",
+      "submitted_utc": "2026-12-26T22:08:26Z",
+      "state": "DONE",
+      "n": 24
+    }
+  ]
+}

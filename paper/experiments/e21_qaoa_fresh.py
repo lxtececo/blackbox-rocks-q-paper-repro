@@ -7,7 +7,7 @@ arm shows that the corrected code returns what the analysis of E19 predicted;
 it is not an independent test of the rule. This experiment is one.
 
 What is the same as in E19 and E20: the instance generator, the sizes (8, 12
-and 16 assets), 10 instances per size and 5 seeds each, the referee (exact
+and 16 assets), 10 instances per size and 5 seeds each, the benchmark (exact
 minimum over all 2^n selections of the QUBO the method builds), the null
 (the ansatz replaced by one whose measured distribution is uniform for every
 parameter value, so that training, sampling and selection run unchanged), the
@@ -87,7 +87,7 @@ def run_task(task):
         cost = e19.pair_costs(linear, quadratic, n)
         out = e19.score(cost, e19.index_of(result["solution"]))
         reference = result["exact_reference"]
-        out["referee_agrees"] = e20.referee_agrees(reference, out)
+        out["benchmark_agrees"] = e20.benchmark_agrees(reference, out)
         out["uniform_p_returns_an_optimum"] = reference["uniform_null"]["p_returns_an_optimum"]
         out["sampled_shots"] = int(result["selection"]["shots"])
         out["most_frequent_is_selected"] = bool(result["selection"]["most_frequent_is_selected"])
@@ -116,7 +116,7 @@ def summarise(rows) -> dict:
             ok = [r for r in sel if "failed" not in r]
             entry = {"runs": len(sel), "failed": len(sel) - len(ok),
                      "optimal_runs": int(sum(r["optimal"] for r in ok)),
-                     "referee_disagreements": int(sum(not r["referee_agrees"] for r in ok)),
+                     "benchmark_disagreements": int(sum(not r["benchmark_agrees"] for r in ok)),
                      "most_frequent_is_selected_runs": int(sum(r["most_frequent_is_selected"] for r in ok)),
                      "state_p_optimum_over_uniform_median": float(np.median([r["state"]["p_optimum_over_uniform"] for r in ok])),
                      "state_approx_ratio": mean_ci(list(e19.per_instance(ok, "approx_ratio", "state").values()))}
@@ -152,7 +152,7 @@ def main() -> None:
               f" better/worse/tied {t['method_better']}/{t['null_better']}/{t['ties']} p={t['wilcoxon_p']}"
               f" optimal {m['optimal_runs']}/{m['runs']} vs {u['optimal_runs']}/{u['runs']}"
               f" (exact uniform sampling predicts {u['optimal_runs_expected_from_exact_uniform_sampling']:.1f})"
-              f" referee disagreements {m['referee_disagreements'] + u['referee_disagreements']}", flush=True)
+              f" benchmark disagreements {m['benchmark_disagreements'] + u['benchmark_disagreements']}", flush=True)
     save("e21_qaoa_fresh_quick" if QUICK else "e21_qaoa_fresh",
          {"design": __doc__.split("Usage:")[0].strip(), "defaults": D, "sizes": SIZES, "instances": INSTANCES,
           "first_instance": FIRST_INSTANCE, "seeds": SEEDS, "instance_seed_base": INSTANCE_BASE,

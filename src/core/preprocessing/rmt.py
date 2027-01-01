@@ -7,7 +7,7 @@ portfolio optimization routine.
 Originally factored out of `core.optimizers.quantum.ionq.ionq_optimizer`
 where it was used to denoise the affinity matrix fed into Louvain
 clustering for BF-DCQO. The same machinery applies to any algorithm that
-consumes Σ — classical mean-variance, QAOA / VQE / CVaR-VQE risk terms,
+consumes Σ - classical mean-variance, QAOA / VQE / CVaR-VQE risk terms,
 D-Wave CQM/DQM quadratic objectives, etc.
 
 Marchenko-Pastur upper edge for an N×N sample correlation matrix
@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Guardrail — when NOT to apply MP denoising
+# Guardrail - when NOT to apply MP denoising
 # ---------------------------------------------------------------------------
 
 def should_apply_rmt(
@@ -50,8 +50,8 @@ def should_apply_rmt(
     """Return True iff a sample covariance is large enough for MP denoising.
 
     Args:
-        n_vars:     N — number of assets in the matrix.
-        n_obs:      T — number of return observations used to estimate it.
+        n_vars:     N - number of assets in the matrix.
+        n_obs:      T - number of return observations used to estimate it.
         min_assets: skip MP for tiny portfolios (default 8); below this the
                     eigenvalue bulk is dominated by edge effects and the cure
                     is worse than the disease.
@@ -120,7 +120,7 @@ def denoise_correlation(
                                  correlation matrix; required for
                                  `denoise_covariance` to round-trip
                                  variances faithfully). Set False to keep
-                                 a rank-reduced "affinity" matrix — useful
+                                 a rank-reduced "affinity" matrix - useful
                                  for clustering pipelines (e.g. BF-DCQO)
                                  that explicitly want the dominant mode
                                  stripped without inflating residuals.
@@ -135,7 +135,7 @@ def denoise_correlation(
         raise ValueError(f"C must be square, got shape {C.shape}")
     n_vars = C.shape[0]
 
-    # I12 — emit a structured warning when the sample size T is so small
+    # I12 - emit a structured warning when the sample size T is so small
     # vs the number of assets N that the Marchenko-Pastur bulk dominates
     # the spectrum and the cleaned matrix is effectively all noise. This
     # path is reachable when callers bypass ``should_apply_rmt`` / 
@@ -149,7 +149,7 @@ def denoise_correlation(
         if q < 0.1:
             logger.warning(
                 "RMT applied with severely under-determined sample "
-                "(N=%d, T=%d, q=T/N=%.3f < 0.1) — the Marchenko-Pastur "
+                "(N=%d, T=%d, q=T/N=%.3f < 0.1) - the Marchenko-Pastur "
                 "bulk dominates the spectrum and most eigenvalues will "
                 "be treated as noise; consider a longer history or "
                 "fewer assets before trusting this matrix downstream",
@@ -158,7 +158,7 @@ def denoise_correlation(
         elif q < 1.0:
             logger.warning(
                 "RMT applied in singular regime (N=%d, T=%d, q=T/N=%.3f "
-                "< 1.0) — sample covariance is rank-deficient; cleaning "
+                "< 1.0) - sample covariance is rank-deficient; cleaning "
                 "still proceeds via eigh but signal/noise separation is "
                 "weaker than the q ≥ 2 reference regime",
                 n_vars, n_obs, q,
@@ -171,11 +171,11 @@ def denoise_correlation(
     lambda_plus = marchenko_pastur_threshold(n_obs, n_vars)
     signal_mask = eigenvalues > lambda_plus
 
-    if not np.any(signal_mask):
+    if not np.any(signal_mask) and not replace_noise_with_mean:
+        # An affinity matrix without structure. With the mean, below, the result is the identity: every
+        # correlation is noise, and the variance of each asset stays what it was.
         logger.debug(
-            "RMT: all eigenvalues below MP threshold λ⁺=%.4f (N=%d, T=%d) — "
-            "returning near-identity matrix",
-            lambda_plus, n_vars, n_obs,
+            "RMT: all eigenvalues below MP threshold λ⁺=%.4f (N=%d, T=%d)", lambda_plus, n_vars, n_obs,
         )
         return np.eye(n_vars) * max(min_diag, 1e-6)
 
@@ -192,7 +192,7 @@ def denoise_correlation(
     if drop_market_mode and np.sum(signal_mask) > 1:
         # The largest eigenvalue is the global / market mode. Zero it out
         # so clustering sees only the residual sector structure. Only do this
-        # if at least one other signal eigenvalue survives — otherwise we'd
+        # if at least one other signal eigenvalue survives - otherwise we'd
         # collapse the matrix to noise.
         max_idx = int(np.argmax(cleaned))
         cleaned[max_idx] = 0.0
@@ -265,7 +265,7 @@ def denoise_covariance(
 
 
 # ---------------------------------------------------------------------------
-# High-level convenience wrapper used by optimizers — honours an env flag,
+# High-level convenience wrapper used by optimizers - honours an env flag,
 # a per-method allow-list and the small-portfolio guardrail so individual
 # call sites can stay one line.
 # ---------------------------------------------------------------------------
@@ -281,19 +281,13 @@ _DEFAULT_METHOD_OPT_IN: dict[str, bool] = {
     "classical": True,
     "classical_markowitz": True,
     "markowitz": True,
-    # Quantum — sample-covariance based
-    "cirq_qaoa": True,
-    "cirq_vqe": True,
-    "cirq_cvar": True,
-    "dwave_cqm": True,
-    "dwave_dqm": True,
-    "dwave_bqm": True,
+    # Quantum - sample-covariance based
     "ionq_bf_dcqo": True,
     "qaoa": True,
     "vqe": True,
     "cvar_vqe": True,
     "ibm_benchmark": True,
-    # Quantum — already shrunk (Ledoit-Wolf). Default OPT-OUT to avoid
+    # Quantum - already shrunk (Ledoit-Wolf). Default OPT-OUT to avoid
     # double-shrinkage: Ledoit-Wolf already pulls eigenvalues toward the
     # mean, and the Marchenko-Pastur threshold λ⁺=(1+1/√q)² is derived
     # for the sample covariance, not a shrunk one. Stack RMT on top only
@@ -301,6 +295,12 @@ _DEFAULT_METHOD_OPT_IN: dict[str, bool] = {
     "pce": False,
     "advanced_qubo": False,
     "enhanced_dynamic": False,
+    "cirq_qaoa": False,
+    "cirq_vqe": False,
+    "cirq_cvar": False,
+    "dwave_cqm": False,
+    "dwave_dqm": False,
+    "dwave_bqm": False,
 }
 
 
@@ -361,7 +361,7 @@ def maybe_denoise_covariance(
 
     n_vars = cov_arr.shape[0]
     if not should_apply_rmt(n_vars, n_obs, min_assets=min_assets, min_q=min_q):
-        # INFO so operators can see the guardrail kicking in — otherwise a
+        # INFO so operators can see the guardrail kicking in - otherwise a
         # quietly-skipped run looks identical to a successful denoise.
         q = (n_obs / n_vars) if n_vars else 0.0
         logger.info(
@@ -382,7 +382,7 @@ def maybe_denoise_covariance(
             marchenko_pastur_threshold(n_obs, n_vars),
         )
         return cleaned, True
-    except Exception as exc:  # pragma: no cover — defensive
-        logger.warning("RMT denoising failed for %s: %s — using raw covariance",
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning("RMT denoising failed for %s: %s - using raw covariance",
                        method or "?", exc)
         return cov, False

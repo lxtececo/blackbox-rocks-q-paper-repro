@@ -1,4 +1,4 @@
-"""Exact referee for asset-selection QUBOs.
+"""Exact benchmark for asset-selection QUBOs.
 
 Every binary portfolio method on the platform minimises a QUBO it builds
 itself. Up to ``MAX_ASSETS`` assets the exact optimum of that QUBO is an
@@ -9,6 +9,7 @@ solves a different problem.
 
 from __future__ import annotations
 
+import time
 from typing import Any, Dict, Optional, Sequence
 
 import numpy as np
@@ -41,7 +42,7 @@ def enumerate_sizes(n: int) -> np.ndarray:
     return sizes
 
 
-def referee(
+def benchmark(
     q: np.ndarray,
     Q: np.ndarray,
     selection: Sequence[int],
@@ -49,6 +50,8 @@ def referee(
     cardinality: Optional[int] = None,
     min_assets: int = 0,
     sampled_shots: Optional[int] = None,
+    random_start: Optional[Sequence[int]] = None,
+    random_starts: int = 1,
 ) -> Optional[Dict[str, Any]]:
     """Where ``selection`` stands among the admissible selections of the QUBO.
 
@@ -59,12 +62,20 @@ def referee(
 
     ``sampled_shots``: for a method that returns the cheapest admissible one of
     S sampled selections, the result also states what S uniformly random
-    selections give under the same rule (``uniform_null``). A run that only
-    matches those numbers says nothing about its sampler.
+    selections contain (``uniform_null``). A run that only matches those
+    numbers says nothing about its sampler. A method that repairs or improves
+    a sample can return an optimum that none of its samples is, so this is the
+    chance before any repair, and a method that always ends with a classical
+    search gets no such number.
+
+    ``random`` in the result is one drawn control: the cheapest admissible of
+    S random selections. A method that ends with a classical search passes what
+    that search returns from ``random_starts`` random starts as ``random_start``.
     """
     n = len(q)
     if n > MAX_ASSETS:
         return None
+    started = time.perf_counter()
     costs = enumerate_costs(q, Q)
     sizes = enumerate_sizes(n)
     admissible = sizes == int(cardinality) if cardinality is not None else sizes >= int(min_assets)
@@ -91,7 +102,20 @@ def referee(
         "gap": float((costs[index] - lowest) / (mean - lowest)) if mean > lowest else 0.0,
         "optimal_selections": int(optimal.sum()),
         "optimal_selection": [(best >> i) & 1 for i in range(n)],
+        "enumeration_seconds": round(time.perf_counter() - started, 4),
     }
+
+    def control(index: int, words: int, search: bool) -> Dict[str, Any]:
+        cheaper = int(np.sum(pool < costs[index] - tolerance))
+        return {"words": words, "search": search, "selection": [(index >> i) & 1 for i in range(n)],
+                "better_selections": cheaper, "better_selections_pct": 100.0 * cheaper / len(pool)}
+
+    if random_start is not None:
+        out["random"] = control(int(sum(int(bit) << i for i, bit in enumerate(random_start))), int(random_starts), True)
+    elif sampled_shots:
+        drawn = np.random.default_rng(0).integers(0, len(costs), size=int(sampled_shots))
+        drawn = drawn[admissible[drawn]]
+        out["random"] = control(int(drawn[np.argmin(costs[drawn])]), int(sampled_shots), False) if len(drawn) else None
     if cardinality is not None:
         # False: the penalty in the QUBO is too weak to make a selection with the target size its minimum.
         out["qubo_minimum_holds_target"] = bool(float(costs.min()) >= lowest - tolerance)
@@ -115,6 +139,8 @@ def _uniform_null(pool: np.ndarray, total: int, optimal: int, shots: int, tolera
     return {
         "shots": shots,
         "p_no_admissible_sample": float(none_admissible),
+        "p_sample_contains_an_optimum": float(1.0 - (1.0 - optimal / total) ** shots),
+        # The name before 1 January 2027; the experiments of the paper read it.
         "p_returns_an_optimum": float(1.0 - (1.0 - optimal / total) ** shots),
         # given that at least one sample is admissible
         "expected_better_selections_pct": 100.0 * expected / len(pool),

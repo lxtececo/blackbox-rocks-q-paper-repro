@@ -1,4 +1,4 @@
-# Referee report — "Every Quantum Run Needs a Referee" (draft of 2026-11-15)
+# Referee report - "Every Quantum Run Needs a Referee" (draft of 2026-11-15)
 
 **Role:** internal review written from the perspective of a physicist working in
 quantum algorithms and quantum simulation. **Recommendation:** major revision.
@@ -20,7 +20,7 @@ like-for-like, and some physical interpretations are under-argued.
 
 1. **MLAE vs classical is not like-for-like (Sec. 8.1).** MLAE is scored against
    the discretised target while classical Monte Carlo samples the continuous
-   log-normal and is scored against Black–Scholes. The clean comparison is
+   log-normal and is scored against Black-Scholes. The clean comparison is
    classical sampling of the *same* $2^n$-bin distribution against the same
    target. *Addressed:* E1 now includes this baseline; slopes and crossover
    points are reported for it.
@@ -42,7 +42,7 @@ like-for-like, and some physical interpretations are under-argued.
    that control, exactness or failure says nothing about the sampler.
    *Addressed:* new E7 compares SqDRIFT with uniformly random configurations
    (matched subspace size) and with all singles-and-doubles strings, through
-   the same SQD diagonalization. Result: SqDRIFT is 20–45× better than random
+   the same SQD diagonalization. Result: SqDRIFT is 20-45× better than random
    and, for stretched N₂, 3× better than singles-and-doubles with a smaller
    subspace. Heat-bath or perturbative selected CI remains the proper referee
    and is listed as a limitation.
@@ -58,7 +58,7 @@ like-for-like, and some physical interpretations are under-argued.
    two mappings differ in both $\Omega$ and $\Delta_{\mathrm{end}}$. A
    quantitative mechanism is needed: under the blockade mapping with
    $\Delta_{\mathrm{end}}=6\Omega$, $r_c = 6^{-1/6}R_b \approx 0.74\,R_b$, so
-   conflicting pairs at $0.74$–$1.0$ of the threshold are not excluded at the
+   conflicting pairs at $0.74$-$1.0$ of the threshold are not excluded at the
    end of the sweep. Under the cutoff mapping with $\Omega=\Delta_{\mathrm{end}}/2$,
    $R_b = 2^{1/6} r_c \approx 1.12\,r_c$, so non-conflicting pairs just beyond
    the threshold are blockaded during the sweep, which predicts valid but
@@ -104,10 +104,10 @@ in the ancillary results), plus the transpiled cost of the MLAE circuits on
 the device (E8b).
 
 The new noise control (E9) is the most important addition. Without it, the
-hardware SqDRIFT result would read as better than simulation, by 100–5,000×.
+hardware SqDRIFT result would read as better than simulation, by 100-5,000×.
 With it, the result is a pipeline artefact: uniform random bitstrings at the
 same shot count reach the same or better error, because configuration
-recovery fills 60–75% of the FCI space. The paper reports this as a negative
+recovery fills 60-75% of the FCI space. The paper reports this as a negative
 result and adds the noise control to the methodology.
 
 Still open:

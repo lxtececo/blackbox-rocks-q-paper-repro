@@ -148,7 +148,8 @@ def exact_reference(
     best = exact.total_cost
 
     def gap(sol: Optional[NetworkSolution]) -> Optional[float]:
-        if sol is None or best <= 0:
+        # A plan that breaks a rule can cost less than the optimum of the valid ones.
+        if sol is None or best <= 0 or not sol.metrics.get("feasible"):
             return None
         return round(100.0 * (sol.total_cost - best) / best, 3)
 
@@ -167,6 +168,7 @@ def exact_reference(
         "proven_optimal": diag["proven_optimal"],
         "mip_gap": diag["mip_gap"],
         "elapsed_ms": diag["elapsed_ms"],
+        "candidate_feasible": bool(candidate.metrics.get("feasible")),
         "candidate_gap_to_exact_pct": gap(candidate),
         "baseline_gap_to_exact_pct": gap(baseline),
         "caveats": caveats,

@@ -228,7 +228,7 @@ def bindings_for(ansatz, runs: dict, n: int, instance: int) -> list:
 def analyse_circuit(task) -> list:
     """One instance: the counts of its seven bindings -> one row per binding."""
     import core.optimizers.quantum.ibm.qaoa_circuit as qaoa
-    from core.portfolio_referee import referee
+    from core.portfolio_benchmark import benchmark
     from qiskit.transpiler import generate_preset_pass_manager
     from qiskit_aer import AerSimulator
 
@@ -261,7 +261,7 @@ def analyse_circuit(task) -> list:
 
         key, _ = qaoa._select_sample(count, cost_of)
         full = e19.score(cost, key)
-        reference = referee(linear, quadratic, [(key >> i) & 1 for i in range(n)], sampled_shots=shots)
+        reference = benchmark(linear, quadratic, [(key >> i) & 1 for i in range(n)], sampled_shots=shots)
 
         keys = np.array(sorted(count))
         order = np.repeat(keys, [count[int(k)] for k in keys])
@@ -275,7 +275,7 @@ def analyse_circuit(task) -> list:
         rows.append({
             "n": n, "instance": instance, "arm": binding["arm"], "rep": binding["rep"], "binding": index, "shots": shots,
             "full_gap": full["gap"], "full_optimal": full["optimal"], "full_rank_pct": full["rank_pct"],
-            "referee_agrees": e20.referee_agrees(reference, full),
+            "benchmark_agrees": e20.benchmark_agrees(reference, full),
             "full_uniform_p_optimum": p_contains_optimum(shots),
             "full_uniform_p_optimum_product": reference["uniform_null"]["p_returns_an_optimum"],
             "batches": len(batch_scores),
@@ -311,7 +311,7 @@ def summarise(rows) -> dict:
         u = [r for r in sel if r["arm"] != "qaoa"]
         cell = {"bindings": {"qaoa": len(q), "null": len(u)}, "shots": {"qaoa": sum(r["shots"] for r in q),
                                                                            "null": sum(r["shots"] for r in u)},
-                "referee_disagreements": int(sum(not r["referee_agrees"] for r in sel)),
+                "benchmark_disagreements": int(sum(not r["benchmark_agrees"] for r in sel)),
                 "uniform_null_differs_from_product": float(max(
                     abs(r["full_uniform_p_optimum"] - r["full_uniform_p_optimum_product"]) for r in sel))}
         for rule in ("batch", "full"):
@@ -382,8 +382,8 @@ def report(summary: dict) -> None:
         print(f"   P(optimum) {p['qaoa']['mean']:.5f} vs null {p['null']['mean']:.5f} (uniform {p['uniform']:.5f}, ideal "
               f"{p['ideal']['mean']:.5f}); retained {p['retained_fraction']['estimate']:.3f} "
               f"[{p['retained_fraction']['ci95'][0]:.3f}, {p['retained_fraction']['ci95'][1]:.3f}] | ratio "
-              f"{r['qaoa']['mean']:.3f} vs null {r['null']['mean']:+.4f} (ideal {r['ideal']['mean']:.3f}) | referee "
-              f"disagreements {cell['referee_disagreements']}", flush=True)
+              f"{r['qaoa']['mean']:.3f} vs null {r['null']['mean']:+.4f} (ideal {r['ideal']['mean']:.3f}) | benchmark "
+              f"disagreements {cell['benchmark_disagreements']}", flush=True)
 
 
 def analyse(entries: list) -> list:

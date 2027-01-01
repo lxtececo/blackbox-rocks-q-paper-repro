@@ -1,4 +1,4 @@
-"""7-QAP.25 Slice 1 — Shared optimization-trace accumulator.
+"""7-QAP.25 Slice 1 - Shared optimization-trace accumulator.
 
 Method-agnostic ring-buffered recorder that every iterative optimiser
 (SciPy, Qiskit VQE/QAOA, PennyLane, IonQ BF-DCQO, …) can push iteration
@@ -24,11 +24,11 @@ Design contract
 * **Opt-in.** Disabled by default unless ``DIAGNOSTICS_TRACE_ENABLED``
   is truthy *or* the caller explicitly constructs an enabled trace.
 * **Adapter-friendly.** Provides three integration shims:
-    - :meth:`scipy_callback` — drop-in ``callback=`` for
+    - :meth:`scipy_callback` - drop-in ``callback=`` for
       ``scipy.optimize.minimize``.
-    - :meth:`qiskit_callback` — matches Qiskit VQE/QAOA's
+    - :meth:`qiskit_callback` - matches Qiskit VQE/QAOA's
       ``(eval_count, params, mean, std)`` signature.
-    - :meth:`record` — generic per-iter push used by hand-rolled loops.
+    - :meth:`record` - generic per-iter push used by hand-rolled loops.
 
 The schema is intentionally narrow so charts can be added without a
 recorder change:
@@ -48,7 +48,7 @@ recorder change:
 
 Slice 2 (chart builders) reads ``iters[*].cost`` for P1, ``grad_norm``
 for P2, ``params`` for P3, and the final ``cost`` against an external
-reference for P4. Missing keys are tolerated — every chart skips when
+reference for P4. Missing keys are tolerated - every chart skips when
 its source field is absent.
 """
 
@@ -122,7 +122,7 @@ def _coerce_params(params: Any, max_len: int = 64) -> Optional[list[float]]:
     for item in seq:
         f = _to_float(item)
         if f is None:
-            # Don't drop the whole vector for one bad entry — emit 0.0
+            # Don't drop the whole vector for one bad entry - emit 0.0
             # so the index alignment of P3 (per-param lines) is stable.
             f = 0.0
         out.append(f)

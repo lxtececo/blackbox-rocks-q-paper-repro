@@ -13,6 +13,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from core.optimizers.fleet.samplers import (
     gate_qubit_cap,
+    random_words,
     sample_qubo,
 )
 from core.optimizers.network.classical import solve_classical
@@ -41,8 +42,13 @@ def solve_quantum(
     sampler_options: Optional[Dict[str, Any]] = None,
     classical_polish: bool = True,
     seed: int = 42,
+    words: Optional[int] = None,
 ) -> Tuple[NetworkSolution, Dict[str, Any]]:
-    """Sample the CFLP QUBO and decode it. Returns ``(solution, diagnostics)``."""
+    """Sample the CFLP QUBO and decode it. Returns ``(solution, diagnostics)``.
+
+    ``words``: the control. The QUBO is answered by the best of that many random
+    words in place of the sampler; every other step stays the same.
+    """
     qubo = build_network_qubo(problem)
     summary = qubo_summary(qubo)
 
@@ -84,14 +90,17 @@ def solve_quantum(
         # multiplying runtime, so spend the budget on sweeps instead.
         opts.setdefault("restarts", 3)
 
-    outcome = sample_qubo(
-        qubo,
-        backend=backend,
-        platform=platform,
-        execution_mode=execution_mode,
-        seed=seed,
-        **opts,
-    )
+    if words is not None:
+        outcome = random_words(qubo, words=words, seed=seed)
+    else:
+        outcome = sample_qubo(
+            qubo,
+            backend=backend,
+            platform=platform,
+            execution_mode=execution_mode,
+            seed=seed,
+            **opts,
+        )
 
     assignment, unassigned = qubo.decode(outcome.bits)
     solution = finalise_solution(
@@ -111,6 +120,8 @@ def solve_quantum(
     raw_overflow = float(raw_metrics.get("capacity_overflow") or 0.0)
 
     polished = False
+    proposed: Optional[NetworkSolution] = None
+    drops = swaps = 0
     if classical_polish:
         # Two things are going on here, and they are reported separately so the
         # quantum contribution is not overstated.
@@ -139,6 +150,10 @@ def solve_quantum(
             if site.id in set(solution.open_site_ids)
         ]
         if chosen:
+            # The plan with the sites the sampler opened, each demand point at its cheapest one with room.
+            proposed = finalise_solution(
+                problem, build_solution(problem, _assign_to_open(problem, chosen, qubo.cost_matrix)[0], [], cost_matrix=qubo.cost_matrix)
+            )
             refined, _, drops, swaps, _ = refine_open_set(
                 problem, chosen, qubo.cost_matrix
             )
@@ -159,10 +174,15 @@ def solve_quantum(
         "raw_total_cost": raw_cost,
         "raw_open_site_ids": raw_open,
         "raw_feasible": raw_feasible,
+        "raw_violations": list(raw_metrics.get("violations") or []),
         "raw_capacity_overflow": raw_overflow,
         "polish_improvement": (
             round(raw_cost - solution.total_cost, 3) if polished else 0.0
         ),
+        "repaired_total_cost": proposed.total_cost if proposed else None,
+        "repaired_feasible": bool(proposed.metrics.get("feasible")) if proposed else None,
+        "sites_closed": drops,
+        "sites_exchanged": swaps,
         **outcome.to_dict(),
     }
     return solution, diagnostics

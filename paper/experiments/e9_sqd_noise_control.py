@@ -1,4 +1,4 @@
-"""E9 — Does the hardware SqDRIFT result carry quantum signal, or is it SQD on noise?
+"""E9 - Does the hardware SqDRIFT result carry quantum signal, or is it SQD on noise?
 
 On ibm_marrakesh (E8) only 1-2% of shots had the right particle number, yet SQD
 reached sub-0.1 mHa because configuration recovery expanded the noisy shots to

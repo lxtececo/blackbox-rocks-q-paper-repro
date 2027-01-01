@@ -1,5 +1,5 @@
 """
-Diagnostic artifact builders — 7-QAP.23 Slice B.
+Diagnostic artifact builders - 7-QAP.23 Slice B.
 
 Produces Chart.js spec dictionaries for the most common quantum-optimisation
 diagnostic plots (cost-vs-iteration convergence, top-k bitstring histogram,
@@ -171,7 +171,7 @@ def attach_diagnostics_step(
     If no job exists yet (e.g. adapter-only path), a minimal job is
     created so the step has a parent.
 
-    Errors are swallowed and logged — diagnostics must never break a run.
+    Errors are swallowed and logged - diagnostics must never break a run.
     """
     try:
         from core.job_tracker import get_job_history_manager  # local import
@@ -188,7 +188,7 @@ def attach_diagnostics_step(
 
         # Idempotency: if the latest job already has a step with this
         # name, re-use it. ExecutionStep.artifacts is a list of dicts
-        # (already-attached) — collect their names so we don't add the
+        # (already-attached) - collect their names so we don't add the
         # same vendor_link / chart twice.
         step = None
         for existing in reversed(getattr(job, "steps", []) or []):
@@ -246,7 +246,7 @@ def attach_diagnostics_step(
 
 
 # ──────────────────────────────────────────────────────────────────────
-# 7-QAP.25 Slice 4c — explicit-job optimization-trace helper.
+# 7-QAP.25 Slice 4c - explicit-job optimization-trace helper.
 #
 # Six executors (CLASSICAL / QAOA / PCE / CVAR-VQE / BF-DCQO / D-Wave
 # template / cirq-VQE template) used to inline the same 25-line block
@@ -272,7 +272,7 @@ def attach_optimization_trace_step(
     """Attach the optimization-trace-diagnostics step to ``job_exec``.
 
     Returns the number of artifacts actually attached (0 means nothing
-    rendered — e.g. all builders returned ``None`` or an exception was
+    rendered - e.g. all builders returned ``None`` or an exception was
     swallowed). Never raises.
     """
     try:
@@ -315,12 +315,12 @@ def attach_optimization_trace_step(
 
 
 # ──────────────────────────────────────────────────────────────────────
-# 7-QAP.25 Slice 2 — Method-agnostic chart builders from OptimizationTrace
+# 7-QAP.25 Slice 2 - Method-agnostic chart builders from OptimizationTrace
 #
 # Each builder takes a trace snapshot (``OptimizationTrace.to_dict()``)
 # *or* an explicit value list, and returns either a Chart.js spec dict
 # or ``None`` when the underlying series is missing/empty. Callers MUST
-# treat ``None`` as "skip this artifact" — no fabricated charts.
+# treat ``None`` as "skip this artifact" - no fabricated charts.
 #
 # Palette mirrors the existing helpers so the JobHistoryView stays
 # visually consistent across 7-QAP.23 and 7-QAP.25 artifacts.
@@ -357,7 +357,7 @@ def cost_vs_iter_chart(
     label: str = "objective",
     color: str = "#3b82f6",
 ) -> Optional[Dict[str, Any]]:
-    """P1 — cost / objective trajectory (line)."""
+    """P1 - cost / objective trajectory (line)."""
     iters = _trace_iters(trace)
     pairs = [
         (int(r.get("i", idx)), float(r["cost"]))
@@ -403,7 +403,7 @@ def gradient_norm_chart(
     title: str = "Gradient norm vs iteration",
     color: str = "#f59e0b",
 ) -> Optional[Dict[str, Any]]:
-    """P2 — ``‖∇f‖`` trajectory on a log y-axis (line)."""
+    """P2 - ``‖∇f‖`` trajectory on a log y-axis (line)."""
     iters = _trace_iters(trace)
     pairs = [
         (int(r.get("i", idx)), float(r["grad_norm"]))
@@ -452,7 +452,7 @@ def param_trajectory_chart(
     title: str = "Parameter trajectories",
     max_lines: int = _P3_MAX_LINES,
 ) -> Optional[Dict[str, Any]]:
-    """P3 — per-parameter trajectories (multi-line, clamped to ≤12)."""
+    """P3 - per-parameter trajectories (multi-line, clamped to ≤12)."""
     iters = _trace_iters(trace)
     rows = [r for r in iters if isinstance(r.get("params"), list) and r["params"]]
     if not rows:
@@ -516,7 +516,7 @@ def objective_with_reference_chart(
     color: str = "#3b82f6",
     ref_color: str = "#94a3b8",
 ) -> Optional[Dict[str, Any]]:
-    """P4 — objective trajectory with a horizontal reference line."""
+    """P4 - objective trajectory with a horizontal reference line."""
     iters = _trace_iters(trace)
     pairs = [
         (int(r.get("i", idx)), float(r["cost"]))
@@ -575,11 +575,11 @@ def efficient_frontier_chart(
     candidate: Optional[Mapping[str, float]] = None,
     *,
     frontier: Optional[Sequence[Mapping[str, float]]] = None,
-    title: str = "Risk × return — candidate vs frontier",
+    title: str = "Risk × return - candidate vs frontier",
     candidate_color: str = "#ef4444",
     frontier_color: str = "#3b82f6",
 ) -> Optional[Dict[str, Any]]:
-    """P7 — efficient-frontier scatter (risk × return).
+    """P7 - efficient-frontier scatter (risk × return).
 
     ``candidate`` and each ``frontier`` entry must expose at least
     ``risk`` and ``return`` (numeric). Returns ``None`` if neither
@@ -656,7 +656,7 @@ def sample_energy_histogram_chart(
     title: str = "Sample energy distribution",
     color: str = "#6366f1",
 ) -> Optional[Dict[str, Any]]:
-    """P6 — D-Wave sampleset energy histogram (bar).
+    """P6 - D-Wave sampleset energy histogram (bar).
 
     Buckets ``energies`` into ``bins`` equal-width bins. When
     ``num_occurrences`` is provided (matching length), each sample
@@ -737,7 +737,7 @@ def best_energy_trace_chart(
 ) -> Optional[Dict[str, Any]]:
     """Cumulative-min energy line over sample order (D-Wave samplesets).
 
-    Mirrors P1 semantics for non-iterative samplers — the "iteration
+    Mirrors P1 semantics for non-iterative samplers - the "iteration
     axis" becomes the read/sample index and the "objective" becomes
     the best-so-far energy.
     """
@@ -788,7 +788,7 @@ def best_energy_trace_chart(
 
 
 # ──────────────────────────────────────────────────────────────────────
-# P5 — Constraint-violation trajectory (multi-line)
+# P5 - Constraint-violation trajectory (multi-line)
 # ──────────────────────────────────────────────────────────────────────
 def constraint_violation_chart(
     trace: Any,
@@ -797,7 +797,7 @@ def constraint_violation_chart(
     use_log_y: bool = True,
     max_lines: int = 8,
 ) -> Optional[Dict[str, Any]]:
-    """P5 — per-constraint violation magnitude over iterations.
+    """P5 - per-constraint violation magnitude over iterations.
 
     Reads ``iters[*].constraint_violations`` (a dict of
     ``{name: float}``). Each distinct constraint key becomes its own
@@ -880,7 +880,7 @@ def constraint_violation_chart(
 
 
 # ──────────────────────────────────────────────────────────────────────
-# P8 — Allocation drift delta-bar (final − baseline)
+# P8 - Allocation drift delta-bar (final − baseline)
 # ──────────────────────────────────────────────────────────────────────
 def allocation_drift_chart(
     final_weights: Mapping[str, float],
@@ -891,7 +891,7 @@ def allocation_drift_chart(
     under_color: str = "#ef4444",
     epsilon: float = 1e-9,
 ) -> Optional[Dict[str, Any]]:
-    """P8 — bar chart of ``Δw = final − baseline`` per asset.
+    """P8 - bar chart of ``Δw = final − baseline`` per asset.
 
     Bars are coloured green when overweight (Δ > 0) and red when
     underweight (Δ < 0). Assets where both weights round to zero are
@@ -950,7 +950,7 @@ def allocation_drift_chart(
 
 
 # ──────────────────────────────────────────────────────────────────────
-# P9 — Per-iter wallclock bar
+# P9 - Per-iter wallclock bar
 # ──────────────────────────────────────────────────────────────────────
 def iter_wallclock_chart(
     trace: Any,
@@ -958,7 +958,7 @@ def iter_wallclock_chart(
     title: str = "Wallclock per iteration",
     color: str = "#06b6d4",
 ) -> Optional[Dict[str, Any]]:
-    """P9 — per-iteration elapsed time in seconds (bar).
+    """P9 - per-iteration elapsed time in seconds (bar).
 
     Reads ``iters[*].wall_s`` (populated by every ``record`` call) and
     emits one bar per iteration. Useful for spotting cold-start spikes
@@ -1011,7 +1011,7 @@ def iter_wallclock_chart(
 
 
 # ──────────────────────────────────────────────────────────────────────
-# P10 — Metric / Fisher / Hessian spectrum
+# P10 - Metric / Fisher / Hessian spectrum
 # ──────────────────────────────────────────────────────────────────────
 def spectrum_chart(
     eigenvalues: Optional[Sequence[float]],
@@ -1023,7 +1023,7 @@ def spectrum_chart(
     negative_color: str = "#ef4444",
     top_k: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
-    """P10 — sorted spectrum of an information metric / Fisher / Hessian.
+    """P10 - sorted spectrum of an information metric / Fisher / Hessian.
 
     Each bar is ``|λ_i|`` ranked descending. Negative eigenvalues are
     plotted with their absolute value but coloured red so saddle-point
@@ -1056,7 +1056,7 @@ def spectrum_chart(
         "beginAtZero": True,
     }
     if use_log_y and all(v > 0.0 for v in data):
-        # Log axes can't begin at zero — drop beginAtZero when going log.
+        # Log axes can't begin at zero - drop beginAtZero when going log.
         y_axis = {"type": "logarithmic", "title": {"display": True, "text": "|λ| (log)"}}
     return {
         "type": "bar",
@@ -1102,7 +1102,7 @@ __all__ = [
     "allocation_drift_chart",
     "iter_wallclock_chart",
     "spectrum_chart",
-    # 7-QAP.25 Slice 4b — D-Wave sampleset diagnostics
+    # 7-QAP.25 Slice 4b - D-Wave sampleset diagnostics
     "sample_energy_histogram_chart",
     "best_energy_trace_chart",
 ]

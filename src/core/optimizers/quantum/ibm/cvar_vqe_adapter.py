@@ -6,7 +6,7 @@ Bridges the standalone :class:`CVaRVQEOptimizer` (which works on
 ``(ansatz, hamiltonian)``) and the executor contract used by
 ``execute_quantum_cvar_vqe_optimization``. Until this adapter existed,
 that executor delegated to :class:`PCEPortfolioOptimizer` because there
-was no portfolio-level CVaR-VQE entry-point — see the historical comment
+was no portfolio-level CVaR-VQE entry-point - see the historical comment
 at ``api/executors.py:execute_quantum_cvar_vqe_optimization``.
 
 What this adapter does
@@ -47,7 +47,7 @@ from __future__ import annotations
 import logging
 import time
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -60,7 +60,7 @@ from core.optimizers.quantum.ibm.cvar_vqe_optimizer import (
     CVaRConfig,
     CVaRVQEOptimizer,
 )
-from core.portfolio_referee import referee
+from core.portfolio_benchmark import benchmark
 from core.preprocessing import maybe_denoise_covariance, marchenko_pastur_threshold
 
 logger = logging.getLogger(__name__)
@@ -200,7 +200,7 @@ def _qubo_to_ising_sparse_pauli(
             z_coeffs[j] -= 0.25 * jij
             zz_coeffs[(i, j)] = zz_coeffs.get((i, j), 0.0) + 0.25 * jij
 
-    # Build Pauli strings — qiskit convention: leftmost char acts on qubit n-1.
+    # Build Pauli strings - qiskit convention: leftmost char acts on qubit n-1.
     paulis: List[str] = []
     coeffs: List[float] = []
 
@@ -284,7 +284,7 @@ class IBMCVaRVQEAdapter:
         # Soft cap on qubits to keep simulator tractable.
         if n_assets > 20:
             logger.warning(
-                "[IBM-CVAR-VQE] %d assets requested — CVaR-VQE allocates 1 "
+                "[IBM-CVAR-VQE] %d assets requested - CVaR-VQE allocates 1 "
                 "qubit per asset; simulator runtime grows exponentially. "
                 "Consider PCE for large portfolios.",
                 n_assets,
@@ -329,7 +329,7 @@ class IBMCVaRVQEAdapter:
             best_params = np.asarray(vqe_result["optimal_parameters"], dtype=float)
             counts = self.cvar_optimizer.sample_counts(best_params, self.sampling_shots, stage="sampler-final")
             selection, selection_info = self._select(counts, h, J, cardinality)
-            exact_reference = referee(h, J, selection, const=const, cardinality=cardinality, min_assets=1,
+            exact_reference = benchmark(h, J, selection, const=const, cardinality=cardinality, min_assets=1,
                                       sampled_shots=selection_info["shots"])
 
             portfolio_weights = self._selection_to_weights(symbols, selection)
@@ -527,6 +527,15 @@ class IBMCVaRVQEAdapter:
             raise ValueError("empty selection")
         weights = x.astype(float) / x.sum()
         return {symbols[i]: float(weights[i]) for i in range(len(symbols))}
+
+    def weights_of(self, prices: pd.DataFrame, selected: Sequence[str]) -> Dict[str, float]:
+        """The weights this adapter gives a selection, before the common steps of the executor."""
+        symbols = [str(c) for c in prices.columns]
+        mu_annual, sigma_annual = _annualised_returns_and_cov(prices)[:2]
+        weights = self._selection_to_weights(symbols, np.array([s in set(selected) for s in symbols], dtype=int))
+        if self.enable_classical_reweight:
+            weights = self._classical_reweight_selected(symbols, weights, mu_annual, sigma_annual)[0] or weights
+        return weights
 
     def _classical_reweight_selected(
         self,

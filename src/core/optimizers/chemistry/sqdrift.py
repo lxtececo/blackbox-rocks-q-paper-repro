@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
-from core.optimizers.chemistry.problem import MolecularProblem
+from core.optimizers.chemistry.problem import MolecularProblem, one_thread
 
 logger = logging.getLogger(__name__)
 
@@ -170,16 +170,20 @@ def summarize_samples(
             "excitation_level": excited,
         })
     valid_shots = sum(valid.values())
+    strings = [_occupation(bits, norb) for bits in valid]
     return {
         "total_shots": int(total),
         "distinct_bitstrings": len(combined),
         "valid_shots": int(valid_shots),
         "valid_fraction": round(valid_shots / total, 4) if total else 0.0,
         "distinct_valid_configurations": len(valid),
+        # Different strings of spin up and of spin down among the valid shots.
+        "distinct_strings": [len({tuple(pair[spin]) for pair in strings}) for spin in (0, 1)],
         "top_configurations": configs,
     }
 
 
+@one_thread
 def diagonalize(
     problem: MolecularProblem,
     combined: Dict[str, int],
@@ -188,8 +192,12 @@ def diagonalize(
     num_batches: int = 3,
     max_iterations: int = 5,
     seed: int = 42,
+    max_dim: Optional[int] = None,
 ) -> Dict[str, Any]:
-    """SQD with configuration recovery over the sampled bitstrings."""
+    """SQD with configuration recovery over the sampled bitstrings.
+
+    max_dim: the add-on's limit, at most this many strings of each spin in a subspace; None: no limit.
+    """
     from qiskit.primitives import BitArray  # noqa: PLC0415
     from qiskit_addon_sqd.fermion import diagonalize_fermionic_hamiltonian  # noqa: PLC0415
 
@@ -219,6 +227,7 @@ def diagonalize(
         energy_tol=1e-3,
         occupancies_tol=1e-3,
         max_iterations=max_iterations,
+        max_dim=max_dim,
         initial_occupancies=(
             np.array([1] * n_alpha + [0] * (norb - n_alpha)),
             np.array([1] * n_beta + [0] * (norb - n_beta)),
@@ -227,9 +236,11 @@ def diagonalize(
         callback=_callback,
     )
     occ_a, occ_b = result.orbital_occupancies
-    return {
+    out = {
         "energy": float(result.energy + problem.ecore),
         "subspace_dimension": int(np.prod(result.sci_state.amplitudes.shape)),
+        # Strings of each spin; the subspace is every combination of them.
+        "subspace_strings": [int(k) for k in result.sci_state.amplitudes.shape],
         "iterations": history,
         "occupancies": {
             "alpha": [round(float(x), 5) for x in occ_a],
@@ -238,6 +249,9 @@ def diagonalize(
         "samples_per_batch": samples_per_batch,
         "num_batches": num_batches,
     }
+    if max_dim is not None:
+        out["max_dim"] = int(max_dim)
+    return out
 
 
 def run_sqdrift(
@@ -249,6 +263,7 @@ def run_sqdrift(
     seed: int = 42,
     platform: Optional[str] = None,
     execution_mode: str = "simulator",
+    max_cost_usd: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Build, sample and diagonalize. Raises :class:`SqdriftExecutionError`."""
     from core.optimizers.quantum.shared.circuit_runner import (  # noqa: PLC0415
@@ -277,6 +292,7 @@ def run_sqdrift(
             job_label="sqdrift ensemble",
             min_qubits=problem.n_qubits,
             simulator="aer",
+            max_cost_usd=max_cost_usd,
         )
         timings["sampling_seconds"] = round(time.monotonic() - started, 3)
     except HardwareUnavailableError as exc:

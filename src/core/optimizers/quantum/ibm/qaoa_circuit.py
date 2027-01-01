@@ -17,7 +17,7 @@ from qiskit.circuit.library import QAOAAnsatz
 from qiskit.transpiler import generate_preset_pass_manager
 from scipy.optimize import minimize
 
-from core.portfolio_referee import referee
+from core.portfolio_benchmark import benchmark
 from core.quantum_math import pauli_labels_for_qubit_pair, qubo_pair_to_ising
 
 
@@ -46,12 +46,35 @@ def classical_optimize(prices: pd.DataFrame):
     return weights, perf
 
 
+def compare_with_classical(prices: pd.DataFrame) -> dict:
+    """The classical portfolio shown next to a selection. No quantum step needs it.
+
+    Maximum Sharpe ratio, or minimum volatility where that has no solution, for
+    example in a market in which no asset is expected to gain. ``objective``
+    says which of the two it is and ``reason`` why it is not the first.
+    """
+    objective, reason = "max_sharpe", None
+    try:
+        weights, perf = classical_optimize(prices)
+    except Exception as exc:  # noqa: BLE001 - named in the result
+        reason = f"no maximum Sharpe portfolio: {exc}"
+        try:
+            ef = EfficientFrontier(expected_returns.mean_historical_return(prices),
+                                   CovarianceShrinkage(prices).ledoit_wolf())
+            ef.min_volatility()
+            weights, perf, objective = ef.clean_weights(), ef.portfolio_performance(verbose=False), "min_volatility"
+        except Exception as second:  # noqa: BLE001 - named in the result
+            return {"available": False, "reason": f"{reason}; no minimum volatility portfolio: {second}"}
+    return {"available": True, "objective": objective, "reason": reason, "weights": dict(weights),
+            "expected_return": perf[0], "volatility": perf[1], "sharpe_ratio": perf[2]}
+
+
 def _build_qubo(prices: pd.DataFrame, risk_aversion: float = 0.5):
     """Build QUBO coefficient arrays for the portfolio problem.
 
     cost(x) = Σ_i linear_i x_i + Σ_{i<j} Q_ij x_i x_j with
       linear_i = −μ_i + γ S_ii      (variance diagonal folds into linear
-                                     because x_i² = x_i for binary vars —
+                                     because x_i² = x_i for binary vars -
                                      previously the diagonal was silently
                                      DROPPED by _build_hamiltonian)
       Q_ij     = 2 γ S_ij           (upper-triangular pair coefficient;
@@ -68,7 +91,7 @@ def _build_qubo(prices: pd.DataFrame, risk_aversion: float = 0.5):
         for j in range(i + 1, num_assets):
             # x^T(γS)x contributes 2γS_ij x_i x_j per pair; each triangle
             # carries the full pair coefficient (consumed once, i<j, by
-            # _build_hamiltonian). Previously γS_ij — half the intended
+            # _build_hamiltonian). Previously γS_ij - half the intended
             # risk coupling.
             quadratic[i, j] = 2.0 * risk_aversion * S.iloc[i, j]
             quadratic[j, i] = 2.0 * risk_aversion * S.iloc[i, j]
@@ -84,7 +107,7 @@ def _build_hamiltonian(linear: np.ndarray, quadratic: np.ndarray, num_assets: in
     pair coefficient is ``quadratic[i, j]`` (= ``quadratic[j, i]``).
 
     Conversion delegated to the shared authority in ``core.quantum_math``
-    (F29) — the offset is included as an identity Pauli term so the
+    (F29) - the offset is included as an identity Pauli term so the
     reported ``objective_value`` equals the true QUBO cost of the optimum.
     """
     n = num_assets
@@ -179,7 +202,7 @@ def _run_simulator(ansatz, hamiltonian, num_assets: int, init_params: np.ndarray
         return exp
 
     sampler_job_count = 0
-    # 7-QAP.25 Slice 4a.2 — per-iteration cost trace for diagnostics.
+    # 7-QAP.25 Slice 4a.2 - per-iteration cost trace for diagnostics.
     # We also capture the parameter vector (β/γ for QAOA) and the
     # per-iteration wallclock so the P3 (parameter trajectory) and P9
     # (wallclock-per-iter) charts have real data instead of P1-only.
@@ -258,7 +281,7 @@ def _run_real_backend(ansatz, hamiltonian, num_assets: int, init_params: np.ndar
     # Key credential); fall back to the pod-wide IBM_QUANTUM_TOKEN env var
     # for legacy deployments. Without a token, QiskitRuntimeService() raises
     # "Unable to find account. Please make sure an account with the channel
-    # name 'ibm_quantum_platform' is saved." — surface a friendly error so the
+    # name 'ibm_quantum_platform' is saved." - surface a friendly error so the
     # UI can prompt the user to add their key.
     try:
         from core.quantum_credential_context import tenant_token_for
@@ -289,7 +312,7 @@ def _run_real_backend(ansatz, hamiltonian, num_assets: int, init_params: np.ndar
     sampler_job_count = 0
     iter_params: list[list[float]] = []
     iter_wall_s: list[float] = []
-    # F24 Phase A — capture vendor-side job IDs so the JobHistoryView can
+    # F24 Phase A - capture vendor-side job IDs so the JobHistoryView can
     # render "View on IBM Quantum portal" deep-links for each Estimator /
     # Sampler submit. Simulator runs (Aer) never populate this list.
     vendor_runs: list[dict] = []
@@ -304,7 +327,7 @@ def _run_real_backend(ansatz, hamiltonian, num_assets: int, init_params: np.ndar
         jid = None
         try:
             jid = job.job_id()
-        except Exception:  # noqa: BLE001 — best-effort id capture  # nosec B110 - best-effort cleanup; exception intentionally swallowed
+        except Exception:  # noqa: BLE001 - best-effort id capture  # nosec B110 - best-effort cleanup; exception intentionally swallowed
             pass
         logger.info("[QAOA-RealBackend] Estimator job #%d submitted: %s", estimator_job_count, jid)
         if jid:
@@ -404,7 +427,7 @@ def _run_real_backend(ansatz, hamiltonian, num_assets: int, init_params: np.ndar
         'final_parameters': [float(p) for p in result.x],
         'estimator_jobs_executed': estimator_job_count,
         'sampler_jobs_executed': sampler_job_count,
-        # F24 Phase A — IBM Runtime job IDs (Estimator + Sampler) for portal deep-links.
+        # F24 Phase A - IBM Runtime job IDs (Estimator + Sampler) for portal deep-links.
         'vendor_runs': vendor_runs,
         'optimization_history': [
             {
@@ -429,56 +452,39 @@ def _classical_warm_start(
     Runs the classical mean-variance step, thresholds its weights into a
     selection and evaluates the QUBO the quantum path minimises on it.
 
-    The circuit does not use this selection. Its initial state is the uniform
-    superposition and its initial angles are a fixed vector
-    (``_interp_init_params``). The only effect on the run is the choice of
-    that vector: the fixed ramp when this step succeeds, random angles with a
-    fixed seed when it fails. There is no fallback to the classical selection
-    when the sampled one is worse.
+    The circuit does not use this selection, and the run does not depend on
+    it: the initial state is the uniform superposition and the initial angles
+    are a fixed vector (``_interp_init_params``). There is no fallback to the
+    classical selection when the sampled one is worse.
 
     The name of the function, the result key ``warm_start`` and the scheme
     name ``interp_linear_ramp`` are historical: nothing is warm-started. They
     are kept because stored results and the experiment scripts of the paper
     read them.
 
-    Any exception (missing history, PyPortfolioOpt convergence issue,
-    all-NaN input) is caught and reported in ``fallback_reason``.
+    Where no classical portfolio exists, ``fallback_reason`` says why.
     """
     telemetry: dict = {
         "source": "classical_mvo",
         "bitstring": None,
         "qubo_value": None,
         "n_selected": 0,
-        "init_scheme": "random_uniform",
+        "init_scheme": "interp_linear_ramp",
         "fallback_reason": None,
     }
-    try:
-        weights, _perf = classical_optimize(prices)
-        # Rank symbols by weight, pick strictly positive as selected.
-        symbols = list(prices.columns)
-        pairs = sorted(
-            ((symbols.index(s), float(w)) for s, w in weights.items() if s in symbols),
-            key=lambda p: -p[1],
-        )
-        bitstring = [0] * num_assets
-        for idx, w in pairs:
-            if w > 1e-4:
-                bitstring[idx] = 1
-        # QUBO objective on {0,1}^n; ``quadratic`` holds each pair coefficient in both triangles.
-        x = np.asarray(bitstring, dtype=float)
-        qubo_value = float(x @ linear + x @ np.triu(quadratic, 1) @ x)
-        telemetry.update(
-            bitstring=bitstring,
-            qubo_value=qubo_value,
-            n_selected=int(sum(bitstring)),
-            init_scheme="interp_linear_ramp",
-        )
-    except Exception as exc:  # noqa: BLE001
-        telemetry["fallback_reason"] = f"classical_warm_start_failed:{type(exc).__name__}"
-        logger.warning(
-            "[QAOA-Init] classical comparison step failed (%s); training starts from random angles with a fixed seed",
-            exc,
-        )
+    classical = compare_with_classical(prices)
+    if not classical["available"]:
+        telemetry["fallback_reason"] = classical["reason"]
+        logger.warning("[QAOA-Init] no classical portfolio for comparison: %s", classical["reason"])
+        return telemetry
+    bitstring = [1 if float(classical["weights"].get(symbol, 0.0)) > 1e-4 else 0 for symbol in prices.columns]
+    # QUBO objective on {0,1}^n; ``quadratic`` holds each pair coefficient in both triangles.
+    x = np.asarray(bitstring, dtype=float)
+    telemetry.update(
+        bitstring=bitstring,
+        qubo_value=float(x @ linear + x @ np.triu(quadratic, 1) @ x),
+        n_selected=int(sum(bitstring)),
+    )
     return telemetry
 
 
@@ -537,6 +543,8 @@ def quantum_optimize(prices: pd.DataFrame, risk_aversion: float = 0.5, qc_simula
     logger.info("[QAOA] Starting quantum optimization (simulator=%s, maxiter=%s, reps=%d)",
                 qc_simulator_mode, max_iterations, reps)
     linear, quadratic, num_assets = _build_qubo(prices, risk_aversion)
+    if not np.any(linear) and not np.any(quadratic):
+        raise ValueError("the prices do not change over the period, so every selection has the same value")
     hamiltonian = _build_hamiltonian(linear, quadratic, num_assets)
 
     reps = max(1, int(reps))
@@ -544,20 +552,11 @@ def quantum_optimize(prices: pd.DataFrame, risk_aversion: float = 0.5, qc_simula
     ansatz.measure_all()
 
     # A classical selection is computed for comparison and reported with the
-    # result. The circuit does not use it. When that step succeeds the
-    # training starts from the fixed ramp, otherwise from random angles with
-    # a fixed seed (see _classical_warm_start and _interp_init_params; the
-    # names are historical).
+    # result. Neither the circuit nor its starting angles depend on it (see
+    # _classical_warm_start; the names are historical).
     warm_start = _classical_warm_start(prices, linear, quadratic, num_assets)
-    if warm_start["init_scheme"] == "interp_linear_ramp":
-        init_params = _interp_init_params(ansatz.num_parameters, reps)
-        logger.info(
-            "[QAOA-Init] fixed ramp; classical selection for comparison=%s qubo=%.6f n_selected=%d",
-            warm_start["bitstring"], warm_start["qubo_value"], warm_start["n_selected"],
-        )
-    else:
-        rng = np.random.default_rng(42)
-        init_params = rng.uniform(0, 2 * np.pi, ansatz.num_parameters)
+    init_params = _interp_init_params(ansatz.num_parameters, reps)
+    logger.info("[QAOA-Init] fixed ramp; classical selection for comparison=%s", warm_start["bitstring"])
 
     cost = _qubo_cost_of_key(linear, quadratic, num_assets)
     if qc_simulator_mode:
@@ -574,6 +573,6 @@ def quantum_optimize(prices: pd.DataFrame, risk_aversion: float = 0.5, qc_simula
     result["warm_start"] = warm_start
     result["risk_aversion"] = risk_aversion
     if result.get("solution") is not None:
-        result["exact_reference"] = referee(linear, quadratic, result["solution"],
+        result["exact_reference"] = benchmark(linear, quadratic, result["solution"],
                                             sampled_shots=result["selection"]["shots"])
     return result

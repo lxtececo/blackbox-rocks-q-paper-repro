@@ -4,11 +4,11 @@ Why: E19 measured four portfolio methods as shipped and found one of them
 returning its samples by the wrong rule and three not implementing the
 algorithm they are named after. The four modules were then corrected (commits
 a11f7d18, 71ff43ee, 8210d720, 056587f5). A correction is a claim; this
-experiment tests it with the referee and the null of E19, on the instances of
+experiment tests it with the benchmark and the null of E19, on the instances of
 E19.
 
 What is the same as in E19: the instance generator and the 30 instances (10
-each at 8, 12 and 16 assets), 5 seeds per instance and arm, the referee (exact
+each at 8, 12 and 16 assets), 5 seeds per instance and arm, the benchmark (exact
 minimum over all 2^n selections of the QUBO the method itself builds), the
 null (uniform bits through the same platform code), the outcome measures
 (optimal, rank_pct, gap) and the primary comparison (gap of a method against
@@ -136,11 +136,14 @@ were committed. Rows of each were recomputed on the code as committed and
 compared with the stored ones; the commit message of the script states how
 many and the outcome.
 
-Usage: e20_portfolio_corrected.py [--tune | --tune-followup | --quick | --figure]
+Usage: e20_portfolio_corrected.py [--tune | --tune-followup | --quick | --figure] [--tag NAME]
   --tune           first grid on the held-out instances; writes e20_tuning.json
   --tune-followup  second grid on the same instances; writes e20_tuning_followup.json
   --quick          2 instances x 2 seeds, n = 8, on other instances (checks the harness)
   --figure         redraw the figure from the stored results
+  --tag            the same evaluation again, e.g. with later versions of the product or of the libraries; writes
+                   e20_portfolio_corrected_<NAME>.json with the library versions and leaves the first run and the
+                   figure as they are
 """
 
 from __future__ import annotations
@@ -155,6 +158,7 @@ import sys
 import time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from importlib.metadata import version
 
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "AER_MAX_THREADS"):
     os.environ.setdefault(_v, "1")
@@ -169,6 +173,8 @@ TUNE = "--tune" in sys.argv
 FOLLOWUP = "--tune-followup" in sys.argv
 QUICK = "--quick" in sys.argv
 HELD_OUT = TUNE or FOLLOWUP
+TAG = f"_{sys.argv[sys.argv.index('--tag') + 1]}" if "--tag" in sys.argv else ""
+LIBRARIES = ("numpy", "scipy", "pandas", "scikit-learn", "PyPortfolioOpt", "qiskit", "qiskit-aer")
 SIZES = [8] if QUICK else [8, 12, 16]
 INSTANCES = 2 if QUICK else (4 if HELD_OUT else 10)
 SEEDS = 2 if (QUICK or TUNE) else (10 if FOLLOWUP else 5)
@@ -216,7 +222,7 @@ def score_among(cost: np.ndarray, idx: int, n: int, cardinality=None, min_assets
             "gap": float((cost[idx] - lo) / (mean - lo))}
 
 
-def referee_agrees(reference, mine: dict) -> bool:
+def benchmark_agrees(reference, mine: dict) -> bool:
     """The exact reference in the product's result against the score computed here from the experiment's own enumeration."""
     return bool(reference is not None and reference["is_optimal"] == mine["optimal"]
                 and abs(reference["better_selections_pct"] - mine["rank_pct"]) <= 1e-9
@@ -267,7 +273,7 @@ def run_qaoa(prices, seed: int, null: bool, d: dict) -> dict:
         circuit, final_seed, shots = e19._RUN["sampler_last"]
         first = e19._RUN["sampler_first"]
     out = e19.score(cost, e19.index_of(result["solution"]))
-    out["referee_agrees"] = referee_agrees(result.get("exact_reference"), out)
+    out["benchmark_agrees"] = benchmark_agrees(result.get("exact_reference"), out)
     out["state"] = e19.state_metrics(e19.exact_probabilities(circuit), cost)
     out["state_initial"] = e19.state_metrics(e19.exact_probabilities(first), cost)
     # the final samples again, from the same circuit and seed, to score the rule E19 measured
@@ -311,7 +317,7 @@ def run_cvar(prices, seed: int, null: bool, cardinality, d: dict) -> dict:
     idx = e19.index_of([1 if w > 0 else 0 for w in result["portfolio_weights"].values()])
     out = e19.score(cost, idx)
     out["admissible"] = score_among(cost, idx, n, cardinality, min_assets=1)
-    out["referee_agrees"] = referee_agrees(result.get("exact_reference"), out["admissible"])
+    out["benchmark_agrees"] = benchmark_agrees(result.get("exact_reference"), out["admissible"])
     trained = np.asarray(result["metadata"]["optimal_parameters"], float)
     initial = np.random.default_rng(config.seed).uniform(-np.pi, np.pi, ansatz.num_parameters)
     out["state"] = e19.state_metrics(e19.exact_probabilities(ansatz.assign_parameters(trained)), cost)
@@ -361,7 +367,7 @@ def run_bfdcqo(prices, seed: int, null: bool, d: dict) -> dict:
     idx = e19.index_of([1 if w > 0 else 0 for w in result["allocation"].values()])
     out = e19.score(cost, idx)
     out["admissible"] = score_among(cost, idx, n, k)
-    out["referee_agrees"] = referee_agrees(result.get("exact_reference"), out["admissible"])
+    out["benchmark_agrees"] = benchmark_agrees(result.get("exact_reference"), out["admissible"])
     out.update(cardinality=k, clusters=int(metrics["n_clusters"]), shots=shots,
                candidates=int(metrics["candidate_pool"]["distinct"]),
                shots_over_states=[c["shots_over_states"] for c in metrics["cluster_metrics"]])
@@ -411,7 +417,7 @@ def run_pce(prices, seed: int, null: bool, cardinality, d: dict) -> dict:
     idx = e19.index_of(result["selection"])
     out = e19.score(cost, idx)
     out["admissible"] = score_among(cost, idx, n, cardinality, min_assets=1)
-    out["referee_agrees"] = referee_agrees(result.get("exact_reference"), out["admissible"])
+    out["benchmark_agrees"] = benchmark_agrees(result.get("exact_reference"), out["admissible"])
     out["decoded"] = e19.score(cost, e19.index_of(result["decoded_selection"]))
     out.update(qubits=int(result["resource_usage"]["qubits_used"]),
                loss_evaluations=int(result["resource_usage"]["loss_evaluations"]),
@@ -462,7 +468,7 @@ def summarise(rows, arms=ARMS):
                 entry = {"runs": len(sel), "failed": len(sel) - len(ok),
                          "mean_wall_s": float(np.mean([r["wall_s"] for r in sel])) if sel else None,
                          "optimal_runs": int(sum(r["optimal"] for r in ok)),
-                         "referee_disagreements": int(sum(not r["referee_agrees"] for r in ok)),
+                         "benchmark_disagreements": int(sum(not r["benchmark_agrees"] for r in ok)),
                          "optimum_is_empty_selection_runs": int(sum(r["optimum_cardinality"] == 0 for r in ok))}
                 among = [r for r in ok if "admissible" in r]
                 if among:
@@ -744,7 +750,7 @@ def main() -> None:
         m, u, t = cell["method"], cell["null"], cell["method_vs_null"]
         print(f"{key:22s} gap {m['gap']['mean']:.4f}±{m['gap']['ci95']:.4f} vs null {u['gap']['mean']:.4f}±{u['gap']['ci95']:.4f}"
               f" p={t['wilcoxon_p']} optimal {m['optimal_runs']}/{m['runs']} vs {u['optimal_runs']}/{u['runs']}"
-              f" referee disagreements {m['referee_disagreements'] + u['referee_disagreements']}", flush=True)
+              f" benchmark disagreements {m['benchmark_disagreements'] + u['benchmark_disagreements']}", flush=True)
         for label in ("decoded_method_vs_null", "sampler_vs_null"):
             if label in cell:
                 s = cell[label]
@@ -756,14 +762,14 @@ def main() -> None:
               f" better/worse/tied {s['method_better']}/{s['null_better']}/{s['ties']} p={s['wilcoxon_p']}", flush=True)
     against_e19 = None if QUICK else compare_with_e19(rows)
     print("QAOA against the E19 records:", against_e19, flush=True)
-    save("e20_portfolio_corrected_quick" if QUICK else "e20_portfolio_corrected",
-         {"design": __doc__.split("Usage:")[0].strip(), "defaults": DEFAULTS, "low_shots": LOW_SHOTS, "sizes": SIZES,
+    save(f"e20_portfolio_corrected{'_quick' if QUICK else ''}{TAG}",
+         {**({"libraries": {name: version(name) for name in LIBRARIES}} if TAG else {}), "design": __doc__.split("Usage:")[0].strip(), "defaults": DEFAULTS, "low_shots": LOW_SHOTS, "sizes": SIZES,
           "primary_arms": PRIMARY_ARMS, "sampler_arms": SAMPLER_ARMS, "arm_settings": ARM_SETTINGS,
           "instances": INSTANCES, "seeds": SEEDS, "instance_seed_base": INSTANCE_BASE, "bonferroni_threshold": BONFERRONI,
           "bonferroni_threshold_secondary": BONFERRONI_SECONDARY, "sampler_arms_against_depth_1_control": against_control,
           "qaoa_against_e19_records": against_e19, "summary": summary, "rows": rows,
           "wall_s": round(time.time() - started, 1)})
-    if not QUICK:
+    if not QUICK and not TAG:
         figure(summary)
 
 

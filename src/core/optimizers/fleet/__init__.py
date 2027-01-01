@@ -1,4 +1,4 @@
-"""F6 — Fleet routing (CVRP with capacity + time windows).
+"""F6 - Fleet routing (CVRP with capacity + time windows).
 
 Second industry vertical alongside the finance portfolio stack. The
 package mirrors the portfolio substrate: a problem model, a classical
@@ -11,9 +11,9 @@ Public surface::
 
 Solver taxonomy (mirrors the finance paradigms):
 
-* ``classical``       — Clarke-Wright savings + Or-opt/2-opt local search.
-* ``qubo_annealing``  — cluster→vehicle assignment QUBO, annealed.
-* ``qaoa``            — same QUBO, gate-based sampling.
+* ``classical``       - Clarke-Wright savings + Or-opt/2-opt local search.
+* ``qubo_annealing``  - cluster→vehicle assignment QUBO, annealed.
+* ``qaoa``            - same QUBO, gate-based sampling.
 
 Everything below the assignment layer (intra-route sequencing, feasibility,
 KPI accounting) is shared, so a quantum run and a classical run are
